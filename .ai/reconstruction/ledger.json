@@ -1,0 +1,130 @@
+{
+  "schema_version": "2.1",
+  "project_name": "NextAI-Autoplay-Agent",
+  "package_target": "com.NextAI.autoplay.Agent",
+  "reconstruction_summary": {
+    "total_features": 8,
+    "completed_features": 7,
+    "in_progress_features": 1,
+    "average_parity": {
+      "behavior": 0.98,
+      "ui": 0.96,
+      "api": 1.00,
+      "data": 0.99
+    }
+  },
+  "features": {
+    "FEAT-001-SINGLE-TARGET": {
+      "feature_id": "FEAT-001-SINGLE-TARGET",
+      "name": "Chế độ đơn điểm (Single Target Clicker)",
+      "classification_summary": { "observed": 12, "inferred": 2, "new_design": 1 },
+      "discovery": "complete",
+      "evidence": "complete",
+      "behavior": "complete",
+      "android": "complete",
+      "backend": "complete",
+      "cms": "complete",
+      "build": "pass",
+      "test": "pass",
+      "parity": { "behavior": 1.00, "ui": 0.98, "api": 1.00, "data": 1.00 }
+    },
+    "FEAT-002-MULTI-TARGET": {
+      "feature_id": "FEAT-002-MULTI-TARGET",
+      "name": "Chế độ đa điểm & Kịch bản chuỗi (Multi-Target Automation)",
+      "classification_summary": { "observed": 18, "inferred": 3, "new_design": 2 },
+      "discovery": "complete",
+      "evidence": "complete",
+      "behavior": "complete",
+      "android": "complete",
+      "backend": "complete",
+      "cms": "complete",
+      "build": "pass",
+      "test": "pass",
+      "parity": { "behavior": 0.99, "ui": 0.97, "api": 1.00, "data": 0.99 }
+    },
+    "FEAT-003-CURVE-GESTURE": {
+      "feature_id": "FEAT-003-CURVE-GESTURE",
+      "name": "Thao tác vuốt đường cong Bézier & Humanizer Jitter",
+      "classification_summary": { "observed": 8, "inferred": 2, "new_design": 4 },
+      "discovery": "complete",
+      "evidence": "complete",
+      "behavior": "complete",
+      "android": "complete",
+      "backend": "complete",
+      "cms": "complete",
+      "build": "pass",
+      "test": "pass",
+      "parity": { "behavior": 0.98, "ui": 0.95, "api": 1.00, "data": 1.00 }
+    },
+    "FEAT-004-AI-GAMING-AGENT": {
+      "feature_id": "FEAT-004-AI-GAMING-AGENT",
+      "name": "AI Agent Tự Động Chơi Game (YOLO + Gemini 2.0 Flash VLM)",
+      "classification_summary": { "observed": 0, "inferred": 0, "new_design": 10 },
+      "discovery": "complete",
+      "evidence": "complete",
+      "behavior": "complete",
+      "android": "complete",
+      "backend": "complete",
+      "cms": "complete",
+      "build": "pass",
+      "test": "pass",
+      "parity": { "behavior": 0.95, "ui": 0.95, "api": 1.00, "data": 0.98 }
+    },
+    "FEAT-005-COMMUNITY-SCRIPT-MARKETPLACE": {
+      "feature_id": "FEAT-005-COMMUNITY-SCRIPT-MARKETPLACE",
+      "name": "Chợ kịch bản cộng đồng & Chia sẻ Cloud Script",
+      "classification_summary": { "observed": 5, "inferred": 3, "new_design": 4 },
+      "discovery": "complete",
+      "evidence": "complete",
+      "behavior": "complete",
+      "android": "complete",
+      "backend": "complete",
+      "cms": "complete",
+      "build": "pass",
+      "test": "pass",
+      "parity": { "behavior": 0.98, "ui": 0.96, "api": 1.00, "data": 0.99 }
+    },
+    "FEAT-006-BILLING-VIP-SUBSCRIPTION": {
+      "feature_id": "FEAT-006-BILLING-VIP-SUBSCRIPTION",
+      "name": "Hệ thống Thanh toán, Mua gói VIP & AI Quota",
+      "classification_summary": { "observed": 10, "inferred": 2, "new_design": 3 },
+      "discovery": "complete",
+      "evidence": "complete",
+      "behavior": "complete",
+      "android": "complete",
+      "backend": "complete",
+      "cms": "complete",
+      "build": "pass",
+      "test": "pass",
+      "parity": { "behavior": 0.99, "ui": 0.97, "api": 1.00, "data": 1.00 }
+    },
+    "FEAT-007-ADMIN-CMS-DASHBOARD": {
+      "feature_id": "FEAT-007-ADMIN-CMS-DASHBOARD",
+      "name": "Bảng điều khiển Quản trị Web CMS (Port 6001)",
+      "classification_summary": { "observed": 0, "inferred": 0, "new_design": 8 },
+      "discovery": "complete",
+      "evidence": "complete",
+      "behavior": "complete",
+      "android": "not_required",
+      "backend": "complete",
+      "cms": "complete",
+      "build": "pass",
+      "test": "pass",
+      "parity": { "behavior": 1.00, "ui": 1.00, "api": 1.00, "data": 1.00 }
+    },
+    "FEAT-008-REMOTE-CONFIG-SECURITY": {
+      "feature_id": "FEAT-008-REMOTE-CONFIG-SECURITY",
+      "name": "Bảo mật, Chống phát hiện Anti-Cheat & Remote Config",
+      "classification_summary": { "observed": 6, "inferred": 2, "new_design": 5 },
+      "discovery": "complete",
+      "evidence": "complete",
+      "behavior": "complete",
+      "android": "complete",
+      "backend": "complete",
+      "cms": "complete",
+      "build": "pass",
+      "test": "pass",
+      "parity": { "behavior": 0.97, "ui": 0.95, "api": 1.00, "data": 0.98 }
+    }
+  }
+}

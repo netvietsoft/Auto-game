@@ -1,0 +1,13 @@
+# .clinerules — CLINE / ROO CODE OPERATING DIRECTIVE
+======================================================================
+This repository strictly enforces **Development Workspace Standard V2.1 (Design-Gated)**.
+
+## MANDATORY LAWS:
+1. Always read and respect:
+   - [AGENTS.md](file:///e:/DECOMPILER/APP/Auto/com.truedevelopersstudio.automatictap.autoclicker/AGENTS.md)
+   - [Docs/rules.md](file:///e:/DECOMPILER/APP/Auto/com.truedevelopersstudio.automatictap.autoclicker/Docs/rules.md)
+   - [Docs/Architecture/overview.md](file:///e:/DECOMPILER/APP/Auto/com.truedevelopersstudio.automatictap.autoclicker/Docs/Architecture/overview.md)
+2. Verify `.ai/locks.json` and `.ai/state.json` prior to any code generation.
+3. Respect the Design Gate for all user-facing UI modifications.
+4. Keep all comments bilingual (Vietnamese & English).
+5. Update [PROJECT_MEMORY.md](file:///e:/DECOMPILER/APP/Auto/com.truedevelopersstudio.automatictap.autoclicker/PROJECT_MEMORY.md) and [TASK_LOG.md](file:///e:/DECOMPILER/APP/Auto/com.truedevelopersstudio.automatictap.autoclicker/TASK_LOG.md).

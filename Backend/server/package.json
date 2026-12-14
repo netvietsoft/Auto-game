@@ -1,0 +1,17 @@
+{
+  "name": "nextai-backend-server",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "NextAI Gaming Agent Cloud Control Plane & API Service",
+  "main": "dist/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "swagger-ui-express": "^5.0.1"
+  }
+}

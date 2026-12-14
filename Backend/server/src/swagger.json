@@ -1,0 +1,214 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "NextAI Gaming Agent Cloud Control Plane API",
+    "version": "1.1.0",
+    "description": "API Gateway and SaaS Control Plane for NextAI Gaming Agent on Android, Windows & Emulators (Ports 6000 & 6001)"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:6000/api/v1",
+      "description": "Primary API Server (Port 6000)"
+    },
+    {
+      "url": "http://localhost:6001/api/v1",
+      "description": "Browser-Safe API & CMS Server (Port 6001)"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Server Health Check",
+        "responses": {
+          "200": { "description": "Server is online and healthy" }
+        }
+      }
+    },
+    "/auth/admin/login": {
+      "post": {
+        "summary": "Admin Login",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": { "type": "string", "example": "admin@nextai.technology" },
+                  "password": { "type": "string", "example": "admin123" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "JWT Token returned" }
+        }
+      }
+    },
+    "/auth/sync-device": {
+      "post": {
+        "summary": "Sync Device & Check License",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "deviceId": { "type": "string", "example": "dev_android_s24" },
+                  "deviceName": { "type": "string", "example": "Galaxy S24 Ultra" },
+                  "platform": { "type": "string", "example": "android" },
+                  "appVersion": { "type": "string", "example": "2.3.0" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Device registered and entitlements returned" }
+        }
+      }
+    },
+    "/plans": {
+      "get": {
+        "summary": "List all SaaS Subscription Plans",
+        "parameters": [
+          { "name": "active_only", "in": "query", "schema": { "type": "boolean" }, "description": "Filter active plans only" }
+        ],
+        "responses": { "200": { "description": "List of plans" } }
+      },
+      "post": {
+        "summary": "Create a new SaaS Plan (Price, Quota, Features)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "example": "Pro Gamer AI" },
+                  "price": { "type": "number", "example": 19.99 },
+                  "billing_cycle": { "type": "string", "example": "monthly" },
+                  "daily_vlm_quota": { "type": "integer", "example": 1000 },
+                  "concurrent_agents": { "type": "integer", "example": 3 },
+                  "device_slots": { "type": "integer", "example": 5 },
+                  "features": { "type": "array", "items": { "type": "string" } }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "201": { "description": "Plan created successfully" } }
+      }
+    },
+    "/plans/paywall-config": {
+      "get": {
+        "summary": "Get Remote Paywall UI Config & Active Plans for Client",
+        "responses": { "200": { "description": "Paywall schema with trials, discounts and plans" } }
+      }
+    },
+    "/plans/checkout": {
+      "post": {
+        "summary": "Initialize Checkout Session / Activate Subscription",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "user_id": { "type": "string", "example": "usr_demo_002" },
+                  "plan_id": { "type": "string", "example": "plan_pro_monthly" },
+                  "device_id": { "type": "string", "example": "dev_android_s24" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Subscription activated & token issued" } }
+      }
+    },
+    "/keys": {
+      "get": {
+        "summary": "List all LLM & Platform API Keys (Masked)",
+        "responses": { "200": { "description": "List of system API keys" } }
+      },
+      "post": {
+        "summary": "Add new API Key (Gemini, Claude, OpenAI, DeepSeek, AdMob, R2)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": { "type": "string", "example": "gemini" },
+                  "key_name": { "type": "string", "example": "Gemini 2.0 Flash Primary" },
+                  "api_key_secret": { "type": "string", "example": "AIzaSy..." },
+                  "model_name": { "type": "string", "example": "gemini-2.0-flash" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "201": { "description": "Key added successfully" } }
+      }
+    },
+    "/keys/{id}/test": {
+      "post": {
+        "summary": "Test Key Connectivity & LLM Ping Handshake",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "Key health test results and latency" } }
+      }
+    },
+    "/users": {
+      "get": {
+        "summary": "List all registered users",
+        "responses": { "200": { "description": "User list" } }
+      }
+    },
+    "/devices": {
+      "get": {
+        "summary": "List all active devices (Android / Windows / Emulators)",
+        "responses": { "200": { "description": "Device list" } }
+      }
+    },
+    "/scripts": {
+      "get": {
+        "summary": "Get Community Scripts & AI Skills Marketplace",
+        "responses": { "200": { "description": "List of game scripts with digital signatures" } }
+      },
+      "post": {
+        "summary": "Publish new game script to Marketplace",
+        "responses": { "201": { "description": "Script published" } }
+      }
+    },
+    "/billing/verify-purchase": {
+      "post": {
+        "summary": "Cryptographic Verification for Google Play IAP",
+        "responses": { "200": { "description": "Purchase validated and quota upgraded" } }
+      }
+    },
+    "/billing/quota": {
+      "get": {
+        "summary": "Get Remaining Gemini 2.0 Flash VLM Token Quota",
+        "responses": { "200": { "description": "Quota status" } }
+      }
+    },
+    "/config/remote-flags": {
+      "get": {
+        "summary": "Get Remote Config Feature Flags & AdMob ID",
+        "responses": { "200": { "description": "Active remote configuration" } }
+      }
+    },
+    "/storage/files": {
+      "get": {
+        "summary": "List Cloudflare R2 Media & AI Model Files",
+        "responses": { "200": { "description": "Files list" } }
+      }
+    }
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "colors": {
+    "primary": "#008577",
+    "primaryDark": "#00574B",
+    "accent": "#D81B60",
+    "backgroundLight": "#FAFAFA",
+    "backgroundDark": "#303030",
+    "surface": "#FFFFFF",
+    "floatingOverlayBg": "rgba(0, 0, 0, 0.80)",
+    "targetBorder": "#008577",
+    "targetFill": "rgba(0, 133, 119, 0.35)",
+    "targetNumberText": "#FFFFFF",
+    "swipeLine": "#008577",
+    "swipeArrow": "#D81B60",
+    "textPrimary": "#212121",
+    "textSecondary": "#757575",
+    "divider": "#E0E0E0"
+  },
+  "typography": {
+    "fontFamily": "Roboto, system-ui, -apple-system, sans-serif",
+    "title": {
+      "fontSize": "20sp",
+      "fontWeight": "700",
+      "lineHeight": "24sp"
+    },
+    "subtitle": {
+      "fontSize": "16sp",
+      "fontWeight": "500",
+      "lineHeight": "20sp"
+    },
+    "body": {
+      "fontSize": "14sp",
+      "fontWeight": "400",
+      "lineHeight": "18sp"
+    },
+    "caption": {
+      "fontSize": "12sp",
+      "fontWeight": "400",
+      "lineHeight": "16sp"
+    },
+    "button": {
+      "fontSize": "14sp",
+      "fontWeight": "600",
+      "textTransform": "uppercase"
+    }
+  },
+  "dimensions": {
+    "targetBaseSize": "48dp",
+    "targetSmallSize": "36dp",
+    "targetLargeSize": "60dp",
+    "controllerBarSmall": {
+      "width": "40dp",
+      "itemHeight": "40dp",
+      "iconSize": "24dp"
+    },
+    "controllerBarMedium": {
+      "width": "48dp",
+      "itemHeight": "48dp",
+      "iconSize": "28dp"
+    },
+    "controllerBarLarge": {
+      "width": "56dp",
+      "itemHeight": "56dp",
+      "iconSize": "32dp"
+    },
+    "cardElevation": "2dp",
+    "dialogCornerRadius": "8dp",
+    "buttonCornerRadius": "4dp"
+  },
+  "components": {
+    "controller_buttons": [
+      "Play/Pause",
+      "Add Click Target (+)",
+      "Add Swipe Target (\u2194)",
+      "Remove Target (-)",
+      "Settings (\u2699)",
+      "Paging Bar (< 1/1 >)",
+      "Close (\u2715)",
+      "Move (\u2725)"
+    ],
+    "stop_conditions": [
+      "Run indefinitely (Default)",
+      "Stop after amount of time (hh:mm:ss)",
+      "Stop after number of cycles (N loops)"
+    ],
+    "anti_detection": {
+      "randomOffsetRangePx": 5,
+      "timingJitterMs": 20
+    }
+  }
+}

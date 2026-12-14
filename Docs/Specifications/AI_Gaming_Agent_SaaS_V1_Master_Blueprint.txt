@@ -1,0 +1,2831 @@
+AI GAMING AGENT SaaS V1
+ANDROID + WINDOWS + PC GAMING + PAYMENT WALL
+MASTER PRODUCT & TECHNICAL BLUEPRINT
+Version: V1.0
+============================================================
+
+MỤC TIÊU
+------------------------------------------------------------
+Nâng cấp Auto Clicker hiện tại thành nền tảng SaaS đa thiết bị:
+- Android Agent
+- Windows Agent
+- PC Gaming Agent
+- Android Emulator Runtime
+- Game Skill Platform
+- AI Vision / OCR / Object Detection
+- Mission / State / Rule / Recovery Engine
+- Cloud Control Plane
+- Billing / Subscription / Payment Wall / Entitlement
+- Web Dashboard / CMS / Analytics / Skill Management
+
+Nguyên tắc:
+"Một bộ não – nhiều cơ thể."
+
+Core dùng chung:
+- Skill DSL
+- Mission DSL
+- State Engine
+- Rule Engine
+- Agent Protocol
+- Event Schema
+- Recovery Logic
+- Telemetry
+- Billing / Entitlement
+- Cloud Sync
+
+Khác nhau theo platform:
+- Capture
+- Input
+- Window/App discovery
+- Device capabilities
+
+
+============================================================
+1. KIẾN TRÚC SẢN PHẨM TỔNG THỂ
+============================================================
+
+                         WEB SaaS
+                            |
+             +--------------+--------------+
+             |                             |
+      CONTROL PLANE                 BILLING PLANE
+             |                             |
+       Orchestrator                 Subscription
+       Device Registry              Payment
+       Skill Registry               Entitlement
+       Model Registry               Credits
+       Telemetry                    Add-ons
+             |                             |
+             +--------------+--------------+
+                            |
+                       USER ACCOUNT
+                            |
+          +-----------------+-----------------+
+          |                 |                 |
+       Android           Windows         Emulator
+       Runtime           Runtime          Runtime
+          |                 |                 |
+          +-----------------+-----------------+
+                            |
+                     ENTITLEMENT CHECK
+                            |
+                         AGENT
+                            |
+                     GAME / APP TARGET
+
+
+Cloud KHÔNG điều khiển từng click.
+
+Cloud quản lý:
+- User
+- Organization
+- Device
+- Runtime
+- License
+- Subscription
+- Entitlement
+- Game
+- Skill
+- Mission
+- Model
+- Logs
+- Analytics
+- Billing
+- Remote Config
+- Updates
+
+Endpoint Runtime thực hiện automation tại local.
+
+
+============================================================
+2. CORE AGENT LOOP
+============================================================
+
+OBSERVE
+   |
+PERCEIVE
+   |
+ESTIMATE STATE
+   |
+MATCH RULE
+   |
+PLAN ACTION
+   |
+VALIDATE SAFETY
+   |
+EXECUTE
+   |
+VERIFY RESULT
+   |
+UPDATE STATE
+   |
+LOOP
+
+
+Không thiết kế:
+AI -> click -> AI -> click -> AI -> click
+
+Thiết kế đúng:
+State Machine
+  -> Rule Engine
+  -> Action Planner
+  -> Safety Guard
+  -> Action Executor
+  -> Verification
+  -> Recovery
+
+
+============================================================
+3. PERCEPTION PIPELINE
+============================================================
+
+Ưu tiên theo thứ tự:
+
+1. Accessibility Node / UI Automation
+2. Template Matching
+3. OCR
+4. Object Detection
+5. VLM / Cloud AI khi cần
+
+Mục tiêu:
+- Nhanh
+- Rẻ
+- Ít phụ thuộc cloud
+- Ổn định
+- Có fallback
+
+
+============================================================
+4. ANDROID RUNTIME
+============================================================
+
+Các phần chính:
+- AccessibilityService
+- MediaProjection
+- WindowManager Overlay
+- Gesture Engine
+- Screen Capture
+- Vision Engine
+- OCR
+- Object Detection
+- State Engine
+- Rule Engine
+- Mission Engine
+- Skill Runtime
+- Verification Engine
+- Recovery Engine
+- Safety Guard
+- Room Database
+- Cloud Sync
+- Billing Client
+- Session Telemetry
+
+
+Android Action Adapter:
+- TAP
+- DOUBLE_TAP
+- LONG_PRESS
+- SWIPE
+- DRAG
+- BACK
+- HOME
+- WAIT
+- TYPE_TEXT
+- SCROLL
+- TAP_OBJECT
+- SWIPE_OBJECT
+
+AccessibilityService chỉ là Action Engine.
+Agent Logic không phụ thuộc trực tiếp vào Android UI.
+
+
+============================================================
+5. WINDOWS / PC GAMING RUNTIME
+============================================================
+
+Windows Runtime:
+
+Game Process Manager
+        |
+Window Manager
+        |
+Screen Capture Engine
+        |
+Perception Engine
+        |
+State Engine
+        |
+Mission / Rule Engine
+        |
+Action Planner
+        |
+Safety / Focus Guard
+        |
+Windows Input Adapter
+        |
+GAME
+
+
+Các mode hỗ trợ:
+
+A. WINDOWS NATIVE GAME
+- Game .exe
+- Capture cửa sổ / desktop
+- Vision / OCR
+- State Machine
+- Keyboard / Mouse Action
+
+B. ANDROID GAME TRÊN EMULATOR
+- Mỗi emulator instance là một Runtime
+- Có thể quản lý nhiều instance trên một PC
+
+C. BROWSER / WEBGL GAME
+- DOM/UI Automation khi có thể
+- Vision đối với Canvas/WebGL
+- Mouse / Keyboard Action
+
+
+============================================================
+6. WINDOWS SCREEN CAPTURE
+============================================================
+
+CaptureProvider:
+
+- WindowsGraphicsCaptureProvider
+- DxgiDesktopDuplicationProvider
+- ScreenshotProvider (fallback/debug)
+
+Pipeline:
+
+HWND
+  |
+Window Bounds
+  |
+GPU Frame
+  |
+ROI
+  |
+Image Processing
+  |
+AI / OCR / Template Detection
+
+
+Không nên:
+Screenshot -> PNG -> Disk -> AI
+
+Nên:
+GPU Frame -> ROI -> AI
+
+
+============================================================
+7. WINDOWS PERCEPTION
+============================================================
+
+Thứ tự:
+
+1. Windows UI Automation
+2. Template Matching
+3. OCR
+4. Object Detection
+5. VLM
+
+Game DirectX / Unity / Unreal thường dựa nhiều vào:
+- Screen Vision
+- OCR
+- Object Detection
+
+
+============================================================
+8. WINDOWS INPUT ENGINE
+============================================================
+
+Action:
+- CLICK
+- DOUBLE_CLICK
+- RIGHT_CLICK
+- KEY_PRESS
+- KEY_HOLD
+- KEY_RELEASE
+- DRAG
+- SCROLL
+- TYPE_TEXT
+- WAIT
+
+Platform Adapter:
+
+Android ACTIVATE
+-> dispatchGesture()
+
+Windows ACTIVATE
+-> mouse / keyboard input
+
+
+============================================================
+9. WINDOWS FOCUS GUARD
+============================================================
+
+Trước mỗi action:
+
+Expected HWND?
+Expected PID?
+Expected EXE?
+Foreground window correct?
+
+YES -> Execute
+NO  -> Pause / Block
+
+
+Nếu user Alt+Tab sang app khác:
+- Stop input
+- Không click nhầm desktop
+- Agent chuyển trạng thái PAUSED_BY_FOCUS
+
+
+============================================================
+10. GAME TARGET IDENTIFICATION
+============================================================
+
+Windows Game Profile có thể chứa:
+
+- exe
+- publisher
+- process hash
+- install directory
+- window title regex
+- window class
+- game version
+- target resolution
+- supported skill versions
+
+
+Ví dụ:
+
+{
+  "platform": "windows",
+  "game_id": "farm_game_a",
+  "process": {
+    "exe": "FarmGame.exe"
+  },
+  "window": {
+    "title_regex": "Farm Game.*"
+  }
+}
+
+
+============================================================
+11. CROSS-PLATFORM SKILL
+============================================================
+
+Một Skill không phụ thuộc Android hay Windows.
+
+Ví dụ:
+
+{
+  "rule": "harvest",
+  "when": {
+    "state": "FARM",
+    "object": "crop_ready"
+  },
+  "then": {
+    "action": "ACTIVATE",
+    "target": "crop_ready"
+  }
+}
+
+
+Platform Adapter dịch:
+
+Android:
+ACTIVATE -> tap(object.center)
+
+Windows:
+ACTIVATE -> mouse click(object.center)
+
+Browser:
+ACTIVATE -> DOM click hoặc mouse click
+
+
+============================================================
+12. COORDINATE SYSTEM
+============================================================
+
+Không lấy pixel cứng làm truth chính.
+
+Không:
+x = 824
+y = 632
+
+Nên:
+object.center
+
+Hoặc:
+x = 0.763
+y = 0.412
+
+Coordinate Transformer:
+
+Skill Coordinate
+    |
+Target Window Bounds
+    |
+DPI Scaling
+    |
+Monitor Scaling
+    |
+Physical Coordinate
+
+
+Phải hỗ trợ:
+- 1080p
+- 1440p
+- 4K
+- 100% DPI
+- 125%
+- 150%
+- 200%
+- Multi-monitor
+
+
+============================================================
+13. WINDOWS AGENT SUPERVISOR
+============================================================
+
+WindowsAgentHost
+|
++-- DeviceManager
++-- GameDiscovery
++-- CaptureSupervisor
++-- AgentSupervisor
++-- GPUInferenceScheduler
++-- InputArbiter
++-- TelemetryWorker
++-- UpdateManager
++-- CrashRecovery
+
+
+============================================================
+14. INPUT ARBITER
+============================================================
+
+Mouse/keyboard là tài nguyên dùng chung trong desktop session.
+
+Không cho:
+Agent A click
+Agent B click
+Agent C type
+cùng lúc.
+
+Phải:
+
+Agent
+ -> Acquire input lock
+ -> Focus target
+ -> Action
+ -> Verify
+ -> Release lock
+
+
+Capture và AI inference có thể chạy song song.
+Input phải được điều phối.
+
+
+============================================================
+15. MULTI-AGENT TRÊN MỘT PC
+============================================================
+
+PC01
+|
++-- Agent Instance A
++-- Agent Instance B
++-- Agent Instance C
+
+
+Mỗi Agent có riêng:
+- HWND
+- PID
+- Capture Session
+- State Machine
+- Mission
+- Skill
+- Frame Buffer
+- Telemetry Session
+
+Nhưng input native được serialize qua Input Arbiter.
+
+
+============================================================
+16. ANDROID EMULATOR MODE
+============================================================
+
+Windows
+|
++-- Emulator Manager
+|    +-- Instance 01
+|    +-- Instance 02
+|    +-- Instance 03
+|    +-- Instance N
+|
++-- Instance Discovery
++-- Health Check
++-- Window Mapping
++-- Runtime Mapping
++-- Resource Scheduling
+
+
+Mỗi emulator có:
+- Runtime ID
+- Device ID logic
+- Resolution
+- Android version
+- Game
+- Skill version
+- Mission
+- Agent status
+
+
+============================================================
+17. RESOURCE SCHEDULER
+============================================================
+
+Theo dõi:
+- CPU
+- RAM
+- GPU
+- VRAM
+- Disk
+- Number of active agents
+- Capture FPS
+- Inference queue
+
+
+Ví dụ:
+CPU 80%
+RAM 88%
+GPU 92%
+
+=> Không start thêm runtime.
+
+
+============================================================
+18. GPU AI SCHEDULER
+============================================================
+
+Không load cùng model nhiều lần nếu chạy nhiều Agent.
+
+Thiết kế:
+
+Agent1 ----\
+Agent2 -----+--> GPU MODEL SERVER / RUNTIME POOL
+Agent3 ----/
+
+
+Inference:
+Frame
+ -> Queue
+ -> Batch Scheduler
+ -> Shared Model Runtime
+ -> Results
+
+
+============================================================
+19. WINDOWS TECH STACK
+============================================================
+
+Đề xuất:
+
+Desktop UI:
+- WinUI 3
+- C#
+
+Runtime:
+- .NET
+
+Performance module khi cần:
+- C++
+- DirectX
+
+AI:
+- WinML / ONNX
+
+Local DB:
+- SQLite
+
+Realtime:
+- WebSocket
+
+API:
+- HTTPS REST / gRPC
+
+MVP nên ưu tiên C#.
+Chỉ chuyển capture/preprocessing sang C++ khi benchmark cho thấy cần.
+
+
+============================================================
+20. WINDOWS APP UI
+============================================================
+
+HOME
+
+AI Gaming Agent
+PC ONLINE
+
+Detected Games: 3
+Running Agents: 1
+
+[ START AGENT ]
+
+
+GAMES
+
+Installed Games
+
+Farm Game A
+Ready
+
+Game B
+Skill update required
+
+Game C
+Unsupported version
+
+
+AGENT SETUP
+
+GAME:
+Farm Game A
+
+MISSION:
+Farm + Harvest
+
+DURATION:
+4 Hours
+
+[ START ]
+
+
+LIVE AGENT
+
+RUNNING
+
+Game:
+Farm Game A
+
+State:
+FARM
+
+Action:
+HARVEST
+
+Runtime:
+02:13:42
+
+Completed:
+438
+
+Recovery:
+3
+
+Success:
+99.1%
+
+
+============================================================
+21. WINDOWS OVERLAY
+============================================================
+
+Normal Overlay:
+
++----------------------+
+| AI AGENT - RUNNING   |
+| FARM                 |
+| Harvested: 438       |
+|                      |
+| PAUSE      STOP      |
++----------------------+
+
+
+Developer Overlay:
+
+STATE FARM      96%
+
+crop_ready     94%
+reward_button  91%
+
+RULE FARM_03
+
+
+============================================================
+22. SYSTEM TRAY
+============================================================
+
+Menu:
+- Open Dashboard
+- Running Agents
+- Pause All
+- Stop All
+- Sync
+- Update
+- Exit
+
+
+============================================================
+23. GAME SKILL STRUCTURE
+============================================================
+
+skills/
+└── farm_game_x/
+    ├── manifest.json
+    ├── states.json
+    ├── objects.json
+    ├── actions.json
+    ├── rules.json
+    ├── missions.json
+    ├── recovery.json
+    ├── templates/
+    ├── models/
+    └── locale/
+
+
+Cross-platform skill:
+
+skill/
+├── common/
+│   ├── states
+│   ├── rules
+│   └── missions
+│
+├── android/
+│   ├── templates
+│   └── detectors
+│
+└── windows/
+    ├── templates
+    └── detectors
+
+
+============================================================
+24. OBJECT DEFINITION
+============================================================
+
+Một object có thể có nhiều detector:
+
+CLAIM_BUTTON
+|
++-- Accessibility text="Claim"
++-- OCR "Claim"
++-- Template
++-- Object Detector
+
+
+Ví dụ:
+
+{
+  "id": "crop_ready",
+  "detectors": [
+    {
+      "type": "object_detection",
+      "label": "crop_ready",
+      "min_confidence": 0.86
+    },
+    {
+      "type": "template",
+      "template": "crop_ready.png",
+      "min_score": 0.91
+    }
+  ]
+}
+
+
+============================================================
+25. STATE ENGINE
+============================================================
+
+Ví dụ:
+
+UNKNOWN
+ |
+HOME
+ |
+FARM
+ |-- CROP_GROWING
+ |-- CROP_READY
+ |-- EMPTY_FIELD
+ |-- STORAGE_FULL
+          |
+        STORE
+          |
+        FARM
+
+
+Các state:
+- LOADING
+- POPUP
+- REWARD
+- NETWORK_ERROR
+- ENERGY_EMPTY
+- INVENTORY_FULL
+- UPDATE_REQUIRED
+- DISCONNECTED
+- UNKNOWN
+
+
+============================================================
+26. MISSION ENGINE
+============================================================
+
+Script:
+tap
+wait
+tap
+
+Mission:
+"Harvest 100 crops."
+
+
+Mission theo dõi:
+- target
+- progress
+- constraints
+- timeout
+- retries
+- completion
+- failure_reason
+
+
+Ví dụ:
+
+{
+  "mission": "FARM_LOOP",
+  "duration_minutes": 240,
+  "targets": {
+    "harvest": true,
+    "replant": true,
+    "collect_rewards": true
+  },
+  "limits": {
+    "max_errors": 20,
+    "max_unknown_state_seconds": 30
+  }
+}
+
+
+============================================================
+27. RULE ENGINE
+============================================================
+
+Format:
+
+WHEN
+conditions
+
+IF
+additional constraints
+
+THEN
+actions
+
+VERIFY
+expected state
+
+ON_FAILURE
+recovery strategy
+
+
+Ví dụ:
+
+{
+  "rule_id": "harvest_ready_crop",
+  "when": {
+    "state": "FARM",
+    "object": "crop_ready"
+  },
+  "then": [
+    {
+      "action": "tap_object",
+      "object": "crop_ready"
+    }
+  ],
+  "verify": {
+    "object_absent": "crop_ready",
+    "timeout_ms": 2500
+  }
+}
+
+
+============================================================
+28. ACTION VERIFICATION
+============================================================
+
+Không:
+tap() = success
+
+Phải:
+
+Action
+ -> Wait
+ -> Observe
+ -> Expected State?
+
+YES -> Continue
+
+NO
+ -> Retry
+ -> Alternative Action
+ -> Recovery
+
+
+============================================================
+29. RECOVERY ENGINE
+============================================================
+
+Các lỗi:
+- Unexpected popup
+- Loading quá lâu
+- Network error
+- UI changed
+- Button missing
+- Frame frozen
+- App closed
+- Wrong screen
+- Skill outdated
+- OCR error
+- Detector confidence thấp
+
+
+Recovery Ladder:
+
+R0 Retry action
+R1 Re-scan screen
+R2 Return previous state
+R3 Navigate HOME
+R4 Restart mission
+R5 Restart target app
+R6 Pause + report user
+
+
+Phải giới hạn retry.
+
+
+============================================================
+30. UNKNOWN STATE ENGINE
+============================================================
+
+Nếu state_confidence thấp:
+-> UNKNOWN
+
+Play-safe flow:
+- Capture
+- Search objects
+- OCR
+- Template
+- Retry classification
+- Nếu vẫn unknown -> Pause và báo user
+
+Authorized private environment:
+- Có thể gọi VLM để gợi ý state
+- VLM không click trực tiếp
+- Mọi action phải qua policy + safety
+
+
+============================================================
+31. SAFETY GUARD
+============================================================
+
+ActionPlanner
+   |
+SafetyGuard
+   |
+ActionExecutor
+
+
+SafetyGuard kiểm tra:
+- Current foreground app
+- Allowed package / exe
+- Dangerous screen
+- System settings
+- Payments
+- Banking apps
+- Password field
+- Permission dialogs
+- Credential screen
+
+
+Nếu target khác:
+STOP / PAUSE
+
+
+============================================================
+32. EMERGENCY STOP
+============================================================
+
+Android:
+- Floating Stop
+- Notification Stop
+- Shortcut nếu phù hợp
+
+Windows:
+- Overlay Stop
+- Tray Stop
+- Hotkey Stop
+- Dashboard Stop
+
+
+Khi Emergency Stop:
+- Cancel pending action
+- Stop input
+- Pause mission
+- Release locks
+- Save session state
+- Send telemetry
+
+
+============================================================
+33. CLOUD CONTROL PLANE
+============================================================
+
+Logical services:
+- Auth
+- Organization
+- User
+- Device
+- Runtime
+- Agent
+- Game
+- Skill
+- Mission
+- Model
+- Telemetry
+- Billing
+- Entitlement
+- Remote Config
+- Admin
+
+
+Backend MVP:
+- NestJS
+- PostgreSQL
+- Redis
+- Object Storage
+- WebSocket
+
+
+MVP chưa cần microservices vật lý.
+Nên dùng modular monolith trước.
+
+
+============================================================
+34. DEVICE HIERARCHY
+============================================================
+
+Organization
+   |
+User
+   |
+Device
+   |
+Runtime
+   |
+Agent Session
+
+
+Ví dụ:
+
+Company
+|
++-- PC-HANOI-01
+|    +-- Windows Native Runtime
+|    +-- Emulator 01
+|    +-- Emulator 02
+|    +-- Emulator 03
+|
++-- Samsung Android
+|
++-- Pixel Android
+
+
+============================================================
+35. CLOUD ORCHESTRATOR
+============================================================
+
+User từ web:
+START MISSION
+
+Cloud gửi command:
+
+{
+  "command": "START_MISSION",
+  "device": "PC01",
+  "runtime": "EMU03",
+  "skill": "farm_a:2.1",
+  "mission": "farm_4h"
+}
+
+Endpoint:
+validate
+ -> download skill
+ -> verify signature
+ -> check entitlement
+ -> start runtime
+ -> execute local
+
+
+============================================================
+36. REALTIME CONNECTION
+============================================================
+
+Không cần mở port trên PC.
+
+Windows / Android Agent:
+Outbound WebSocket/TLS -> Cloud
+
+
+Cloud gửi:
+- START
+- STOP
+- PAUSE
+- RESUME
+- UPDATE_SKILL
+- UPDATE_CONFIG
+- REQUEST_STATUS
+
+
+Agent gửi:
+- STATUS
+- PROGRESS
+- ERROR
+- SESSION_EVENT
+- METRICS
+
+
+============================================================
+37. WEB SAAS DASHBOARD
+============================================================
+
+Menu:
+
+Dashboard
+
+Devices
+- Android
+- Windows
+- Emulator
+
+Agents
+
+Games
+
+Game Skills
+
+Missions
+
+Sessions
+
+Analytics
+
+AI Models
+
+Team
+
+Subscription
+
+Usage
+
+Billing
+
+Audit Logs
+
+Settings
+
+
+============================================================
+38. FLEET VIEW
+============================================================
+
+DEVICE               TYPE       GAME       STATUS
+
+PC-001               Windows    Game A     RUNNING
+PC-001 / Emulator1   Android    Game B     RUNNING
+PC-001 / Emulator2   Android    Game B     PAUSED
+Phone-003            Android    Game A     RUNNING
+
+
+Actions:
+- Start Mission
+- Pause
+- Resume
+- Stop
+- Update Skill
+- View Session
+- View Error
+- View Usage
+
+
+============================================================
+39. PAYMENT WALL & BILLING SYSTEM
+============================================================
+
+Bản SaaS không dùng mô hình:
+Free -> Remove Ads
+
+V3 dùng:
+
+SUBSCRIPTION
+      +
+DEVICE / RUNTIME SLOTS
+      +
+CONCURRENT AGENT SLOTS
+      +
+AI CREDITS
+      +
+PREMIUM SKILLS
+      +
+TEAM SEATS
+      +
+ADD-ONS
+
+
+Tất cả quy về:
+ENTITLEMENT ENGINE
+
+
+============================================================
+40. BILLING ARCHITECTURE
+============================================================
+
+                        USER ACCOUNT
+                             |
+                             v
+                       ENTITLEMENT
+                         SERVICE
+                             |
+         +-------------------+------------------+
+         |                   |                  |
+       WEB                ANDROID            WINDOWS
+         |                   |                  |
+ Web Checkout         Google Play        Web Checkout
+         |              Billing                 |
+         +-------------------+------------------+
+                             |
+                      BILLING BACKEND
+                             |
+                   PAYMENT PROVIDER
+                             |
+                         WEBHOOKS
+                             |
+                             v
+                       SUBSCRIPTION
+                             |
+                             v
+                       ENTITLEMENTS
+                             |
+            +----------------+----------------+
+            |                |                |
+         Android          Windows           Web
+
+
+Quyền thuộc USER ACCOUNT.
+Không lưu Pro state ở client.
+
+
+============================================================
+41. PLAN ĐỀ XUẤT
+============================================================
+
+FREE
+- $0
+- 1 device
+- 1 concurrent agent
+- Basic skills
+- Limited AI
+- Limited session duration
+
+STARTER
+- $9.99/month
+- 1 device
+- 1 concurrent agent
+- 500 AI credits
+- Standard skills
+
+PRO
+- $19.99/month
+- 3 devices
+- 2 concurrent agents
+- 2,500 AI credits
+- Premium skills
+- Cloud sync
+- Longer session history
+
+TEAM
+- $49.99/month
+- 10 devices
+- 5 concurrent agents
+- 10,000 AI credits
+- Team access
+- Premium skills
+- Advanced analytics
+
+BUSINESS
+- from $149/month
+- 50+ devices
+- 20+ concurrent agents
+- Custom credits
+- Custom entitlements
+- Organization management
+- Priority support
+
+
+Annual pricing:
+Khuyến nghị giảm khoảng 15-20% so với trả tháng.
+
+
+============================================================
+42. DEVICE SLOT VS AGENT SLOT
+============================================================
+
+Device Slot:
+- Android phone
+- Windows PC
+- Physical endpoint
+
+Runtime:
+- Native Windows runtime
+- Android runtime
+- Emulator instance
+
+Concurrent Agent Slot:
+- Số Agent được chạy cùng lúc
+
+
+Ví dụ PRO:
+3 registered devices
+2 concurrent agents
+
+
+============================================================
+43. WINDOWS / EMULATOR BILLING
+============================================================
+
+Đề xuất:
+
+PC = 1 Device
+
+Emulator đang chạy Agent = 1 Runtime / Agent Slot
+
+Không nên tính mỗi emulator là một subscription device hoàn chỉnh.
+
+
+============================================================
+44. AI CREDIT SYSTEM
+============================================================
+
+Không trừ credit:
+- Template Matching
+- OCR local
+- ONNX local
+- WinML local
+- TFLite local
+- Rule Engine
+- State Engine
+
+
+Trừ credit:
+- VLM Analysis
+- Unknown Screen Analysis
+- Skill Generation
+- Mission Generation
+- AI Debugging
+- Cloud Reasoning
+
+
+Ví dụ:
+VLM Screen Analyze = 5 credits
+Mission Generation = 20 credits
+Skill Draft = 100 credits
+
+
+============================================================
+45. CREDIT WALLET
+============================================================
+
+Wallet:
+- Included Credits
+- Purchased Credits
+- Bonus Credits
+
+Consumption priority:
+1. Bonus expiring
+2. Subscription credits
+3. Purchased credits
+
+
+Add-on packs:
+- 1,000 credits
+- 5,000 credits
+- 20,000 credits
+
+
+============================================================
+46. MAIN PAYMENT WALL
+============================================================
+
++----------------------------------------------+
+| Unlock AI Gaming Agent PRO                  |
+|                                              |
+| Monthly              Annual                 |
+|                     SAVE 17%                |
+|                                              |
+| STARTER     PRO ★       TEAM                |
+| $9.99       $19.99      $49.99              |
+|                                              |
+| ✓ Multiple Devices                          |
+| ✓ AI Agent                                  |
+| ✓ Premium Skills                            |
+| ✓ Cloud Sync                                |
+| ✓ Session Analytics                         |
+|                                              |
+|          [ START PRO ]                      |
+|                                              |
+| Restore / Sync Purchase                     |
+| Terms • Privacy • Cancel anytime            |
++----------------------------------------------+
+
+
+============================================================
+47. PAYWALL TRIGGER ENGINE
+============================================================
+
+Trigger:
+- Subscription expired
+- Premium skill requested
+- Device limit reached
+- Agent limit reached
+- AI credits exhausted
+- Team feature requested
+- Cloud feature requested
+- Analytics feature requested
+- Trial expired
+- Add-on required
+
+
+Mỗi trigger nên mở contextual paywall riêng.
+
+
+============================================================
+48. CONTEXTUAL PAYWALL
+============================================================
+
+Ví dụ session limit:
+
+Your Free session limit is 30 minutes.
+
+PRO allows long-running missions.
+
+Current:
+30 min
+
+PRO:
+Long-running missions
+
+[ UPGRADE TO PRO ]
+[ CONTINUE FREE ]
+
+
+============================================================
+49. DEVICE LIMIT PAYWALL
+============================================================
+
+DEVICE LIMIT REACHED
+
+PRO includes 3 registered devices.
+
+Currently:
+PC-HANOI
+Samsung
+Pixel
+
+[ UPGRADE TO TEAM ]
+[ MANAGE DEVICES ]
+
+
+Cho phép deactivate thiết bị cũ.
+
+
+============================================================
+50. CONCURRENT AGENT PAYWALL
+============================================================
+
+ALL AGENT SLOTS ARE IN USE
+
+PC01 / Game A     Running
+Phone02 / Game B  Running
+
+[ UPGRADE PLAN ]
+[ STOP ANOTHER AGENT ]
+
+
+============================================================
+51. PREMIUM SKILL PAYWALL
+============================================================
+
+Farm Game X
+Premium Skill
+
+Supports:
+- Auto Harvest
+- Auto Plant
+- Daily Tasks
+- Reward Collection
+
+AVAILABLE WITH PRO
+
+[ UPGRADE TO PRO ]
+
+
+Có thể mở rộng:
+- One-time Skill Purchase
+- Marketplace Skill
+
+
+============================================================
+52. AI CREDIT PAYWALL
+============================================================
+
+AI CREDITS
+
+73 / 2,500 remaining
+
+You have used your monthly AI credits.
+
+Local Agent still works.
+Cloud AI features are paused.
+
+[ BUY CREDITS ]
+[ UPGRADE PLAN ]
+
+
+Không khóa local agent vì hết cloud credits.
+
+
+============================================================
+53. TRIAL
+============================================================
+
+Đề xuất:
+7-Day Pro Trial
+
+Trial:
+- Pro features
+- 1 device
+- 1 agent
+- Limited cloud AI credits
+
+
+Trial lifecycle:
+
+REGISTER
+ -> FREE
+ -> TRY PRO
+ -> 7-DAY TRIAL
+ -> Reminder
+ -> SUBSCRIBE?
+       YES -> PRO
+       NO  -> FREE
+
+
+Không xóa:
+- Skills
+- Missions
+- Configurations
+- History
+
+Chỉ hạ entitlement.
+
+
+============================================================
+54. ENTITLEMENT ENGINE
+============================================================
+
+Client không check:
+plan == PRO
+
+Client check:
+entitlement.canUse(feature)
+
+
+Feature keys:
+- can_use_ai_agent
+- can_run_long_mission
+- can_use_premium_skill
+- can_use_cloud_sync
+- can_use_ai_reasoning
+- can_add_device
+- can_start_agent
+- can_use_analytics
+- can_use_team
+
+
+Ví dụ:
+
+{
+  "plan": "pro",
+  "entitlements": {
+    "device_slots": 3,
+    "concurrent_agents": 2,
+    "premium_skills": true,
+    "cloud_sync": true,
+    "session_history_days": 90,
+    "ai_credits_monthly": 2500
+  }
+}
+
+
+============================================================
+55. PAYMENT PROVIDER ABSTRACTION
+============================================================
+
+PaymentProvider
+|
++-- GooglePlayProvider
++-- WebPaymentProvider
++-- FutureProvider
+
+
+Interface:
+- createCheckout()
+- verifyPurchase()
+- cancelSubscription()
+- getSubscription()
+- refund()
+- handleWebhook()
+
+
+Core SaaS không phụ thuộc provider SKU cụ thể.
+
+
+============================================================
+56. ANDROID PAYMENT FLOW
+============================================================
+
+Android
+  |
+Select Plan
+  |
+Google Play Billing
+  |
+Purchase Token
+  |
+Backend
+  |
+Verify
+  |
+Grant Entitlement
+
+
+Không lưu:
+paid_pro = true
+
+ở SharedPreferences như app legacy.
+
+
+============================================================
+57. WINDOWS PAYMENT FLOW
+============================================================
+
+Windows App
+  |
+UPGRADE
+  |
+Secure Web Checkout
+  |
+Payment Provider
+  |
+Webhook
+  |
+Backend
+  |
+Entitlement Updated
+  |
+Realtime Sync
+  |
+Windows Agent Unlocked
+
+
+Không lưu card/payment secret trong client.
+
+
+============================================================
+58. WEB PAYMENT FLOW
+============================================================
+
+Pricing
+  |
+Checkout
+  |
+Payment
+  |
+Webhook
+  |
+Subscription
+  |
+Entitlement
+  |
+Dashboard Updated
+
+
+Web nên là nơi chính cho:
+- Upgrade
+- Downgrade
+- Invoice
+- Team seats
+- Credits
+- Add-ons
+- Business contract
+
+
+============================================================
+59. PRODUCT CATALOG
+============================================================
+
+Internal Product IDs:
+
+starter_monthly
+starter_yearly
+
+pro_monthly
+pro_yearly
+
+team_monthly
+team_yearly
+
+business_monthly
+
+
+Provider mapping:
+
+Internal Product
+pro_monthly
+|
++-- Google Play product
++-- Web provider price
+
+
+Business logic chỉ dùng internal product ID.
+
+
+============================================================
+60. PAYMENT DATABASE
+============================================================
+
+Tables:
+
+plans
+products
+prices
+provider_products
+
+customers
+subscriptions
+subscription_items
+
+transactions
+payment_events
+invoices
+
+entitlements
+entitlement_grants
+
+device_slots
+agent_slots
+
+credit_wallets
+credit_transactions
+
+usage_records
+
+coupons
+promotion_codes
+
+marketplace_orders
+creator_payouts
+
+
+============================================================
+61. SUBSCRIPTION STATUS
+============================================================
+
+- TRIAL
+- ACTIVE
+- PAST_DUE
+- GRACE_PERIOD
+- CANCELED
+- EXPIRED
+
+
+Fields:
+- current_period_start
+- current_period_end
+- cancel_at_period_end
+- trial_start
+- trial_end
+- provider
+- provider_subscription_id
+
+
+============================================================
+62. ENTITLEMENT GRANTS
+============================================================
+
+Nguồn quyền:
+- SUBSCRIPTION
+- PROMO
+- ADMIN
+- TRIAL
+- ONE_TIME_PURCHASE
+- BUSINESS_CONTRACT
+
+
+Admin có thể grant:
+- 7 ngày Pro
+- 30 ngày Pro
+- Extra device
+- Extra agent slot
+- Bonus AI credits
+
+
+============================================================
+63. CREDIT LEDGER
+============================================================
+
+Không chỉ:
+credits = 1000
+
+Phải ledger:
+
++2500 Monthly Plan
+-5 VLM
+-20 Mission Generator
++500 Promo
+-100 Skill Builder
+
+
+Có full audit trail.
+
+
+============================================================
+64. USAGE METERING
+============================================================
+
+Theo dõi:
+- Agent Minutes
+- Concurrent Agents
+- Active Devices
+- Runtime count
+- Cloud AI Calls
+- AI Credits
+- Storage
+- Skill Downloads
+
+
+Chuẩn bị sẵn cho usage-based billing.
+
+
+============================================================
+65. BUSINESS / TEAM BILLING
+============================================================
+
+Business:
+- Custom contract
+- Organization entitlement
+- Custom device limit
+- Custom agent limit
+- Custom AI credits
+- SLA / support
+
+
+Team roles:
+- Owner
+- Admin
+- Operator
+- Viewer
+
+
+Team billing:
+Base plan
++
+Additional Seats
+
+
+============================================================
+66. ADD-ONS
+============================================================
+
+Ví dụ:
+- Extra Device Slot
+- Extra Concurrent Agent
+- 5,000 AI Credits
+- Extra Storage
+- Premium Analytics
+- Marketplace Skill
+
+
+Không bắt user đổi cả plan nếu chỉ cần tăng nhỏ capacity.
+
+
+============================================================
+67. PAYMENT FAILURE
+============================================================
+
+Payment failed
+  |
+PAST_DUE
+  |
+Grace Period
+  |
+Retry
+  |
+Successful?
+ YES -> ACTIVE
+ NO  -> FREE / LOWER ENTITLEMENT
+
+
+Không khóa đột ngột session đang chạy.
+Phải có safe-stop policy.
+
+
+============================================================
+68. DOWNGRADE
+============================================================
+
+Ví dụ:
+TEAM -> PRO
+
+User có 7 devices
+PRO chỉ cho 3
+
+Không xóa device.
+
+Chuyển:
+3 ACTIVE
+4 INACTIVE
+
+User chọn device giữ lại.
+
+
+============================================================
+69. CANCEL
+============================================================
+
+Cancel:
+- Không khóa ngay nếu user đã trả đến cuối kỳ
+- Entitlement còn đến current_period_end
+- Sau đó downgrade tự động
+
+
+============================================================
+70. ACCOUNT / SUBSCRIPTION UI
+============================================================
+
+PLAN:
+PRO
+
+Renews:
+Date
+
+Devices:
+2 / 3
+
+Agents:
+1 / 2
+
+AI Credits:
+1,834 / 2,500
+
+
+Buttons:
+- Manage Plan
+- Buy Credits
+- Add Device Slot
+- Billing History
+- Cancel
+- Change Plan
+
+
+============================================================
+71. DASHBOARD HEADER
+============================================================
+
+Hiển thị liên tục:
+
+PRO
+
+Devices 2/3
+
+Agents 1/2
+
+AI 1.8K
+
+
+User biết usage trước khi đụng limit.
+
+
+============================================================
+72. PAYMENT WALL ANALYTICS
+============================================================
+
+Events:
+- PAYWALL_VIEW
+- PLAN_SELECTED
+- CHECKOUT_STARTED
+- CHECKOUT_SUCCESS
+- CHECKOUT_FAILED
+- PAYWALL_CLOSED
+- UPGRADE_COMPLETED
+- DOWNGRADE_COMPLETED
+
+
+Properties:
+- trigger
+- platform
+- current_plan
+- selected_plan
+- country
+- experiment
+- device_type
+
+
+============================================================
+73. PAYWALL A/B TEST
+============================================================
+
+Có thể test:
+- Price presentation
+- Annual first
+- Monthly first
+- Trial duration
+- Feature order
+- CTA wording
+- Default selected plan
+- Contextual paywall layout
+
+
+Không cần release app mới nếu config từ backend.
+
+
+============================================================
+74. REMOTE PAYWALL CONFIG
+============================================================
+
+Ví dụ:
+
+{
+  "paywall_version": "12",
+  "default_plan": "pro_yearly",
+  "trial_days": 7,
+  "show_annual_discount": true,
+  "features": [
+    "premium_skills",
+    "multi_device",
+    "ai_agent",
+    "cloud_sync"
+  ]
+}
+
+
+PRICE phải lấy từ payment provider/store.
+Không hardcode giá thật trong app.
+
+
+============================================================
+75. PAYWALL CMS
+============================================================
+
+Monetization
+|
++-- Plans
++-- Products
++-- Prices
++-- Paywalls
++-- Trials
++-- Coupons
++-- Credits
++-- Add-ons
++-- Entitlements
++-- Experiments
++-- Transactions
++-- Subscriptions
++-- Revenue Analytics
+
+
+============================================================
+76. MARKETPLACE BILLING
+============================================================
+
+Future:
+
+User
+ |
+Buy Skill
+ |
+Marketplace Order
+ |
+Platform Fee
+ |
+Creator Revenue
+
+
+Có thể hỗ trợ:
+- One-time skill
+- Subscription skill
+- Bundle
+- Creator program
+
+
+============================================================
+77. SESSION TELEMETRY
+============================================================
+
+Không cần upload mọi frame.
+
+Event:
+- STATE_CHANGED
+- ACTION_EXECUTED
+- ACTION_FAILED
+- RECOVERY_TRIGGERED
+- MISSION_COMPLETED
+- SKILL_ERROR
+- APP_CRASH
+- PAYWALL_VIEW
+- ENTITLEMENT_BLOCK
+
+
+Screenshot chỉ upload:
+- User opt-in
+- Debug mode
+- Error cần screenshot
+
+
+============================================================
+78. SESSION REPLAY
+============================================================
+
+Lưu:
+- State
+- Action
+- Timestamp
+- Detection
+- Result
+- Error Screenshot
+- Skill Version
+- Game Version
+
+
+Replay:
+
+00:00 HOME
+00:05 OPEN_FARM
+00:07 FARM
+00:08 HARVEST
+00:09 SUCCESS
+
+
+Không cần video 6 giờ nếu không cần.
+
+
+============================================================
+79. LOCAL DATABASE
+============================================================
+
+Android:
+Room
+
+Windows:
+SQLite
+
+
+Tables local:
+games
+game_profiles
+skills
+skill_versions
+
+visual_objects
+templates
+
+states
+state_rules
+transitions
+
+missions
+mission_steps
+
+agent_sessions
+session_events
+
+actions
+action_results
+
+detections
+
+errors
+recovery_events
+
+app_settings
+sync_queue
+
+entitlement_cache
+
+
+============================================================
+80. CLOUD DATABASE
+============================================================
+
+organizations
+organization_users
+
+users
+
+devices
+device_capabilities
+
+runtimes
+runtime_capabilities
+
+games
+game_platforms
+
+skills
+skill_versions
+
+models
+
+missions
+mission_runs
+
+agent_sessions
+agent_events
+
+device_metrics
+runtime_metrics
+
+plans
+subscriptions
+entitlements
+
+credit_wallets
+credit_transactions
+
+usage_records
+
+audit_logs
+
+
+============================================================
+81. MONOREPO
+============================================================
+
+ai-gaming-platform/
+
+├── apps/
+│   ├── web/
+│   ├── admin/
+│   └── api/
+│
+├── clients/
+│   ├── android/
+│   └── windows/
+│
+├── services/
+│   ├── orchestrator/
+│   ├── realtime/
+│   ├── telemetry/
+│   └── billing/
+│
+├── packages/
+│   ├── skill-schema/
+│   ├── mission-schema/
+│   ├── event-schema/
+│   ├── agent-protocol/
+│   ├── entitlement-schema/
+│   ├── billing-schema/
+│   ├── model-schema/
+│   └── shared-types/
+│
+├── skills/
+│
+├── models/
+│
+├── infra/
+│
+└── docs/
+
+
+============================================================
+82. MODULE OWNERS / AI CODER
+============================================================
+
+AGENT 01
+Architecture
+
+AGENT 02
+Android Core
+
+AGENT 03
+Android Capture
+
+AGENT 04
+Vision
+
+AGENT 05
+OCR
+
+AGENT 06
+Object Detection
+
+AGENT 07
+State Engine
+
+AGENT 08
+Rule Engine
+
+AGENT 09
+Mission Engine
+
+AGENT 10
+Action Engine
+
+AGENT 11
+Verification / Recovery
+
+AGENT 12
+Skill Runtime
+
+AGENT 13
+Local Data
+
+AGENT 14
+Backend
+
+AGENT 15
+CMS
+
+AGENT 16
+Skill Builder
+
+AGENT 17
+Telemetry
+
+AGENT 18
+Security / Safety
+
+AGENT 19
+QA Automation
+
+AGENT 20
+Release
+
+
+WINDOWS:
+
+AGENT 21
+Windows Architecture
+
+AGENT 22
+Game / Process Discovery
+
+AGENT 23
+Windows Graphics Capture
+
+AGENT 24
+DXGI Capture
+
+AGENT 25
+Windows Input Engine
+
+AGENT 26
+WinML / ONNX Runtime
+
+AGENT 27
+Windows Overlay
+
+AGENT 28
+Emulator Manager
+
+AGENT 29
+Windows Device Service
+
+AGENT 30
+Windows QA / Performance
+
+
+SAAS / PAYMENT:
+
+AGENT 31
+Billing Architecture
+
+AGENT 32
+Entitlement Service
+
+AGENT 33
+Payment Provider Integrations
+
+AGENT 34
+Paywall UI / Experiment
+
+AGENT 35
+Usage Metering / Credit Ledger
+
+
+============================================================
+83. DEPENDENCY RULES
+============================================================
+
+UI
+ |
+Domain
+ |
+Runtime
+ |
+Infrastructure
+
+
+Không:
+StateEngine -> Android Activity
+
+Không:
+RuleEngine -> Room DAO
+
+Không:
+VisionEngine -> UI
+
+Không:
+MissionEngine -> Payment Provider
+
+
+Core phải test được độc lập.
+
+
+============================================================
+84. INTERFACES QUAN TRỌNG
+============================================================
+
+ScreenProvider
+
+Detector
+
+ObservationProvider
+
+StateEstimator
+
+RuleEvaluator
+
+MissionController
+
+ActionPlanner
+
+ActionExecutor
+
+ActionVerifier
+
+RecoveryStrategy
+
+SkillProvider
+
+SafetyPolicy
+
+EntitlementProvider
+
+UsageMeter
+
+PaymentProvider
+
+
+============================================================
+85. EVENT CONTRACT
+============================================================
+
+Ví dụ:
+
+{
+  "event": "STATE_CHANGED",
+  "session_id": "xxx",
+  "from": "HOME",
+  "to": "FARM",
+  "confidence": 0.96,
+  "timestamp": 1789200123
+}
+
+
+Tất cả modules phải dùng schema chung.
+
+
+============================================================
+86. MVP V3
+============================================================
+
+MVP nên có:
+
+SAAS:
+- Auth
+- Device registry
+- Runtime registry
+- Web dashboard
+- Skill registry
+- Mission API
+- Realtime command
+- Telemetry
+- Subscription
+- Entitlement
+- Basic paywall
+
+ANDROID:
+- Accessibility
+- Screen Capture
+- Template Matching
+- OCR
+- State Engine
+- Rule Engine
+- Mission Engine
+- Verification
+- Recovery
+- Skill Runtime
+- Local DB
+
+WINDOWS:
+- Process Discovery
+- Window Capture
+- Template Matching
+- OCR
+- State Engine
+- Rule Engine
+- Mission Engine
+- Input Adapter
+- Focus Guard
+- Local DB
+
+PAYMENT:
+- FREE
+- PRO
+- TEAM
+- Web checkout
+- Android billing
+- Entitlement sync
+- Device / agent limits
+- AI credit wallet
+
+GAME:
+- 1 demo skill
+- 1 complete farm mission
+- 1 recorded replay dataset
+
+
+============================================================
+87. GIAI ĐOẠN 2
+============================================================
+
+- On-device Object Detection
+- WinML / ONNX
+- Visual Skill Builder
+- Session Replay
+- Model Registry
+- Remote Skill Update
+- Advanced Analytics
+- Emulator Manager
+- Multi-agent scheduler
+- Add-ons
+- Paywall A/B test
+
+
+============================================================
+88. GIAI ĐOẠN 3
+============================================================
+
+- AI-assisted Skill Creation
+- Unknown Screen Analyzer
+- Natural Language -> Mission DSL
+- Mission Composer
+- Premium Skill Store
+- Marketplace
+- Team / Business
+- Usage-based billing
+
+
+============================================================
+89. GIAI ĐOẠN 4
+============================================================
+
+Authorized environment only:
+
+- Strategic Planner
+- VLM State Reasoning
+- Dynamic Recovery
+- Skill Self-Diagnosis
+
+Planner:
+Proposed Intent
+ -> Policy Engine
+ -> Known Action
+ -> Safety Guard
+ -> Action Executor
+
+
+============================================================
+90. PC GAMING SECURITY BOUNDARY
+============================================================
+
+Không xây:
+- Game memory reader
+- Memory writer
+- DLL injection
+- DirectX injection vào target
+- Kernel driver
+- Anti-cheat bypass
+- Process hiding
+- Input hiding
+- Anti-detection bypass
+
+
+Windows Agent:
+OUT-OF-PROCESS
+
+Vision
++
+OS APIs
++
+Standard Input
++
+Safety Guard
+
+
+============================================================
+91. TEST MATRIX WINDOWS
+============================================================
+
+OS:
+- Windows 10
+- Windows 11
+
+GPU:
+- Intel
+- AMD
+- NVIDIA
+
+Resolution:
+- 1080p
+- 1440p
+- 4K
+
+DPI:
+- 100%
+- 125%
+- 150%
+- 200%
+
+Display:
+- Single monitor
+- Dual monitor
+- Triple monitor
+
+Window Mode:
+- Windowed
+- Borderless
+- Fullscreen
+
+Runtime:
+- Native game
+- Browser game
+- Emulator
+
+
+============================================================
+92. QUALITY GATES
+============================================================
+
+Target nội bộ đề xuất:
+
+State accuracy:
+>= 98%
+
+Critical object precision:
+>= 99%
+
+Action success:
+>= 99%
+
+Recovery success:
+>= 95%
+
+
+Long running tests:
+- 2h
+- 6h
+- 12h
+- 24h
+
+
+============================================================
+93. PERFORMANCE TARGET
+============================================================
+
+Normal Farm:
+
+Capture:
+2-5 FPS
+
+Transition:
+10-15 FPS
+
+Idle:
+0.2-1 FPS
+
+CPU:
+<10-15% target
+
+RAM:
+Tối ưu theo runtime
+
+GPU:
+Batch/shared model khi multi-instance
+
+
+============================================================
+94. FINAL PRODUCT POSITIONING
+============================================================
+
+Sản phẩm không còn là Auto Clicker.
+
+Định vị:
+
+AI GAMING AUTOMATION SaaS
+
+Bao gồm:
+
+AI Gaming Cloud
++
+Android Agent
++
+Windows Agent
++
+Emulator Runtime
++
+Game Skill Platform
++
+AI Vision
++
+Mission / State / Rule Engine
++
+Billing / Subscription / Entitlement
++
+Web Dashboard
++
+Skill Marketplace
+
+
+Người dùng có thể đăng nhập web và thấy:
+
+5 Devices
+
+12 Runtimes
+
+8 Agents Running
+
+3 Games
+
+17 Missions Today
+
+98.9% Success
+
+Plan: PRO
+
+Devices: 2/3
+
+Agents: 1/2
+
+AI Credits: 1.8K
+
+
+============================================================
+95. NGUYÊN TẮC KIẾN TRÚC CHỐT
+============================================================
+
+1. Cloud không nằm trong fast loop.
+2. Agent chạy local.
+3. Skill dùng chung nhiều platform.
+4. Platform Adapter xử lý input/capture riêng.
+5. Không hardcode pixel làm logic chính.
+6. Mọi action phải có verification.
+7. Mọi action phải qua Safety Guard.
+8. Mọi runtime phải check entitlement.
+9. Billing không nằm riêng trong Android.
+10. Payment -> Subscription -> Entitlement -> Feature Access.
+11. Client không tự quyết định PRO.
+12. AI cloud chỉ dùng khi cần.
+13. Local AI ưu tiên trước.
+14. Skill là data-driven DSL, không tải executable tùy ý.
+15. Windows không dùng memory injection / anti-cheat bypass.
+16. SaaS phải hỗ trợ Android + Windows + Emulator từ cùng Control Plane.
+17. One Brain – Many Bodies.
+
+
+============================================================
+END OF MASTER BLUEPRINT
+============================================================

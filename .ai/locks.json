@@ -1,0 +1,14 @@
+{
+  "locks": {
+    "Docs/**": {
+      "agent": "documentation",
+      "task": "TASK-STD-001",
+      "locked_at": "2026-09-12T15:20:00Z"
+    },
+    ".ai/**": {
+      "agent": "orchestrator",
+      "task": "TASK-STD-001",
+      "locked_at": "2026-09-12T15:20:00Z"
+    }
+  }
+}

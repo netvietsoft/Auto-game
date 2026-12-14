@@ -1,0 +1,65 @@
+project:
+  name: NextAI-Autoplay-Agent
+  package_name: com.NextAI.autoplay.Agent
+  version: 2.1.0
+  status: development
+  workspace_standard: "2.1_Design_Gated"
+
+stack:
+  android:
+    language: kotlin
+    version: "1.9.22"
+    ui: jetpack-compose
+    material: material3
+    min_sdk: 26
+    target_sdk: 34
+    database: room
+  backend:
+    runtime: nodejs
+    version: "24.x"
+    database: "node:sqlite"
+    microservice: golang
+    port_api: 6000
+    port_web_cms: 6001
+  ai_perception:
+    vision_local: yolov11-nano + mlkit-ocr
+    vision_cloud: gemini-2.0-flash-vlm
+  storage:
+    provider: cloudflare-r2
+
+commands:
+  install: npm install
+  build_backend: npm --prefix Backend/server run build
+  start_backend: node Backend/server/src/index.js
+  build_android: ./gradlew assembleDebug
+  test_android: ./gradlew test
+  lint: npm run lint
+
+git:
+  default_branch: main
+  use_worktree: true
+
+ai:
+  max_fix_cycles: 5
+  require_task_id: true
+  require_review: true
+  require_security_review: true
+
+design:
+  require_gate_for_ui_changes: true
+  require_human_approval: true
+  require_visual_qa: true
+  designer_can_modify_production_ui: false
+  implementation_owner: frontend
+  artifact_root: design/
+  state_root: .ai/design/
+
+reconstruction:
+  parity_gate:
+    behavior: 0.95
+    ui: 0.95
+    api: 1.00
+    data: 0.98
+    critical_features_must_pass: true
+  uncertainty_gate:
+    max_unvalidated_inference_for_critical_feature: 0

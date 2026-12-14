@@ -1,0 +1,22 @@
+{
+  "design_id": "DESIGN-001-ADMIN-CMS",
+  "name": "Web Admin CMS Dashboard Spec",
+  "status": "approved",
+  "approved_by": "human_product_lead",
+  "approved_at": "2026-09-12T15:20:00Z",
+  "viewport": "responsive (desktop/tablet/mobile)",
+  "tokens": {
+    "background": "#0b0f19",
+    "surface": "#111827",
+    "primary": "#6366f1",
+    "accent_cyan": "#06b6d4",
+    "text": "#f9fafb"
+  },
+  "components": [
+    "Sidebar Navigation",
+    "Metric Stat Cards",
+    "Data Table with User/Device CRUD",
+    "Floating Action Modal",
+    "Swagger UI Embedded View"
+  ]
+}

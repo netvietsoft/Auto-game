@@ -1,0 +1,17 @@
+{
+  "CONTROLLER_BAR_SIZE": 1,
+  "target_base_size": 48,
+  "single_target_interval": 300,
+  "single_target_interval_time_unit": 0,
+  "SINGLE_TARGET_STOP_CONDITION_CHECKED": 0,
+  "single_target_time_count_value": 300,
+  "SINGLE_TARGET_NUMBER_OF_CYCLES": 1,
+  "SINGLE_TARGET_ANTI_DETECTION": false,
+  "multi_targets_delay": 300,
+  "multi_targets_delay_time_unit": 0,
+  "multi_targets_swipe_duration": 500,
+  "paid_premium_upgrade": false,
+  "multi_mode_configurations_list": "[{\"id\": 0, \"name\": \"Auto Like TikTok & Reels\", \"stopConditionChecked\": 0, \"timeValue\": 300, \"numberOfCycles\": 10, \"antiDetection\": true}, {\"id\": 1, \"name\": \"Game Farming Auto Tap\", \"stopConditionChecked\": 2, \"timeValue\": 0, \"numberOfCycles\": 500, \"antiDetection\": true}]",
+  "configuration_targets_data_0": "[{\"type\": 0, \"xPos\": 980, \"yPos\": 1200, \"xPos1\": -1, \"yPos1\": -1, \"delayValue\": 1500, \"delayUnit\": 0, \"duration\": 0}, {\"type\": 1, \"xPos\": 540, \"yPos\": 1600, \"xPos1\": 540, \"yPos1\": 400, \"delayValue\": 2, \"delayUnit\": 1, \"duration\": 450}]",
+  "configuration_targets_data_1": "[{\"type\": 0, \"xPos\": 350, \"yPos\": 780, \"xPos1\": -1, \"yPos1\": -1, \"delayValue\": 100, \"delayUnit\": 0, \"duration\": 0}, {\"type\": 0, \"xPos\": 720, \"yPos\": 780, \"xPos1\": -1, \"yPos1\": -1, \"delayValue\": 100, \"delayUnit\": 0, \"duration\": 0}]"
+}

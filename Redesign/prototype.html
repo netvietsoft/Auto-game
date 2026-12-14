@@ -1,0 +1,2389 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NextAI AutoPlay Agent — Interactive Prototype & Visual Design Studio</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Plus Jakarta Sans, Inter, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Canvas Confetti for Celebration FX -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace']
+          },
+          colors: {
+            cyber: {
+              900: '#070A11',
+              800: '#0B0F19',
+              700: '#111827',
+              600: '#1F2937',
+              500: '#374151'
+            }
+          },
+          animation: {
+            'pulse-glow': 'pulseGlow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            'ripple': 'rippleEffect 0.6s linear',
+            'float': 'floatAnim 3s ease-in-out infinite',
+            'scan': 'scanLine 2.5s linear infinite',
+            'shimmer': 'shimmerAnim 2s linear infinite'
+          },
+          keyframes: {
+            pulseGlow: {
+              '0%, 100%': { opacity: '1', filter: 'drop-shadow(0 0 15px var(--hud-glow))' },
+              '50%': { opacity: '.75', filter: 'drop-shadow(0 0 5px var(--hud-glow))' }
+            },
+            floatAnim: {
+              '0%, 100%': { transform: 'translateY(0px)' },
+              '50%': { transform: 'translateY(-6px)' }
+            },
+            scanLine: {
+              '0%': { top: '0%' },
+              '100%': { top: '100%' }
+            },
+            shimmerAnim: {
+              '0%': { backgroundPosition: '-200% 0' },
+              '100%': { backgroundPosition: '200% 0' }
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* CSS Root Theming Variables (Manipulated in Realtime by the Color Studio) */
+    :root {
+      --app-bg: #0B0F19;
+      --app-card-bg: #111827;
+      --app-card-border: #1F2937;
+      --app-header-bg: #00897B;
+      --app-header-text: #FFFFFF;
+      --app-text-main: #F3F4F6;
+      --app-text-sub: #9CA3AF;
+      
+      --primary-accent: #E91E63;
+      --primary-accent-hover: #D81B60;
+      --primary-accent-text: #FFFFFF;
+      --primary-glow: rgba(233, 30, 99, 0.45);
+      
+      --ai-card-bg1: #111827;
+      --ai-card-bg2: #0B0F19;
+      --ai-card-border: #374151;
+      --ai-title-color: #38BDF8;
+      --ai-status-pill: #10B981;
+      
+      --nav-bg: #0B0F19;
+      --nav-active: #38BDF8;
+      --nav-inactive: #6B7280;
+      --nav-border: #1F2937;
+      
+      --hud-bg: #0B0F19;
+      --hud-icon: #38BDF8;
+      --hud-target: #E91E63;
+      --hud-glow: rgba(56, 189, 248, 0.4);
+      
+      --phone-bezel: #1F2937;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); }
+    ::-webkit-scrollbar-thumb { background: rgba(55, 65, 81, 0.8); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(75, 85, 99, 1); }
+
+    /* Interactive Ripple Effect on Buttons */
+    .btn-ripple {
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.12s ease, box-shadow 0.15s ease;
+    }
+    .btn-ripple:active {
+      transform: scale(0.96);
+    }
+
+    /* Radar Ping for Active Targets */
+    @keyframes radarPing {
+      0% { transform: scale(1); opacity: 0.9; }
+      80%, 100% { transform: scale(2.4); opacity: 0; }
+    }
+    .radar-pulse::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 9999px;
+      border: 2px solid var(--primary-accent);
+      animation: radarPing 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+
+    /* Device Container Scaling */
+    #device-wrapper {
+      transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), height 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.2s ease;
+      transform-origin: top center;
+    }
+
+    /* Live Color Application on Mobile Mockup Elements */
+    .dyn-app-bg { background-color: var(--app-bg) !important; }
+    .dyn-card-bg { background-color: var(--app-card-bg) !important; border-color: var(--app-card-border) !important; }
+    .dyn-header-bg { background-color: var(--app-header-bg) !important; color: var(--app-header-text) !important; }
+    .dyn-text-main { color: var(--app-text-main) !important; }
+    .dyn-text-sub { color: var(--app-text-sub) !important; }
+    .dyn-primary-btn { 
+      background-color: var(--primary-accent) !important; 
+      color: var(--primary-accent-text) !important;
+      box-shadow: 0 4px 14px var(--primary-glow) !important;
+    }
+    .dyn-primary-btn:hover { background-color: var(--primary-accent-hover) !important; }
+    .dyn-ai-card {
+      background: linear-gradient(135deg, var(--ai-card-bg1) 0%, var(--ai-card-bg2) 100%) !important;
+      border-color: var(--ai-card-border) !important;
+    }
+    .dyn-ai-title { color: var(--ai-title-color) !important; }
+    .dyn-nav-bg { background-color: var(--nav-bg) !important; border-top-color: var(--nav-border) !important; }
+    .dyn-nav-active { color: var(--nav-active) !important; }
+    .dyn-nav-inactive { color: var(--nav-inactive) !important; }
+    .dyn-hud-bg { 
+      background-color: var(--hud-bg) !important; 
+      border-color: var(--nav-border) !important;
+      box-shadow: 0 8px 32px var(--hud-glow) !important;
+    }
+    .dyn-phone-bezel { border-color: var(--phone-bezel) !important; }
+
+    /* Interactive Plan Selection Cards */
+    .plan-card-item {
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .plan-card-item.selected {
+      border-color: var(--primary-accent) !important;
+      background: linear-gradient(135deg, rgba(233, 30, 99, 0.12), rgba(99, 102, 241, 0.15)) !important;
+      box-shadow: 0 0 20px var(--primary-glow) !important;
+      transform: translateY(-2px);
+    }
+  </style>
+</head>
+
+<body class="bg-[#070A11] text-gray-100 font-sans min-h-screen flex flex-col antialiased overflow-x-hidden selection:bg-pink-500 selection:text-white">
+
+  <!-- Top Studio Navigation Bar -->
+  <header class="h-16 bg-[#0B0F19]/90 backdrop-blur-md border-b border-gray-800/80 px-4 md:px-6 flex items-center justify-between z-30 sticky top-0">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-pink-500 via-indigo-600 to-cyan-400 p-0.5 flex items-center justify-center shadow-lg shadow-pink-500/20">
+        <div class="w-full h-full bg-[#0B0F19] rounded-[10px] flex items-center justify-center">
+          <i data-lucide="sparkles" class="w-5 h-5 text-pink-400"></i>
+        </div>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-pink-400 via-indigo-300 to-cyan-400 text-lg tracking-tight">NextAI AutoPlay Studio</span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-pink-500/10 text-pink-400 border border-pink-500/30">PROTOTYPE V2.5</span>
+        </div>
+        <p class="text-xs text-gray-400 hidden sm:block">Onboarding Intro • Clickable Plans • Plan Status • Docked AdMob • Color Studio</p>
+      </div>
+    </div>
+
+    <!-- Center Mode Switcher (Free vs Premium VIP) -->
+    <div class="flex items-center gap-2 bg-gray-900/90 p-1 rounded-xl border border-gray-800 shadow-inner">
+      <button id="btn-edition-free" onclick="switchEdition('free')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 bg-gray-700 text-white shadow-md">
+        <i data-lucide="shield" class="w-3.5 h-3.5"></i>
+        <span>Free Tier</span>
+      </button>
+      <button id="btn-edition-premium" onclick="switchEdition('premium')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-gray-400 hover:text-white">
+        <i data-lucide="crown" class="w-3.5 h-3.5 text-yellow-300"></i>
+        <span>Premium VIP</span>
+      </button>
+    </div>
+
+    <!-- Right Actions -->
+    <div class="flex items-center gap-2.5">
+      <button onclick="startOnboardingFlow()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-gradient-to-r from-cyan-600/30 to-blue-600/30 text-cyan-300 hover:from-cyan-600/50 hover:to-blue-600/50 border border-cyan-500/40 transition-all shadow-sm">
+        <i data-lucide="play-circle" class="w-4 h-4 text-cyan-400"></i>
+        <span>Replay Onboarding Intro</span>
+      </button>
+      <a href="http://localhost:6001/" target="_blank" class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-800/80 hover:bg-gray-700 text-gray-300 border border-gray-700/80 transition-all">
+        <i data-lucide="layout-dashboard" class="w-3.5 h-3.5 text-indigo-400"></i>
+        <span>Open Web CMS</span>
+      </a>
+      <button onclick="triggerConfetti()" class="p-2 rounded-lg bg-pink-500/10 hover:bg-pink-500/20 text-pink-400 border border-pink-500/20 transition-all" title="Celebrate 🎉">
+        <i data-lucide="party-popper" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace Layout -->
+  <div class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+
+    <!-- Center Interactive Simulator Canvas -->
+    <main class="flex-1 flex flex-col bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:24px_24px] bg-[#070A11] p-4 md:p-6 overflow-y-auto items-center justify-start min-h-[calc(100vh-4rem)]">
+      
+      <!-- Device & Viewport Controller Floating Bar -->
+      <div class="w-full max-w-4xl bg-gray-900/90 backdrop-blur-md border border-gray-800/90 rounded-2xl p-2.5 mb-5 shadow-2xl flex flex-wrap items-center justify-between gap-3 z-20">
+        
+        <!-- Device Models Selector -->
+        <div class="flex items-center gap-1.5 overflow-x-auto py-1">
+          <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider px-2 hidden sm:inline">Device:</span>
+          <button onclick="setDevice('samsung')" id="dev-btn-samsung" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-indigo-600/40 text-indigo-300 border border-indigo-500/50 flex items-center gap-1.5 transition-all">
+            <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+            <span>Samsung Galaxy</span>
+          </button>
+          <button onclick="setDevice('iphone')" id="dev-btn-iphone" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-gray-800/80 text-gray-400 hover:text-white border border-transparent transition-all flex items-center gap-1.5">
+            <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+            <span>iPhone 16 Pro</span>
+          </button>
+          <button onclick="setDevice('pixel')" id="dev-btn-pixel" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-gray-800/80 text-gray-400 hover:text-white border border-transparent transition-all flex items-center gap-1.5">
+            <i data-lucide="tablet" class="w-3.5 h-3.5"></i>
+            <span>Pixel 9 Pro</span>
+          </button>
+          <button onclick="setDevice('tablet')" id="dev-btn-tablet" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-gray-800/80 text-gray-400 hover:text-white border border-transparent transition-all flex items-center gap-1.5">
+            <i data-lucide="tablet-smartphone" class="w-3.5 h-3.5"></i>
+            <span>Z Fold / Tablet</span>
+          </button>
+          <button onclick="setDevice('ldplayer')" id="dev-btn-ldplayer" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-gray-800/80 text-gray-400 hover:text-white border border-transparent transition-all flex items-center gap-1.5">
+            <i data-lucide="monitor" class="w-3.5 h-3.5"></i>
+            <span>LDPlayer 9</span>
+          </button>
+        </div>
+
+        <!-- Controls: Orientation, HUD Toggle, Zoom -->
+        <div class="flex items-center gap-2">
+          <!-- Orientation -->
+          <button onclick="toggleOrientation()" id="btn-orientation" class="p-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-700 transition-all" title="Toggle Portrait/Landscape">
+            <i data-lucide="screen-share" class="w-4 h-4"></i>
+          </button>
+          <!-- HUD Toggle -->
+          <button onclick="toggleHUD(true)" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-pink-500/20 text-pink-300 border border-pink-500/30 hover:bg-pink-500/30 transition-all flex items-center gap-1.5" title="Show/Hide Floating HUD">
+            <i data-lucide="gamepad-2" class="w-3.5 h-3.5 text-pink-400"></i>
+            <span>Floating HUD</span>
+          </button>
+          <!-- Zoom -->
+          <div class="flex items-center bg-gray-800 rounded-lg p-0.5 border border-gray-700">
+            <button onclick="changeZoom(-0.1)" class="px-2 py-1 text-gray-400 hover:text-white text-xs font-bold">-</button>
+            <span id="zoom-text" class="text-[11px] font-mono px-1.5 text-gray-300">100%</span>
+            <button onclick="changeZoom(0.1)" class="px-2 py-1 text-gray-400 hover:text-white text-xs font-bold">+</button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- DEVICE PHONE FRAME CONTAINER -->
+      <div id="device-wrapper" class="relative transition-all duration-300 flex items-center justify-center p-2">
+        
+        <!-- Hardware Phone Bezel -->
+        <div id="phone-chassis" class="dyn-phone-bezel relative bg-gray-950 border-[10px] rounded-[48px] shadow-[0_25px_70px_rgba(0,0,0,0.85),0_0_40px_rgba(56,189,248,0.15)] overflow-hidden flex flex-col w-[390px] h-[820px] transition-all">
+          
+          <!-- Punch Hole / Dynamic Island -->
+          <div class="absolute top-3 left-1/2 -translate-x-1/2 z-50 flex items-center justify-center">
+            <div class="h-5 w-24 bg-black rounded-full border border-gray-800/60 shadow-inner flex items-center justify-end px-2 gap-1.5">
+              <div class="w-2.5 h-2.5 rounded-full bg-blue-950 border border-blue-900/50"></div>
+              <div class="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></div>
+            </div>
+          </div>
+
+          <!-- Phone Status Bar -->
+          <div class="h-10 px-6 pt-2 flex items-center justify-between text-[11px] font-semibold tracking-tight text-white/90 z-40 select-none dyn-header-bg">
+            <span id="live-phone-time">18:30</span>
+            <div class="flex items-center gap-2">
+              <i data-lucide="wifi" class="w-3.5 h-3.5"></i>
+              <span class="text-[10px] font-mono">5G</span>
+              <div class="flex items-center gap-0.5">
+                <span class="text-[10px]">100%</span>
+                <i data-lucide="battery-charging" class="w-4 h-4 text-emerald-400"></i>
+              </div>
+            </div>
+          </div>
+
+          <!-- App Top Action Bar -->
+          <div class="h-14 px-4 flex items-center justify-between dyn-header-bg shadow-md z-30 select-none">
+            <div class="flex items-center gap-2.5">
+              <div class="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center">
+                <i data-lucide="mouse-pointer-click" class="w-4 h-4 text-white"></i>
+              </div>
+              <div>
+                <div class="flex items-center gap-1.5">
+                  <h1 id="app-title-display" class="font-bold text-sm tracking-tight text-white">Auto Clicker</h1>
+                  <span id="app-tier-badge" class="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-white/20 text-white border border-white/30">FREE</span>
+                </div>
+                <p id="app-subtitle-display" class="text-[10px] text-white/70">NextAI Autonomous Engine</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1">
+              <button onclick="openLanguageModal()" class="px-2 py-1 rounded bg-black/20 hover:bg-black/30 text-white text-[11px] font-bold border border-white/20 flex items-center gap-1 transition-all">
+                <span id="cur-lang-badge">EN</span>
+                <i data-lucide="globe" class="w-3 h-3"></i>
+              </button>
+              <button onclick="switchTab('settings')" class="p-1.5 rounded-full hover:bg-black/20 text-white transition-all">
+                <i data-lucide="more-vertical" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- ================= SCROLLABLE APP BODY (TABS) ================= -->
+          <div id="phone-screen-content" class="flex-1 dyn-app-bg overflow-y-auto p-3.5 space-y-3 relative select-none">
+            
+            <!-- ================= TAB 1: HOME ================= -->
+            <div id="tab-home" class="space-y-3 transition-opacity duration-200">
+              
+              <!-- AI GAMING AGENT HERO CARD -->
+              <div class="dyn-ai-card p-4 rounded-2xl border shadow-lg relative overflow-hidden group">
+                <div class="absolute -right-8 -top-8 w-28 h-28 bg-sky-500/10 rounded-full blur-2xl group-hover:bg-sky-500/20 transition-all"></div>
+                
+                <div class="flex items-center justify-between mb-2.5">
+                  <div class="flex items-center gap-2">
+                    <span class="text-xl">🤖</span>
+                    <h2 class="dyn-ai-title font-extrabold text-sm tracking-wide uppercase">NEXTAI GAMING AGENT</h2>
+                  </div>
+                  <div class="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                    <span id="txt-cloud-vlm-status" class="text-[9px] font-bold text-emerald-400 uppercase tracking-wider">CLOUD VLM ACTIVE</span>
+                  </div>
+                </div>
+
+                <div class="space-y-1.5 text-xs dyn-text-sub mb-3.5">
+                  <div class="flex items-start gap-2">
+                    <i data-lucide="eye" class="w-3.5 h-3.5 text-cyan-400 mt-0.5 shrink-0"></i>
+                    <span id="txt-ai-f1">Vision Perception: YOLOv11 & ML Kit OCR (30 FPS)</span>
+                  </div>
+                  <div class="flex items-start gap-2">
+                    <i data-lucide="cpu" class="w-3.5 h-3.5 text-indigo-400 mt-0.5 shrink-0"></i>
+                    <span id="txt-ai-f2">Multimodal Decision: Gemini 2.0 Flash VLM (54ms)</span>
+                  </div>
+                  <div class="flex items-start gap-2">
+                    <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-400 mt-0.5 shrink-0"></i>
+                    <span id="txt-ai-f3">Auto Recovery: R0 (Retry) - R6 (Emergency Stop)</span>
+                  </div>
+                </div>
+
+                <button id="btn-enable-ai-agent" onclick="handleAIButtonClick()" class="w-full py-2.5 px-4 rounded-xl dyn-primary-btn font-bold text-xs flex items-center justify-center gap-2 btn-ripple transition-all">
+                  <span>🚀</span>
+                  <span id="txt-btn-ai-enable">ENABLE AI AUTO GAMING AGENT</span>
+                </button>
+              </div>
+
+              <!-- SINGLE TARGET MODE CARD -->
+              <div class="dyn-card-bg p-4 rounded-2xl border shadow-sm space-y-3">
+                <div class="flex items-center justify-between">
+                  <h3 id="txt-single-mode-title" class="font-bold text-xs dyn-text-main tracking-wide uppercase">SINGLE TARGET MODE</h3>
+                  <span class="text-[10px] font-mono text-gray-500">1 POINT</span>
+                </div>
+                
+                <div class="flex items-center gap-2 text-xs dyn-text-sub cursor-pointer hover:text-white transition-colors" onclick="openSettingsDialog('single')">
+                  <i data-lucide="settings" class="w-3.5 h-3.5"></i>
+                  <span id="txt-single-settings">Settings</span>
+                </div>
+
+                <button id="btn-toggle-single" onclick="toggleMode('single')" class="w-full py-2.5 rounded-xl dyn-primary-btn font-extrabold text-xs btn-ripple transition-all tracking-wider">
+                  ENABLE
+                </button>
+              </div>
+
+              <!-- MULTI TARGETS MODE CARD -->
+              <div class="dyn-card-bg p-4 rounded-2xl border shadow-sm space-y-3">
+                <div class="flex items-center justify-between">
+                  <h3 id="txt-multi-mode-title" class="font-bold text-xs dyn-text-main tracking-wide uppercase">MULTI TARGETS MODE</h3>
+                  <span class="text-[10px] font-mono text-gray-500">MULTI + SWIPE</span>
+                </div>
+
+                <div class="space-y-2 text-xs dyn-text-sub">
+                  <div class="flex items-center gap-2 cursor-pointer hover:text-white transition-colors" onclick="openSettingsDialog('multi')">
+                    <i data-lucide="settings" class="w-3.5 h-3.5"></i>
+                    <span id="txt-multi-settings">Settings</span>
+                  </div>
+                  <div class="flex items-center gap-2 cursor-pointer hover:text-white transition-colors" onclick="switchTab('intro')">
+                    <i data-lucide="help-circle" class="w-3.5 h-3.5"></i>
+                    <span id="txt-multi-instructions">Instructions</span>
+                  </div>
+                  <div class="flex items-center gap-2 cursor-pointer hover:text-white transition-colors" onclick="openConfigManagerModal()">
+                    <i data-lucide="wrench" class="w-3.5 h-3.5"></i>
+                    <span id="txt-multi-manage">Manage configurations</span>
+                  </div>
+                </div>
+
+                <button id="btn-toggle-multi" onclick="toggleMode('multi')" class="w-full py-2.5 rounded-xl dyn-primary-btn font-extrabold text-xs btn-ripple transition-all tracking-wider">
+                  ENABLE
+                </button>
+              </div>
+
+            </div>
+
+            <!-- ================= TAB 2: INTRO & GUIDE ================= -->
+            <div id="tab-intro" class="space-y-3 hidden transition-opacity duration-200">
+              
+              <!-- AI MODE GUIDE CARD -->
+              <div class="dyn-ai-card p-4 rounded-2xl border space-y-3">
+                <div class="flex items-center gap-2">
+                  <span class="text-xl">🤖</span>
+                  <div>
+                    <h3 id="txt-guide-ai-title" class="dyn-ai-title font-extrabold text-xs uppercase">THE GUIDE: AI AUTO GAMING MODE</h3>
+                    <p id="txt-guide-ai-sub" class="text-[10px] text-emerald-400">Instructions for AI-Powered Game Automation</p>
+                  </div>
+                </div>
+
+                <div class="space-y-3 text-xs dyn-text-sub">
+                  <div class="flex items-start gap-2.5">
+                    <div class="w-5 h-5 rounded-full bg-cyan-500/20 text-cyan-400 flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">1</div>
+                    <div>
+                      <span id="txt-guide-ai-step1-t" class="font-bold dyn-text-main">AI Mode Button on Floating Bar:</span>
+                      <p id="txt-guide-ai-step1-d" class="text-[11px] mt-0.5">Tap to activate AI screen perception, detecting objects, enemies, and skill buttons.</p>
+                    </div>
+                  </div>
+
+                  <div class="flex items-start gap-2.5">
+                    <div class="w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">2</div>
+                    <div>
+                      <span id="txt-guide-ai-step2-t" class="font-bold dyn-text-main">Gemini 2.0 Flash VLM & YOLOv11:</span>
+                      <p id="txt-guide-ai-step2-d" class="text-[11px] mt-0.5">AI computes tactical actions (54ms) and automatically swerves, dodges, and casts combos.</p>
+                    </div>
+                  </div>
+
+                  <div class="flex items-start gap-2.5">
+                    <div class="w-5 h-5 rounded-full bg-purple-500/20 text-purple-400 flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">3</div>
+                    <div>
+                      <span id="txt-guide-ai-step3-t" class="font-bold dyn-text-main">Cloud Control Plane Management:</span>
+                      <p id="txt-guide-ai-step3-d" class="text-[11px] mt-0.5">Open browser at http://localhost:6001 to manage API keys, prompt tests, and SaaS plans.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- NORMAL MODE GUIDE CARD -->
+              <div class="dyn-card-bg p-4 rounded-2xl border space-y-3">
+                <div class="flex items-center gap-2">
+                  <span class="text-xl">👆</span>
+                  <div>
+                    <h3 id="txt-guide-normal-title" class="font-bold text-xs dyn-text-main uppercase">THE GUIDE: NORMAL MODE (CLICK & SWIPE)</h3>
+                    <p id="txt-guide-normal-sub" class="text-[10px] dyn-text-sub">How to use floating HUD toolbar and create gaming scripts</p>
+                  </div>
+                </div>
+
+                <div class="space-y-2.5 text-xs dyn-text-sub">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-7 h-7 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0">
+                      <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                    </div>
+                    <div>
+                      <span id="txt-g-play" class="font-bold dyn-text-main">Play / Pause:</span>
+                      <p id="txt-g-play-d" class="text-[11px]">Start or pause auto click & swipe execution.</p>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                      <i data-lucide="plus" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                      <span id="txt-g-add" class="font-bold dyn-text-main">Add Target:</span>
+                      <p id="txt-g-add-d" class="text-[11px]">Add click target (1), (2)... Drag to game buttons.</p>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+                      <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                      <span id="txt-g-swipe" class="font-bold dyn-text-main">Swipe Path:</span>
+                      <p id="txt-g-swipe-d" class="text-[11px]">Create swipe trajectory for steering or dodging.</p>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-7 h-7 rounded-lg bg-rose-500/20 text-rose-400 flex items-center justify-center shrink-0">
+                      <i data-lucide="minus" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                      <span id="txt-g-rem" class="font-bold dyn-text-main">Remove Target:</span>
+                      <p id="txt-g-rem-d" class="text-[11px]">Delete the last added click target.</p>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-7 h-7 rounded-lg bg-gray-500/20 text-gray-300 flex items-center justify-center shrink-0">
+                      <i data-lucide="settings" class="w-3.5 h-3.5"></i>
+                    </div>
+                    <div>
+                      <span id="txt-g-set" class="font-bold dyn-text-main">Settings:</span>
+                      <p id="txt-g-set-d" class="text-[11px]">Customize click interval, cycle duration & anti-ban.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- ================= TAB 3: PREMIUM ================= -->
+            <div id="tab-premium" class="space-y-3 hidden transition-opacity duration-200">
+              
+              <!-- CURRENT ACTIVE SUBSCRIPTION STATUS CARD (Requirement 3) -->
+              <div id="active-subscription-card" class="p-4 rounded-2xl bg-gradient-to-r from-amber-950/50 via-yellow-900/30 to-gray-900 border border-yellow-500/40 shadow-xl relative overflow-hidden hidden">
+                <div class="flex items-center justify-between mb-2">
+                  <div class="flex items-center gap-2">
+                    <span class="text-lg">👑</span>
+                    <div>
+                      <span class="text-[10px] font-bold text-yellow-400 uppercase tracking-wider block">CURRENT ACTIVE PLAN</span>
+                      <h4 id="active-plan-title" class="text-sm font-extrabold text-white">Monthly Pro VIP</h4>
+                    </div>
+                  </div>
+                  <span id="active-plan-pill" class="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 text-[10px] font-extrabold flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    ACTIVE
+                  </span>
+                </div>
+                <div class="text-[11px] text-gray-300 space-y-1 mb-3 pt-1 border-t border-yellow-500/20">
+                  <div class="flex items-center justify-between">
+                    <span class="text-gray-400">Renewal Date:</span>
+                    <span id="active-plan-renewal" class="font-mono text-white font-semibold">Oct 12, 2026</span>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <span class="text-gray-400">Features:</span>
+                    <span class="text-yellow-300 font-medium">100% Ad-Free • 30 FPS YOLOv11 AI</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button onclick="openManageSubscriptionModal()" class="flex-1 py-1.5 rounded-lg bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-300 border border-yellow-500/30 text-[11px] font-bold transition-all">
+                    Manage Subscription
+                  </button>
+                  <button onclick="cancelActiveSubscription()" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-400 text-[11px] transition-all">
+                    Cancel
+                  </button>
+                </div>
+              </div>
+
+              <!-- FREE STATUS CARD (When in Free Tier) -->
+              <div id="free-tier-status-card" class="p-3.5 rounded-2xl bg-gray-900/80 border border-gray-800 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-8 h-8 rounded-xl bg-gray-800 text-gray-400 flex items-center justify-center font-bold">
+                    <i data-lucide="shield" class="w-4 h-4"></i>
+                  </div>
+                  <div>
+                    <span class="text-xs font-bold text-white block">Current Tier: Free Edition</span>
+                    <p class="text-[10px] text-gray-400">Ad-supported • Max 100 clicks/min</p>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded bg-gray-800 text-gray-400 text-[10px] font-mono font-bold">STANDARD</span>
+              </div>
+
+              <!-- HERO BANNER -->
+              <div class="p-4 rounded-2xl bg-gradient-to-b from-indigo-950/60 via-purple-950/40 to-gray-900 border border-purple-500/30 text-center relative overflow-hidden">
+                <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-yellow-500/10 border border-yellow-500/30 text-yellow-300 text-xs font-extrabold mb-2">
+                  <span>👑 VIP PRO UPGRADE</span>
+                </div>
+                <h3 id="txt-prem-hero-t" class="font-extrabold text-base dyn-text-main tracking-tight">Unlock Full NextAI Gaming Agent Power</h3>
+                <p id="txt-prem-hero-d" class="text-xs dyn-text-sub mt-1 max-w-[260px] mx-auto">Enjoy unlimited AI Vision Perception, Cloud VLM Gemini 2.0 Flash & zero ads forever</p>
+              </div>
+
+              <!-- PRICING TIERS (Click-to-Selectable - Requirement 2) -->
+              <div class="space-y-2.5">
+                
+                <!-- Weekly Option -->
+                <div id="card-plan-weekly" onclick="selectPlan('weekly')" class="plan-card-item flex items-center justify-between p-3.5 rounded-2xl dyn-card-bg border cursor-pointer hover:border-pink-500/50">
+                  <div class="flex items-center gap-3">
+                    <input type="radio" name="sub_plan" id="plan-weekly" class="text-pink-500 focus:ring-pink-500 pointer-events-none">
+                    <div>
+                      <span id="txt-plan-w-t" class="font-bold text-xs dyn-text-main">Weekly Pro</span>
+                      <p id="txt-plan-w-d" class="text-[10px] dyn-text-sub">/ 7 days</p>
+                    </div>
+                  </div>
+                  <span id="txt-plan-w-p" class="font-mono font-extrabold text-sm text-sky-400">$2.99</span>
+                </div>
+
+                <!-- Monthly (Popular) Option -->
+                <div id="card-plan-monthly" onclick="selectPlan('monthly')" class="plan-card-item selected flex items-center justify-between p-3.5 rounded-2xl dyn-card-bg border cursor-pointer">
+                  <div class="flex items-center gap-3">
+                    <input type="radio" name="sub_plan" id="plan-monthly" checked class="text-pink-500 focus:ring-pink-500 pointer-events-none">
+                    <div>
+                      <div class="flex items-center gap-1.5">
+                        <span id="txt-plan-m-t" class="font-extrabold text-xs text-white">Monthly Pro VIP</span>
+                        <span id="txt-badge-pop" class="px-1.5 py-0.2 rounded bg-pink-500/20 text-pink-400 text-[9px] font-bold">POPULAR 🔥</span>
+                      </div>
+                      <p id="txt-plan-m-d" class="text-[10px] text-gray-400">/ month</p>
+                    </div>
+                  </div>
+                  <span id="txt-plan-m-p" class="font-mono font-extrabold text-base text-emerald-400">$9.99</span>
+                </div>
+
+                <!-- Lifetime (Best Value) Option -->
+                <div id="card-plan-lifetime" onclick="selectPlan('lifetime')" class="plan-card-item flex items-center justify-between p-3.5 rounded-2xl dyn-card-bg border cursor-pointer hover:border-purple-500/50">
+                  <div class="flex items-center gap-3">
+                    <input type="radio" name="sub_plan" id="plan-lifetime" class="text-pink-500 focus:ring-pink-500 pointer-events-none">
+                    <div>
+                      <div class="flex items-center gap-1.5">
+                        <span id="txt-plan-l-t" class="font-bold text-xs dyn-text-main">Lifetime Pro AI</span>
+                        <span id="txt-badge-best" class="px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-400 text-[9px] font-bold">BEST VALUE 💎</span>
+                      </div>
+                      <p id="txt-plan-l-d" class="text-[10px] dyn-text-sub">/ forever</p>
+                    </div>
+                  </div>
+                  <span id="txt-plan-l-p" class="font-mono font-extrabold text-sm text-amber-400">$49.99</span>
+                </div>
+
+              </div>
+
+              <!-- VIP PERKS LIST -->
+              <div class="dyn-card-bg p-3.5 rounded-2xl border text-xs dyn-text-sub space-y-2">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="check" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                  <span id="txt-perk-1">Unlimited AI Vision & YOLOv11 OCR (30 FPS)</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <i data-lucide="check" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                  <span id="txt-perk-2">Real-time Gemini 2.0 Flash VLM Multimodal Strategy</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <i data-lucide="check" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                  <span id="txt-perk-3">100% Ad-Free Experience</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <i data-lucide="check" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                  <span id="txt-perk-4">Unlimited Cloud Saved Configurations</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <i data-lucide="check" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                  <span id="txt-perk-5">24/7 Priority VIP Agent Support</span>
+                </div>
+              </div>
+
+              <!-- DYNAMIC ACTION BUTTON -->
+              <div class="space-y-2 pt-1">
+                <button id="btn-upgrade-action" onclick="openCheckoutModal()" class="w-full py-3 rounded-xl dyn-primary-btn font-extrabold text-xs btn-ripple flex items-center justify-center gap-2 shadow-lg">
+                  <i data-lucide="zap" class="w-4 h-4"></i>
+                  <span id="txt-btn-upgrade-now">UPGRADE TO MONTHLY PRO VIP ($9.99/mo)</span>
+                </button>
+                <button onclick="showToast('Purchases verified and restored.')" class="w-full py-2 text-center text-xs text-gray-500 hover:text-gray-300 transition-colors">
+                  <span id="txt-restore-purchase">Restore Purchase</span>
+                </button>
+              </div>
+
+            </div>
+
+            <!-- ================= TAB 4: SETTINGS ================= -->
+            <div id="tab-settings" class="space-y-3 hidden transition-opacity duration-200">
+              
+              <!-- SUBSCRIPTION STATUS WIDGET IN SETTINGS -->
+              <div class="dyn-card-bg p-4 rounded-2xl border space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <span class="text-lg">💳</span>
+                    <h3 class="font-bold text-xs dyn-text-main">Subscription Status</h3>
+                  </div>
+                  <span id="settings-plan-pill" class="px-2 py-0.5 rounded bg-gray-800 text-gray-400 font-mono text-[10px] font-bold">FREE TIER</span>
+                </div>
+                <p id="settings-plan-desc" class="text-[11px] dyn-text-sub">Current Plan: Free Edition (Ad-Supported)</p>
+                <button onclick="switchTab('premium')" class="w-full py-2 px-3 rounded-xl bg-pink-500/20 hover:bg-pink-500/30 text-pink-300 border border-pink-500/30 font-bold text-xs flex items-center justify-center gap-1.5 transition-all">
+                  <i data-lucide="crown" class="w-3.5 h-3.5 text-yellow-300"></i>
+                  <span id="btn-settings-upgrade">Manage / Upgrade to VIP</span>
+                </button>
+              </div>
+
+              <!-- ONBOARDING GUIDE REPLAY CARD -->
+              <div class="dyn-card-bg p-4 rounded-2xl border space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <span class="text-lg">🚀</span>
+                    <h3 class="font-bold text-xs dyn-text-main">App Onboarding Intro</h3>
+                  </div>
+                </div>
+                <p class="text-[11px] dyn-text-sub">Replay the introductory welcome slides and feature overview.</p>
+                <button onclick="startOnboardingFlow()" class="w-full py-2 px-3 rounded-xl bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/30 font-bold text-xs flex items-center justify-center gap-1.5 transition-all">
+                  <i data-lucide="play-circle" class="w-3.5 h-3.5"></i>
+                  <span>Launch Onboarding Screens</span>
+                </button>
+              </div>
+
+              <!-- LANGUAGE SELECTOR CARD -->
+              <div class="dyn-card-bg p-4 rounded-2xl border space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <span class="text-lg">🌐</span>
+                    <h3 id="txt-set-lang-t" class="font-bold text-xs dyn-text-main">Select Language</h3>
+                  </div>
+                  <span id="cur-lang-badge2" class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-mono text-[10px] font-bold">EN</span>
+                </div>
+                <p id="txt-set-lang-d" class="text-[11px] dyn-text-sub">Select your preferred language. Default is English.</p>
+                <button onclick="openLanguageModal()" class="w-full py-2.5 px-3 rounded-xl bg-gray-800/80 hover:bg-gray-700/80 border border-gray-700 flex items-center justify-between text-xs dyn-text-main transition-all">
+                  <span id="cur-lang-name">English (Default)</span>
+                  <i data-lucide="chevron-down" class="w-4 h-4 text-gray-400"></i>
+                </button>
+              </div>
+
+              <!-- AI MODE SETTINGS TOGGLE CARD -->
+              <div class="dyn-ai-card p-4 rounded-2xl border space-y-3">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <span class="text-lg">🤖</span>
+                    <h3 id="txt-set-ai-mode-t" class="dyn-ai-title font-extrabold text-xs uppercase">AI MODE SETTINGS (ON / OFF)</h3>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="ai-mode-toggle" checked onchange="toggleAIModeSwitch(this)" class="sr-only peer">
+                    <div class="w-11 h-6 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-pink-600"></div>
+                  </label>
+                </div>
+                <p id="txt-set-ai-mode-d" class="text-[11px] dyn-text-sub">State: Enable/Disable AI Vision Perception & Multimodal Game Bot</p>
+
+                <div class="pt-2 border-t border-gray-800/80 space-y-1.5 text-[11px] dyn-text-sub">
+                  <div class="flex items-center justify-between">
+                    <span>🧠 AI Decision Model:</span>
+                    <span class="font-mono text-sky-400">Gemini 2.0 Flash</span>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <span>🌐 AI Control Plane:</span>
+                    <span class="font-mono text-emerald-400">Port 6000 / 6001</span>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <span>⚡ Recovery Ladder:</span>
+                    <span class="font-mono text-amber-400">R0-R6 Auto Unstuck</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- TARGET SIZE SEEKBAR -->
+              <div class="dyn-card-bg p-4 rounded-2xl border space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <h3 id="txt-target-size-t" class="font-bold text-xs dyn-text-main">Target size</h3>
+                  <span id="lbl-target-size" class="text-xs font-mono text-pink-400 font-bold">40px</span>
+                </div>
+                <input type="range" min="24" max="64" value="40" oninput="updateTargetSize(this.value)" class="w-full accent-pink-500 bg-gray-700 h-1.5 rounded-lg cursor-pointer">
+                <div class="h-14 flex items-center justify-center bg-black/20 rounded-xl border border-gray-800">
+                  <div id="preview-target-circle" class="w-10 h-10 rounded-full dyn-primary-btn flex items-center justify-center font-bold text-xs shadow-md">
+                    1
+                  </div>
+                </div>
+              </div>
+
+              <!-- CONTROL BAR SIZE SEEKBAR -->
+              <div class="dyn-card-bg p-4 rounded-2xl border space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <h3 id="txt-bar-size-t" class="font-bold text-xs dyn-text-main">Control bar size</h3>
+                  <span id="lbl-bar-size" class="text-xs font-mono text-indigo-400 font-bold">100%</span>
+                </div>
+                <input type="range" min="70" max="130" value="100" oninput="updateBarSize(this.value)" class="w-full accent-indigo-500 bg-gray-700 h-1.5 rounded-lg cursor-pointer">
+                <div class="p-2 flex items-center justify-center bg-black/20 rounded-xl border border-gray-800">
+                  <div id="preview-mini-hud" class="dyn-hud-bg px-3 py-1.5 rounded-full flex items-center gap-3 text-xs">
+                    <i data-lucide="play" class="w-3.5 h-3.5 text-blue-400"></i>
+                    <i data-lucide="bot" class="w-3.5 h-3.5 text-pink-400"></i>
+                    <i data-lucide="plus" class="w-3.5 h-3.5 text-emerald-400"></i>
+                    <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-amber-400"></i>
+                    <i data-lucide="minus" class="w-3.5 h-3.5 text-rose-400"></i>
+                    <i data-lucide="settings" class="w-3.5 h-3.5 text-gray-400"></i>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+          </div>
+
+          <!-- ================= FLOATING HUD OVERLAY ================= -->
+          <div id="floating-hud-overlay" class="absolute inset-x-0 bottom-24 top-20 pointer-events-none z-40">
+            
+            <!-- Draggable Floating HUD Bar -->
+            <div id="draggable-hud" style="top: 240px; left: 16px;" class="absolute pointer-events-auto dyn-hud-bg p-2 rounded-2xl border shadow-2xl flex flex-col items-center gap-2 cursor-move select-none animate-float">
+              
+              <!-- Drag Handle -->
+              <div class="w-6 h-1 rounded-full bg-gray-600 mb-0.5"></div>
+
+              <!-- HUD Action Buttons -->
+              <button onclick="toggleAutoPlaySimulation()" id="hud-btn-play" class="w-8 h-8 rounded-xl bg-blue-500/20 hover:bg-blue-500/30 text-blue-400 flex items-center justify-center transition-all" title="Play/Pause">
+                <i data-lucide="play" class="w-4 h-4"></i>
+              </button>
+
+              <button onclick="toggleAIVisionBoxes()" id="hud-btn-ai" class="w-8 h-8 rounded-xl bg-pink-500/20 hover:bg-pink-500/30 text-pink-400 flex items-center justify-center transition-all" title="AI Vision">
+                <i data-lucide="bot" class="w-4 h-4"></i>
+              </button>
+
+              <button onclick="addNewClickTarget()" class="w-8 h-8 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 flex items-center justify-center transition-all" title="Add Target">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+              </button>
+
+              <button onclick="addNewSwipeVector()" class="w-8 h-8 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 flex items-center justify-center transition-all" title="Swipe Path">
+                <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+              </button>
+
+              <button onclick="removeLastClickTarget()" class="w-8 h-8 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 flex items-center justify-center transition-all" title="Remove Target">
+                <i data-lucide="minus" class="w-4 h-4"></i>
+              </button>
+
+              <button onclick="openSettingsDialog('hud')" class="w-8 h-8 rounded-xl bg-gray-700/50 hover:bg-gray-600 text-gray-300 flex items-center justify-center transition-all" title="HUD Settings">
+                <i data-lucide="settings" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <!-- Dynamic Click Targets Container -->
+            <div id="targets-container" class="pointer-events-none absolute inset-0"></div>
+
+            <!-- Simulated YOLOv11 AI Detection Overlay -->
+            <div id="ai-vision-overlay" class="pointer-events-none absolute inset-0 hidden">
+              <div style="top: 140px; left: 180px; width: 140px; height: 60px;" class="absolute border-2 border-cyan-400 bg-cyan-500/10 rounded-lg animate-pulse flex flex-col justify-between p-1">
+                <span class="text-[9px] font-mono font-bold bg-cyan-500 text-black px-1 rounded w-fit">Enemy Boss: 98%</span>
+                <span class="text-[8px] font-mono text-cyan-300">HP: 84% • YOLOv11</span>
+              </div>
+              <div style="top: 380px; left: 60px; width: 120px; height: 50px;" class="absolute border-2 border-emerald-400 bg-emerald-500/10 rounded-lg flex flex-col justify-between p-1">
+                <span class="text-[9px] font-mono font-bold bg-emerald-500 text-black px-1 rounded w-fit">Skill Combo 1: 99%</span>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- ================= REALISTIC ADMOB DOCKED BOTTOM BANNER (Requirement 4) ================= -->
+          <div id="bottom-admob-banner" class="h-12 bg-gradient-to-r from-gray-900 via-gray-800 to-gray-900 border-t border-gray-700/80 px-3 flex items-center justify-between z-30 select-none shadow-md">
+            <div class="flex items-center gap-2">
+              <span class="px-1 py-0.5 rounded bg-amber-500 text-black text-[9px] font-black font-mono tracking-tighter">Ad</span>
+              <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-purple-600 to-pink-500 flex items-center justify-center text-white text-xs font-bold shadow-sm">
+                🎮
+              </div>
+              <div>
+                <span class="text-[11px] font-bold text-gray-100 block leading-tight truncate max-w-[140px]">Mythic Heroes RPG</span>
+                <span class="text-[9px] text-gray-400">Google Play • 4.8 ★</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="showToast('Ad clicked: Redirecting to sponsor store...')" class="px-2.5 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-black text-[10px] font-black tracking-wide shadow-sm transition-all">
+                INSTALL
+              </button>
+              <button onclick="showToast('AdMob Choices: Ad personalized by Google')" class="text-gray-500 hover:text-gray-300 text-[10px]" title="Ad Choices">
+                ℹ️
+              </button>
+            </div>
+          </div>
+
+          <!-- ================= BOTTOM 4-TAB NAVIGATION BAR ================= -->
+          <nav class="h-16 dyn-nav-bg border-t flex items-center justify-around z-30 select-none px-1">
+            
+            <button id="nav-item-home" onclick="switchTab('home')" class="flex flex-col items-center gap-1 py-1 px-3 rounded-xl dyn-nav-active transition-all">
+              <i data-lucide="home" class="w-5 h-5"></i>
+              <span id="txt-nav-home" class="text-[10px] font-bold">Home</span>
+            </button>
+
+            <button id="nav-item-intro" onclick="switchTab('intro')" class="flex flex-col items-center gap-1 py-1 px-3 rounded-xl dyn-nav-inactive transition-all hover:text-white">
+              <i data-lucide="help-circle" class="w-5 h-5"></i>
+              <span id="txt-nav-intro" class="text-[10px] font-medium">Intro & Guide</span>
+            </button>
+
+            <button id="nav-item-premium" onclick="switchTab('premium')" class="flex flex-col items-center gap-1 py-1 px-3 rounded-xl dyn-nav-inactive transition-all hover:text-white">
+              <i data-lucide="crown" class="w-5 h-5"></i>
+              <span id="txt-nav-premium" class="text-[10px] font-medium">Premium</span>
+            </button>
+
+            <button id="nav-item-settings" onclick="switchTab('settings')" class="flex flex-col items-center gap-1 py-1 px-3 rounded-xl dyn-nav-inactive transition-all hover:text-white">
+              <i data-lucide="settings" class="w-5 h-5"></i>
+              <span id="txt-nav-settings" class="text-[10px] font-medium">Settings</span>
+            </button>
+
+          </nav>
+
+          <!-- Android Bottom Gesture Pill Bar -->
+          <div class="h-3 dyn-nav-bg flex items-center justify-center pb-0.5">
+            <div class="w-32 h-1 bg-gray-600 rounded-full"></div>
+          </div>
+
+          <!-- ================= FULLSCREEN ONBOARDING INTRO OVERLAY (Requirement 1) ================= -->
+          <div id="onboarding-overlay" class="absolute inset-0 bg-gray-950 z-50 flex flex-col justify-between p-6 select-none transition-opacity duration-300 hidden">
+            
+            <!-- Onboarding Top Bar -->
+            <div class="flex items-center justify-between pt-6">
+              <div class="flex items-center gap-2">
+                <div class="w-6 h-6 rounded-lg bg-pink-500/20 border border-pink-500/40 flex items-center justify-center">
+                  <i data-lucide="bot" class="w-3.5 h-3.5 text-pink-400"></i>
+                </div>
+                <span class="font-extrabold text-xs text-white">NextAI Agent</span>
+              </div>
+              <button onclick="finishOnboarding()" class="text-xs font-bold text-gray-400 hover:text-white transition-colors">
+                SKIP
+              </button>
+            </div>
+
+            <!-- Onboarding Slides Viewport -->
+            <div id="onboarding-slides-container" class="my-auto space-y-6">
+              
+              <!-- Slide 1: AI Vision Perception -->
+              <div id="ob-slide-1" class="ob-slide space-y-6 text-center animate-in fade-in zoom-in-95 duration-200">
+                <div class="w-40 h-40 mx-auto rounded-3xl bg-gradient-to-tr from-cyan-600/30 via-indigo-600/20 to-purple-600/30 border border-cyan-500/40 flex flex-col items-center justify-center relative shadow-[0_0_50px_rgba(6,182,212,0.25)]">
+                  <span class="text-5xl mb-2 animate-bounce">🤖</span>
+                  <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 text-[10px] font-mono font-bold">
+                    <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+                    YOLOv11 & VLM
+                  </div>
+                </div>
+                <div>
+                  <h3 class="text-xl font-extrabold text-white tracking-tight">AI Screen Perception</h3>
+                  <p class="text-xs text-gray-400 mt-2 max-w-[280px] mx-auto leading-relaxed">
+                    Multimodal Gemini 2.0 Flash VLM & YOLOv11 perceive games in 30 FPS, detecting enemies, HP bars & skill buttons automatically.
+                  </p>
+                </div>
+              </div>
+
+              <!-- Slide 2: Humanized Gesture Mechanics -->
+              <div id="ob-slide-2" class="ob-slide space-y-6 text-center animate-in fade-in zoom-in-95 duration-200 hidden">
+                <div class="w-40 h-40 mx-auto rounded-3xl bg-gradient-to-tr from-pink-600/30 via-purple-600/20 to-amber-600/30 border border-pink-500/40 flex flex-col items-center justify-center relative shadow-[0_0_50px_rgba(233,30,99,0.25)]">
+                  <span class="text-5xl mb-2 animate-pulse">👆</span>
+                  <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-pink-500/20 border border-pink-500/40 text-pink-300 text-[10px] font-mono font-bold">
+                    Bézier Curve Engine
+                  </div>
+                </div>
+                <div>
+                  <h3 class="text-xl font-extrabold text-white tracking-tight">Biometric Humanizer</h3>
+                  <p class="text-xs text-gray-400 mt-2 max-w-[280px] mx-auto leading-relaxed">
+                    Simulates organic human finger pathing, micro-jitters, and randomized touch curves to guarantee 100% anti-ban safety.
+                  </p>
+                </div>
+              </div>
+
+              <!-- Slide 3: Cloud Control & Recovery -->
+              <div id="ob-slide-3" class="ob-slide space-y-6 text-center animate-in fade-in zoom-in-95 duration-200 hidden">
+                <div class="w-40 h-40 mx-auto rounded-3xl bg-gradient-to-tr from-emerald-600/30 via-teal-600/20 to-indigo-600/30 border border-emerald-500/40 flex flex-col items-center justify-center relative shadow-[0_0_50px_rgba(16,185,129,0.25)]">
+                  <span class="text-5xl mb-2">🛡️</span>
+                  <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-mono font-bold">
+                    Recovery R0-R6
+                  </div>
+                </div>
+                <div>
+                  <h3 class="text-xl font-extrabold text-white tracking-tight">Cloud Control & Fail-safe</h3>
+                  <p class="text-xs text-gray-400 mt-2 max-w-[280px] mx-auto leading-relaxed">
+                    Control multiple devices from the Web CMS at port 6001 with automated 7-tier crash recovery and game re-launch.
+                  </p>
+                </div>
+              </div>
+
+              <!-- Slide 4: Ready to Launch & Grant Permissions -->
+              <div id="ob-slide-4" class="ob-slide space-y-6 text-center animate-in fade-in zoom-in-95 duration-200 hidden">
+                <div class="w-40 h-40 mx-auto rounded-3xl bg-gradient-to-tr from-yellow-600/30 via-amber-600/20 to-pink-600/30 border border-yellow-500/40 flex flex-col items-center justify-center relative shadow-[0_0_50px_rgba(245,158,11,0.25)]">
+                  <span class="text-5xl mb-2">⚡</span>
+                  <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-yellow-500/20 border border-yellow-500/40 text-yellow-300 text-[10px] font-mono font-bold">
+                    Accessibility Ready
+                  </div>
+                </div>
+                <div>
+                  <h3 class="text-xl font-extrabold text-white tracking-tight">All Set to AutoPlay!</h3>
+                  <p class="text-xs text-gray-400 mt-2 max-w-[280px] mx-auto leading-relaxed">
+                    Floating toolbar will hover above your games. Simply tap the Play or AI button to begin autonomous gameplay.
+                  </p>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Onboarding Bottom Controls & Dots -->
+            <div class="space-y-5 pb-4">
+              <!-- Dots Indicator -->
+              <div class="flex items-center justify-center gap-2">
+                <button onclick="goToOnboardingSlide(1)" id="ob-dot-1" class="w-6 h-2 rounded-full bg-pink-500 transition-all"></button>
+                <button onclick="goToOnboardingSlide(2)" id="ob-dot-2" class="w-2 h-2 rounded-full bg-gray-700 transition-all"></button>
+                <button onclick="goToOnboardingSlide(3)" id="ob-dot-3" class="w-2 h-2 rounded-full bg-gray-700 transition-all"></button>
+                <button onclick="goToOnboardingSlide(4)" id="ob-dot-4" class="w-2 h-2 rounded-full bg-gray-700 transition-all"></button>
+              </div>
+
+              <!-- Next / Action Buttons -->
+              <div class="flex items-center gap-3">
+                <button id="ob-btn-back" onclick="prevOnboardingSlide()" class="w-12 h-12 rounded-2xl bg-gray-800 text-gray-300 flex items-center justify-center hover:bg-gray-700 transition-all hidden">
+                  <i data-lucide="arrow-left" class="w-5 h-5"></i>
+                </button>
+                <button id="ob-btn-next" onclick="nextOnboardingSlide()" class="flex-1 py-3.5 rounded-2xl dyn-primary-btn font-extrabold text-sm flex items-center justify-center gap-2 shadow-xl btn-ripple">
+                  <span>CONTINUE</span>
+                  <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </main>
+
+    <!-- Right-Hand Visual Area Color Studio & Customizer Inspector -->
+    <aside class="w-full lg:w-96 bg-[#0B0F19] border-t lg:border-t-0 lg:border-l border-gray-800/90 flex flex-col h-auto lg:h-[calc(100vh-4rem)] overflow-y-auto p-4 md:p-5 z-20">
+      
+      <div class="flex items-center justify-between pb-3 border-b border-gray-800 mb-4">
+        <div class="flex items-center gap-2">
+          <i data-lucide="palette" class="w-5 h-5 text-pink-400"></i>
+          <h2 class="font-extrabold text-sm text-white uppercase tracking-wider">Visual Area Color Studio</h2>
+        </div>
+        <button onclick="resetThemeDefaults()" class="text-xs text-gray-400 hover:text-pink-400 flex items-center gap-1 transition-colors">
+          <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
+          <span>Reset</span>
+        </button>
+      </div>
+
+      <!-- Quick Active Plan Simulator in Studio -->
+      <div class="bg-gray-900/90 p-3 rounded-xl border border-gray-800 mb-4 space-y-2">
+        <label class="text-[11px] font-bold text-yellow-400 uppercase tracking-wider flex items-center gap-1.5">
+          <i data-lucide="crown" class="w-3.5 h-3.5"></i>
+          <span>Live Subscription State:</span>
+        </label>
+        <div class="grid grid-cols-2 gap-1.5 text-xs">
+          <button onclick="setSimulatedPlan('free')" id="sim-plan-free" class="py-1.5 px-2 rounded-lg bg-gray-800 text-white font-bold border border-gray-700 hover:border-gray-500">
+            Free Tier
+          </button>
+          <button onclick="setSimulatedPlan('weekly')" id="sim-plan-weekly" class="py-1.5 px-2 rounded-lg bg-gray-800/60 text-gray-400 hover:text-white border border-transparent">
+            Weekly ($2.99)
+          </button>
+          <button onclick="setSimulatedPlan('monthly')" id="sim-plan-monthly" class="py-1.5 px-2 rounded-lg bg-gray-800/60 text-gray-400 hover:text-white border border-transparent">
+            Monthly VIP ($9.99)
+          </button>
+          <button onclick="setSimulatedPlan('lifetime')" id="sim-plan-lifetime" class="py-1.5 px-2 rounded-lg bg-gray-800/60 text-gray-400 hover:text-white border border-transparent">
+            Lifetime ($49.99)
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Preset Palettes -->
+      <div class="space-y-2 mb-5">
+        <label class="text-xs font-bold text-gray-400 uppercase tracking-wider block">One-Click Themes (Bảng Mẫu):</label>
+        <div class="grid grid-cols-2 gap-2">
+          
+          <button onclick="applyPreset('cyber_neon')" class="p-2.5 rounded-xl bg-gray-900 border border-gray-800 hover:border-pink-500/60 text-left transition-all flex items-center gap-2 group">
+            <div class="w-5 h-5 rounded-full bg-gradient-to-tr from-pink-500 to-cyan-400 shrink-0"></div>
+            <div>
+              <span class="text-xs font-bold text-white block group-hover:text-pink-300">Cyber Neon</span>
+              <span class="text-[10px] text-gray-500">Dark + Neon Pink</span>
+            </div>
+          </button>
+
+          <button onclick="applyPreset('emerald_matrix')" class="p-2.5 rounded-xl bg-gray-900 border border-gray-800 hover:border-emerald-500/60 text-left transition-all flex items-center gap-2 group">
+            <div class="w-5 h-5 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-300 shrink-0"></div>
+            <div>
+              <span class="text-xs font-bold text-white block group-hover:text-emerald-300">Matrix Emerald</span>
+              <span class="text-[10px] text-gray-500">Cyber Green VLM</span>
+            </div>
+          </button>
+
+          <button onclick="applyPreset('royal_gold')" class="p-2.5 rounded-xl bg-gray-900 border border-gray-800 hover:border-yellow-500/60 text-left transition-all flex items-center gap-2 group">
+            <div class="w-5 h-5 rounded-full bg-gradient-to-tr from-yellow-500 to-amber-300 shrink-0"></div>
+            <div>
+              <span class="text-xs font-bold text-white block group-hover:text-yellow-300">Royal Gold</span>
+              <span class="text-[10px] text-gray-500">VIP Pro Prestige</span>
+            </div>
+          </button>
+
+          <button onclick="applyPreset('hyper_purple')" class="p-2.5 rounded-xl bg-gray-900 border border-gray-800 hover:border-purple-500/60 text-left transition-all flex items-center gap-2 group">
+            <div class="w-5 h-5 rounded-full bg-gradient-to-tr from-purple-600 to-fuchsia-400 shrink-0"></div>
+            <div>
+              <span class="text-xs font-bold text-white block group-hover:text-purple-300">Hyper Purple</span>
+              <span class="text-[10px] text-gray-500">Ultra Violet</span>
+            </div>
+          </button>
+
+          <button onclick="applyPreset('clean_light')" class="p-2.5 rounded-xl bg-gray-900 border border-gray-800 hover:border-indigo-500/60 text-left transition-all flex items-center gap-2 group">
+            <div class="w-5 h-5 rounded-full bg-gradient-to-tr from-indigo-500 to-slate-200 shrink-0"></div>
+            <div>
+              <span class="text-xs font-bold text-white block group-hover:text-indigo-300">Clean Light</span>
+              <span class="text-[10px] text-gray-500">Crisp & Modern</span>
+            </div>
+          </button>
+
+          <button onclick="applyPreset('oceanic_blue')" class="p-2.5 rounded-xl bg-gray-900 border border-gray-800 hover:border-sky-500/60 text-left transition-all flex items-center gap-2 group">
+            <div class="w-5 h-5 rounded-full bg-gradient-to-tr from-sky-500 to-blue-600 shrink-0"></div>
+            <div>
+              <span class="text-xs font-bold text-white block group-hover:text-sky-300">Oceanic Blue</span>
+              <span class="text-[10px] text-gray-500">Deep Sea Tech</span>
+            </div>
+          </button>
+
+        </div>
+      </div>
+
+      <!-- AREA-BY-AREA COLOR CONTROLLERS -->
+      <div class="space-y-4">
+        
+        <!-- Section 1: Header & App Bar -->
+        <div class="bg-gray-900/60 p-3.5 rounded-xl border border-gray-800 space-y-2.5">
+          <span class="text-xs font-extrabold text-indigo-400 flex items-center gap-1.5">
+            <i data-lucide="layout" class="w-3.5 h-3.5"></i>
+            <span>1. Header & App Bar</span>
+          </span>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <label class="text-[10px] text-gray-400 block mb-1">Header BG</label>
+              <div class="flex items-center gap-1.5 bg-gray-800 p-1 rounded-lg">
+                <input type="color" id="cp-header-bg" value="#00897B" oninput="updateCssVar('--app-header-bg', this.value)" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent">
+                <input type="text" id="tx-header-bg" value="#00897B" onchange="updateCssVarFromText('--app-header-bg', this.value, 'cp-header-bg')" class="w-full bg-transparent font-mono text-[10px] text-gray-200 outline-none">
+              </div>
+            </div>
+            <div>
+              <label class="text-[10px] text-gray-400 block mb-1">Title Text</label>
+              <div class="flex items-center gap-1.5 bg-gray-800 p-1 rounded-lg">
+                <input type="color" id="cp-header-tx" value="#FFFFFF" oninput="updateCssVar('--app-header-text', this.value)" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent">
+                <input type="text" id="tx-header-tx" value="#FFFFFF" onchange="updateCssVarFromText('--app-header-text', this.value, 'cp-header-tx')" class="w-full bg-transparent font-mono text-[10px] text-gray-200 outline-none">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Primary Accent & Buttons -->
+        <div class="bg-gray-900/60 p-3.5 rounded-xl border border-gray-800 space-y-2.5">
+          <span class="text-xs font-extrabold text-pink-400 flex items-center gap-1.5">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            <span>2. Primary Buttons & Accent</span>
+          </span>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <label class="text-[10px] text-gray-400 block mb-1">Primary Color</label>
+              <div class="flex items-center gap-1.5 bg-gray-800 p-1 rounded-lg">
+                <input type="color" id="cp-primary-accent" value="#E91E63" oninput="updatePrimaryColor(this.value)" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent">
+                <input type="text" id="tx-primary-accent" value="#E91E63" onchange="updatePrimaryColor(this.value)" class="w-full bg-transparent font-mono text-[10px] text-gray-200 outline-none">
+              </div>
+            </div>
+            <div>
+              <label class="text-[10px] text-gray-400 block mb-1">Button Text</label>
+              <div class="flex items-center gap-1.5 bg-gray-800 p-1 rounded-lg">
+                <input type="color" id="cp-primary-tx" value="#FFFFFF" oninput="updateCssVar('--primary-accent-text', this.value)" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent">
+                <input type="text" id="tx-primary-tx" value="#FFFFFF" onchange="updateCssVarFromText('--primary-accent-text', this.value, 'cp-primary-tx')" class="w-full bg-transparent font-mono text-[10px] text-gray-200 outline-none">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 3: AI Hero Card Theme -->
+        <div class="bg-gray-900/60 p-3.5 rounded-xl border border-gray-800 space-y-2.5">
+          <span class="text-xs font-extrabold text-cyan-400 flex items-center gap-1.5">
+            <i data-lucide="bot" class="w-3.5 h-3.5"></i>
+            <span>3. AI Gaming Agent Card</span>
+          </span>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <label class="text-[10px] text-gray-400 block mb-1">Gradient Start</label>
+              <div class="flex items-center gap-1.5 bg-gray-800 p-1 rounded-lg">
+                <input type="color" id="cp-ai-bg1" value="#111827" oninput="updateCssVar('--ai-card-bg1', this.value)" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent">
+                <input type="text" id="tx-ai-bg1" value="#111827" onchange="updateCssVarFromText('--ai-card-bg1', this.value, 'cp-ai-bg1')" class="w-full bg-transparent font-mono text-[10px] text-gray-200 outline-none">
+              </div>
+            </div>
+            <div>
+              <label class="text-[10px] text-gray-400 block mb-1">AI Title Color</label>
+              <div class="flex items-center gap-1.5 bg-gray-800 p-1 rounded-lg">
+                <input type="color" id="cp-ai-title" value="#38BDF8" oninput="updateCssVar('--ai-title-color', this.value)" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent">
+                <input type="text" id="tx-ai-title" value="#38BDF8" onchange="updateCssVarFromText('--ai-title-color', this.value, 'cp-ai-title')" class="w-full bg-transparent font-mono text-[10px] text-gray-200 outline-none">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 4: App Background & Cards -->
+        <div class="bg-gray-900/60 p-3.5 rounded-xl border border-gray-800 space-y-2.5">
+          <span class="text-xs font-extrabold text-purple-400 flex items-center gap-1.5">
+            <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+            <span>4. App Surface & Cards</span>
+          </span>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <label class="text-[10px] text-gray-400 block mb-1">App Body BG</label>
+              <div class="flex items-center gap-1.5 bg-gray-800 p-1 rounded-lg">
+                <input type="color" id="cp-app-bg" value="#0B0F19" oninput="updateCssVar('--app-bg', this.value)" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent">
+                <input type="text" id="tx-app-bg" value="#0B0F19" onchange="updateCssVarFromText('--app-bg', this.value, 'cp-app-bg')" class="w-full bg-transparent font-mono text-[10px] text-gray-200 outline-none">
+              </div>
+            </div>
+            <div>
+              <label class="text-[10px] text-gray-400 block mb-1">Card Surfaces</label>
+              <div class="flex items-center gap-1.5 bg-gray-800 p-1 rounded-lg">
+                <input type="color" id="cp-card-bg" value="#111827" oninput="updateCssVar('--app-card-bg', this.value)" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent">
+                <input type="text" id="tx-card-bg" value="#111827" onchange="updateCssVarFromText('--app-card-bg', this.value, 'cp-card-bg')" class="w-full bg-transparent font-mono text-[10px] text-gray-200 outline-none">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 5: Bottom Navigation -->
+        <div class="bg-gray-900/60 p-3.5 rounded-xl border border-gray-800 space-y-2.5">
+          <span class="text-xs font-extrabold text-amber-400 flex items-center gap-1.5">
+            <i data-lucide="compass" class="w-3.5 h-3.5"></i>
+            <span>5. Bottom Navigation Bar</span>
+          </span>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <label class="text-[10px] text-gray-400 block mb-1">Nav Bar BG</label>
+              <div class="flex items-center gap-1.5 bg-gray-800 p-1 rounded-lg">
+                <input type="color" id="cp-nav-bg" value="#0B0F19" oninput="updateCssVar('--nav-bg', this.value)" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent">
+                <input type="text" id="tx-nav-bg" value="#0B0F19" onchange="updateCssVarFromText('--nav-bg', this.value, 'cp-nav-bg')" class="w-full bg-transparent font-mono text-[10px] text-gray-200 outline-none">
+              </div>
+            </div>
+            <div>
+              <label class="text-[10px] text-gray-400 block mb-1">Active Icon Tint</label>
+              <div class="flex items-center gap-1.5 bg-gray-800 p-1 rounded-lg">
+                <input type="color" id="cp-nav-act" value="#38BDF8" oninput="updateCssVar('--nav-active', this.value)" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent">
+                <input type="text" id="tx-nav-act" value="#38BDF8" onchange="updateCssVarFromText('--nav-active', this.value, 'cp-nav-act')" class="w-full bg-transparent font-mono text-[10px] text-gray-200 outline-none">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 6: Floating HUD Toolbar & Target -->
+        <div class="bg-gray-900/60 p-3.5 rounded-xl border border-gray-800 space-y-2.5">
+          <span class="text-xs font-extrabold text-emerald-400 flex items-center gap-1.5">
+            <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
+            <span>6. Floating HUD & Target Bubbles</span>
+          </span>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <label class="text-[10px] text-gray-400 block mb-1">HUD Toolbar BG</label>
+              <div class="flex items-center gap-1.5 bg-gray-800 p-1 rounded-lg">
+                <input type="color" id="cp-hud-bg" value="#0B0F19" oninput="updateCssVar('--hud-bg', this.value)" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent">
+                <input type="text" id="tx-hud-bg" value="#0B0F19" onchange="updateCssVarFromText('--hud-bg', this.value, 'cp-hud-bg')" class="w-full bg-transparent font-mono text-[10px] text-gray-200 outline-none">
+              </div>
+            </div>
+            <div>
+              <label class="text-[10px] text-gray-400 block mb-1">Target Bubble BG</label>
+              <div class="flex items-center gap-1.5 bg-gray-800 p-1 rounded-lg">
+                <input type="color" id="cp-hud-tgt" value="#E91E63" oninput="updateCssVar('--hud-target', this.value)" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent">
+                <input type="text" id="tx-hud-tgt" value="#E91E63" onchange="updateCssVarFromText('--hud-target', this.value, 'cp-hud-tgt')" class="w-full bg-transparent font-mono text-[10px] text-gray-200 outline-none">
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Export CSS Tokens Button -->
+      <div class="mt-6 pt-4 border-t border-gray-800 space-y-2">
+        <button onclick="copyCSSTokens()" class="w-full py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-xs font-bold text-gray-200 flex items-center justify-center gap-2 border border-gray-700 transition-all">
+          <i data-lucide="copy" class="w-3.5 h-3.5 text-pink-400"></i>
+          <span>Copy CSS Theme Variables</span>
+        </button>
+        <button onclick="copyJSONTokens()" class="w-full py-2 rounded-xl text-[11px] text-gray-400 hover:text-white flex items-center justify-center gap-1.5 transition-all">
+          <i data-lucide="code" class="w-3.5 h-3.5"></i>
+          <span>Copy JSON Design Tokens</span>
+        </button>
+      </div>
+
+    </aside>
+
+  </div>
+
+  <!-- ================= IN-APP PURCHASE / CHECKOUT BOTTOM SHEET MODAL ================= -->
+  <div id="modal-checkout" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 hidden">
+    <div class="bg-gray-900 border border-gray-800 rounded-t-3xl sm:rounded-3xl w-full max-w-sm shadow-2xl p-5 space-y-4 animate-in slide-in-from-bottom duration-200">
+      
+      <div class="flex items-center justify-between pb-3 border-b border-gray-800">
+        <div class="flex items-center gap-2">
+          <span class="text-xl">💳</span>
+          <div>
+            <h3 class="font-bold text-sm text-white">Google Play Checkout</h3>
+            <span class="text-[10px] text-gray-400">NextAI Autonomous Agent</span>
+          </div>
+        </div>
+        <button onclick="closeCheckoutModal()" class="p-1 text-gray-400 hover:text-white rounded-full">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Selected Item Detail -->
+      <div class="p-3.5 rounded-2xl bg-gray-950 border border-gray-800 space-y-2">
+        <div class="flex items-center justify-between">
+          <span id="checkout-plan-name" class="font-extrabold text-sm text-white">Monthly Pro VIP</span>
+          <span id="checkout-plan-price" class="font-mono font-extrabold text-base text-emerald-400">$9.99</span>
+        </div>
+        <p id="checkout-plan-desc" class="text-[11px] text-gray-400 leading-relaxed">
+          Auto-renews monthly. Cancel anytime in Google Play Subscriptions. Unlocks 100% Ad-Free & full YOLOv11 VLM gaming agent.
+        </p>
+      </div>
+
+      <!-- Payment Method Selector -->
+      <div class="space-y-1.5">
+        <label class="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Payment Method:</label>
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-gray-800/80 border border-gray-700 text-xs">
+          <div class="flex items-center gap-2">
+            <i data-lucide="credit-card" class="w-4 h-4 text-sky-400"></i>
+            <span class="text-white font-medium">Google Play Balance ($50.00)</span>
+          </div>
+          <span class="text-[10px] text-emerald-400 font-bold">READY</span>
+        </div>
+      </div>
+
+      <div class="pt-2 space-y-2">
+        <button onclick="confirmPurchaseSubscription()" class="w-full py-3.5 rounded-2xl dyn-primary-btn font-extrabold text-xs flex items-center justify-center gap-2 shadow-xl btn-ripple">
+          <span>⚡ 1-TAP BUY / SUBSCRIBE</span>
+        </button>
+        <button onclick="closeCheckoutModal()" class="w-full py-2 text-center text-xs text-gray-500 hover:text-gray-300">
+          Cancel
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ================= LANGUAGE SELECTION MODAL (13 LANGUAGES) ================= -->
+  <div id="modal-language" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-gray-900 border border-gray-800 rounded-3xl w-full max-w-sm shadow-2xl p-5 space-y-4 animate-in fade-in zoom-in-95 duration-200">
+      
+      <div class="flex items-center justify-between pb-3 border-b border-gray-800">
+        <div class="flex items-center gap-2">
+          <i data-lucide="languages" class="w-5 h-5 text-pink-400"></i>
+          <h3 class="font-bold text-sm text-white">Select Language / Chọn ngôn ngữ</h3>
+        </div>
+        <button onclick="closeLanguageModal()" class="p-1 text-gray-400 hover:text-white rounded-full">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- 13 Languages Radio List -->
+      <div class="space-y-1 max-h-80 overflow-y-auto pr-1 text-xs">
+        
+        <label class="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-800/60 cursor-pointer transition-colors">
+          <div class="flex items-center gap-2.5">
+            <input type="radio" name="app_language" value="en" checked class="text-pink-500 focus:ring-pink-500">
+            <span class="font-medium text-gray-200">English (Default)</span>
+          </div>
+          <span class="font-mono text-[10px] text-gray-500">EN</span>
+        </label>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-800/60 cursor-pointer transition-colors">
+          <div class="flex items-center gap-2.5">
+            <input type="radio" name="app_language" value="vi" class="text-pink-500 focus:ring-pink-500">
+            <span class="font-medium text-gray-200">Tiếng Việt (Vietnamese)</span>
+          </div>
+          <span class="font-mono text-[10px] text-gray-500">VI</span>
+        </label>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-800/60 cursor-pointer transition-colors">
+          <div class="flex items-center gap-2.5">
+            <input type="radio" name="app_language" value="zh" class="text-pink-500 focus:ring-pink-500">
+            <span class="font-medium text-gray-200">简体中文 (Simplified Chinese)</span>
+          </div>
+          <span class="font-mono text-[10px] text-gray-500">ZH</span>
+        </label>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-800/60 cursor-pointer transition-colors">
+          <div class="flex items-center gap-2.5">
+            <input type="radio" name="app_language" value="es" class="text-pink-500 focus:ring-pink-500">
+            <span class="font-medium text-gray-200">Español (Spanish)</span>
+          </div>
+          <span class="font-mono text-[10px] text-gray-500">ES</span>
+        </label>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-800/60 cursor-pointer transition-colors">
+          <div class="flex items-center gap-2.5">
+            <input type="radio" name="app_language" value="ja" class="text-pink-500 focus:ring-pink-500">
+            <span class="font-medium text-gray-200">日本語 (Japanese)</span>
+          </div>
+          <span class="font-mono text-[10px] text-gray-500">JA</span>
+        </label>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-800/60 cursor-pointer transition-colors">
+          <div class="flex items-center gap-2.5">
+            <input type="radio" name="app_language" value="ko" class="text-pink-500 focus:ring-pink-500">
+            <span class="font-medium text-gray-200">한국어 (Korean)</span>
+          </div>
+          <span class="font-mono text-[10px] text-gray-500">KO</span>
+        </label>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-800/60 cursor-pointer transition-colors">
+          <div class="flex items-center gap-2.5">
+            <input type="radio" name="app_language" value="fr" class="text-pink-500 focus:ring-pink-500">
+            <span class="font-medium text-gray-200">Français (French)</span>
+          </div>
+          <span class="font-mono text-[10px] text-gray-500">FR</span>
+        </label>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-800/60 cursor-pointer transition-colors">
+          <div class="flex items-center gap-2.5">
+            <input type="radio" name="app_language" value="de" class="text-pink-500 focus:ring-pink-500">
+            <span class="font-medium text-gray-200">Deutsch (German)</span>
+          </div>
+          <span class="font-mono text-[10px] text-gray-500">DE</span>
+        </label>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-800/60 cursor-pointer transition-colors">
+          <div class="flex items-center gap-2.5">
+            <input type="radio" name="app_language" value="ru" class="text-pink-500 focus:ring-pink-500">
+            <span class="font-medium text-gray-200">Русский (Russian)</span>
+          </div>
+          <span class="font-mono text-[10px] text-gray-500">RU</span>
+        </label>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-800/60 cursor-pointer transition-colors">
+          <div class="flex items-center gap-2.5">
+            <input type="radio" name="app_language" value="ar" class="text-pink-500 focus:ring-pink-500">
+            <span class="font-medium text-gray-200">العربية (Arabic)</span>
+          </div>
+          <span class="font-mono text-[10px] text-gray-500">AR</span>
+        </label>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-800/60 cursor-pointer transition-colors">
+          <div class="flex items-center gap-2.5">
+            <input type="radio" name="app_language" value="pt" class="text-pink-500 focus:ring-pink-500">
+            <span class="font-medium text-gray-200">Português (Portuguese)</span>
+          </div>
+          <span class="font-mono text-[10px] text-gray-500">PT</span>
+        </label>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-800/60 cursor-pointer transition-colors">
+          <div class="flex items-center gap-2.5">
+            <input type="radio" name="app_language" value="in" class="text-pink-500 focus:ring-pink-500">
+            <span class="font-medium text-gray-200">Bahasa Indonesia (Indonesian)</span>
+          </div>
+          <span class="font-mono text-[10px] text-gray-500">ID</span>
+        </label>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-800/60 cursor-pointer transition-colors">
+          <div class="flex items-center gap-2.5">
+            <input type="radio" name="app_language" value="th" class="text-pink-500 focus:ring-pink-500">
+            <span class="font-medium text-gray-200">ภาษาไทย (Thai)</span>
+          </div>
+          <span class="font-mono text-[10px] text-gray-500">TH</span>
+        </label>
+
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-gray-800">
+        <button onclick="closeLanguageModal()" class="px-4 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-xs text-gray-300 font-semibold">
+          CANCEL
+        </button>
+        <button onclick="applySelectedLanguage()" class="px-5 py-2 rounded-xl dyn-primary-btn text-xs font-bold shadow-md">
+          OK
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ================= TOAST NOTIFICATION CONTAINER ================= -->
+  <div id="toast-container" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2"></div>
+
+  <!-- ================= JAVASCRIPT SIMULATION LOGIC ================= -->
+  <script>
+    // Initialize Lucide Icons
+    lucide.createIcons();
+
+    // State Variables
+    let currentTab = 'home';
+    let currentEdition = 'free'; // 'free' or 'premium'
+    let currentDevice = 'samsung';
+    let currentZoom = 1.0;
+    let isPortrait = true;
+    let isHUDActive = false;
+    let isAutoPlaying = false;
+    let isAIVisionActive = false;
+    let targetCounter = 0;
+    let currentLocale = 'en';
+    let currentSelectedPlan = 'monthly'; // 'weekly', 'monthly', 'lifetime'
+    let activeSubscription = null; // null or { plan: 'monthly', title: 'Monthly Pro VIP', renewal: 'Oct 12, 2026' }
+    let currentOnboardingSlide = 1;
+
+    const planData = {
+      weekly: { id: 'weekly', title: 'Weekly Pro', price: '$2.99', duration: '/ 7 days', btnText: 'UPGRADE TO WEEKLY PRO ($2.99/7d)' },
+      monthly: { id: 'monthly', title: 'Monthly Pro VIP', price: '$9.99', duration: '/ month', btnText: 'UPGRADE TO MONTHLY PRO VIP ($9.99/mo)' },
+      lifetime: { id: 'lifetime', title: 'Lifetime Pro AI', price: '$49.99', duration: '/ forever', btnText: 'UPGRADE TO LIFETIME PRO ($49.99)' }
+    };
+
+    // Live Clock on Phone Status Bar
+    function updatePhoneClock() {
+      const now = new Date();
+      const h = String(now.getHours()).padStart(2, '0');
+      const m = String(now.getMinutes()).padStart(2, '0');
+      document.getElementById('live-phone-time').textContent = `${h}:${m}`;
+    }
+    setInterval(updatePhoneClock, 1000);
+    updatePhoneClock();
+
+    // ================= 1. TAB NAVIGATION =================
+    function switchTab(tabId) {
+      currentTab = tabId;
+      const tabs = ['home', 'intro', 'premium', 'settings'];
+      
+      tabs.forEach(t => {
+        const el = document.getElementById(`tab-${t}`);
+        const navBtn = document.getElementById(`nav-item-${t}`);
+        
+        if (t === tabId) {
+          el.classList.remove('hidden');
+          navBtn.classList.remove('dyn-nav-inactive');
+          navBtn.classList.add('dyn-nav-active');
+        } else {
+          el.classList.add('hidden');
+          navBtn.classList.add('dyn-nav-inactive');
+          navBtn.classList.remove('dyn-nav-active');
+        }
+      });
+      lucide.createIcons();
+    }
+
+    // ================= 2. ONBOARDING INTRO SCREENS (Requirement 1) =================
+    function startOnboardingFlow() {
+      currentOnboardingSlide = 1;
+      goToOnboardingSlide(1);
+      document.getElementById('onboarding-overlay').classList.remove('hidden');
+      lucide.createIcons();
+      showToast('Welcome to NextAI Agent Onboarding Intro!');
+    }
+
+    function finishOnboarding() {
+      document.getElementById('onboarding-overlay').classList.add('hidden');
+      showToast('Onboarding finished! Welcome to AutoPlay App.');
+    }
+
+    function goToOnboardingSlide(num) {
+      currentOnboardingSlide = num;
+      for (let i = 1; i <= 4; i++) {
+        const slide = document.getElementById(`ob-slide-${i}`);
+        const dot = document.getElementById(`ob-dot-${i}`);
+        if (i === num) {
+          slide.classList.remove('hidden');
+          dot.className = 'w-6 h-2 rounded-full bg-pink-500 transition-all';
+        } else {
+          slide.classList.add('hidden');
+          dot.className = 'w-2 h-2 rounded-full bg-gray-700 transition-all';
+        }
+      }
+
+      const backBtn = document.getElementById('ob-btn-back');
+      const nextBtn = document.getElementById('ob-btn-next');
+
+      if (num === 1) {
+        backBtn.classList.add('hidden');
+      } else {
+        backBtn.classList.remove('hidden');
+      }
+
+      if (num === 4) {
+        nextBtn.innerHTML = '<span>GET STARTED 🚀</span>';
+      } else {
+        nextBtn.innerHTML = '<span>CONTINUE</span><i data-lucide="arrow-right" class="w-4 h-4"></i>';
+      }
+      lucide.createIcons();
+    }
+
+    function nextOnboardingSlide() {
+      if (currentOnboardingSlide < 4) {
+        goToOnboardingSlide(currentOnboardingSlide + 1);
+      } else {
+        finishOnboarding();
+      }
+    }
+
+    function prevOnboardingSlide() {
+      if (currentOnboardingSlide > 1) {
+        goToOnboardingSlide(currentOnboardingSlide - 1);
+      }
+    }
+
+    // ================= 3. CLICKABLE PACKAGE SELECTION (Requirement 2) =================
+    function selectPlan(planKey) {
+      currentSelectedPlan = planKey;
+      ['weekly', 'monthly', 'lifetime'].forEach(k => {
+        const card = document.getElementById(`card-plan-${k}`);
+        const radio = document.getElementById(`plan-${k}`);
+        if (k === planKey) {
+          card.classList.add('selected');
+          radio.checked = true;
+        } else {
+          card.classList.remove('selected');
+          radio.checked = false;
+        }
+      });
+
+      // Update CTA Button Text dynamically
+      const plan = planData[planKey];
+      document.getElementById('txt-btn-upgrade-now').textContent = plan.btnText;
+      showToast(`Selected Package: ${plan.title} (${plan.price})`);
+    }
+
+    function openCheckoutModal() {
+      const plan = planData[currentSelectedPlan];
+      document.getElementById('checkout-plan-name').textContent = plan.title;
+      document.getElementById('checkout-plan-price').textContent = plan.price;
+      document.getElementById('modal-checkout').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeCheckoutModal() {
+      document.getElementById('modal-checkout').classList.add('hidden');
+    }
+
+    function confirmPurchaseSubscription() {
+      closeCheckoutModal();
+      const plan = planData[currentSelectedPlan];
+      
+      activeSubscription = {
+        plan: plan.id,
+        title: plan.title,
+        price: plan.price,
+        renewal: 'Oct 12, 2026'
+      };
+
+      triggerConfetti();
+      switchEdition('premium');
+      updateSubscriptionUI();
+      showToast(`🎉 Congratulations! You are now subscribed to ${plan.title}!`);
+    }
+
+    // ================= 4. ACTIVE SUBSCRIPTION STATUS (Requirement 3) =================
+    function updateSubscriptionUI() {
+      const activeCard = document.getElementById('active-subscription-card');
+      const freeCard = document.getElementById('free-tier-status-card');
+      const tierBadge = document.getElementById('app-tier-badge');
+      const settingsPill = document.getElementById('settings-plan-pill');
+      const settingsDesc = document.getElementById('settings-plan-desc');
+      const admobBottom = document.getElementById('bottom-admob-banner');
+
+      if (activeSubscription) {
+        // Active VIP
+        activeCard.classList.remove('hidden');
+        freeCard.classList.add('hidden');
+        document.getElementById('active-plan-title').textContent = activeSubscription.title;
+        document.getElementById('active-plan-renewal').textContent = activeSubscription.renewal;
+        
+        tierBadge.textContent = 'VIP GOLD 👑';
+        tierBadge.className = 'px-1.5 py-0.2 rounded text-[9px] font-mono font-black bg-yellow-500 text-black shadow-sm';
+
+        settingsPill.textContent = 'ACTIVE VIP';
+        settingsPill.className = 'px-2 py-0.5 rounded bg-yellow-500/20 text-yellow-400 font-mono text-[10px] font-bold border border-yellow-500/40';
+        settingsDesc.textContent = `Current Plan: ${activeSubscription.title} (Active)`;
+
+        // Docked AdMob is hidden when VIP is active
+        admobBottom.classList.add('hidden');
+      } else {
+        // Free Tier
+        activeCard.classList.add('hidden');
+        freeCard.classList.remove('hidden');
+        
+        tierBadge.textContent = 'FREE';
+        tierBadge.className = 'px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-white/20 text-white border border-white/30';
+
+        settingsPill.textContent = 'FREE TIER';
+        settingsPill.className = 'px-2 py-0.5 rounded bg-gray-800 text-gray-400 font-mono text-[10px] font-bold';
+        settingsDesc.textContent = 'Current Plan: Free Edition (Ad-Supported)';
+
+        // Docked AdMob is visible in Free Tier
+        admobBottom.classList.remove('hidden');
+      }
+      lucide.createIcons();
+    }
+
+    function cancelActiveSubscription() {
+      activeSubscription = null;
+      switchEdition('free');
+      updateSubscriptionUI();
+      showToast('Subscription auto-renewal canceled. Switched to Free tier.');
+    }
+
+    function openManageSubscriptionModal() {
+      showToast(`Managing Subscription for ${activeSubscription ? activeSubscription.title : 'None'}`);
+    }
+
+    function setSimulatedPlan(planKey) {
+      ['free', 'weekly', 'monthly', 'lifetime'].forEach(k => {
+        const btn = document.getElementById(`sim-plan-${k}`);
+        if (k === planKey) {
+          btn.className = 'py-1.5 px-2 rounded-lg bg-yellow-500 text-black font-bold shadow-md';
+        } else {
+          btn.className = 'py-1.5 px-2 rounded-lg bg-gray-800/60 text-gray-400 hover:text-white border border-transparent';
+        }
+      });
+
+      if (planKey === 'free') {
+        activeSubscription = null;
+        switchEdition('free');
+      } else {
+        const plan = planData[planKey];
+        activeSubscription = {
+          plan: plan.id,
+          title: plan.title,
+          price: plan.price,
+          renewal: 'Oct 12, 2026'
+        };
+        selectPlan(planKey);
+        switchEdition('premium');
+      }
+      updateSubscriptionUI();
+    }
+
+    // ================= 5. EDITION SWITCHER (FREE vs PREMIUM) =================
+    function switchEdition(edition) {
+      currentEdition = edition;
+      const btnFree = document.getElementById('btn-edition-free');
+      const btnPrem = document.getElementById('btn-edition-premium');
+      const appTitle = document.getElementById('app-title-display');
+      
+      if (edition === 'free') {
+        btnFree.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-700 text-white shadow-md flex items-center gap-1.5';
+        btnPrem.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-gray-400 hover:text-white flex items-center gap-1.5';
+        appTitle.textContent = getLocalized('app_name_free');
+        activeSubscription = null;
+        updateSubscriptionUI();
+        showToast('Switched to Free Edition (AdMob Banner Docked at Bottom)');
+      } else {
+        btnPrem.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-gradient-to-r from-pink-600 to-indigo-600 text-white shadow-md shadow-pink-600/30 flex items-center gap-1.5';
+        btnFree.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-gray-400 hover:text-white flex items-center gap-1.5';
+        appTitle.textContent = getLocalized('app_name_vip');
+        if (!activeSubscription) {
+          activeSubscription = { plan: 'monthly', title: 'Monthly Pro VIP', price: '$9.99', renewal: 'Oct 12, 2026' };
+        }
+        updateSubscriptionUI();
+        showToast('⭐ Switched to Premium VIP Edition (100% Ad-Free + Full AI Features)');
+      }
+    }
+
+    function handleAIButtonClick() {
+      if (currentEdition === 'free' && !activeSubscription) {
+        switchTab('premium');
+        showToast('⭐ NextAI Gaming Agent is a VIP Pro Feature. Please choose a plan below!');
+      } else {
+        toggleHUD(true);
+        toggleAIVisionBoxes();
+        showToast('🚀 NextAI Vision Agent Activated on Screen!');
+      }
+    }
+
+    // ================= 6. DEVICE RESIZING =================
+    const deviceSpecs = {
+      samsung: { w: 390, h: 820, radius: '48px', bezel: '10px' },
+      iphone: { w: 430, h: 880, radius: '52px', bezel: '12px' },
+      pixel: { w: 412, h: 860, radius: '44px', bezel: '10px' },
+      tablet: { w: 680, h: 880, radius: '36px', bezel: '14px' },
+      ldplayer: { w: 540, h: 880, radius: '16px', bezel: '8px' }
+    };
+
+    function setDevice(devKey) {
+      currentDevice = devKey;
+      const chassis = document.getElementById('phone-chassis');
+      const spec = deviceSpecs[devKey];
+
+      ['samsung', 'iphone', 'pixel', 'tablet', 'ldplayer'].forEach(k => {
+        const btn = document.getElementById(`dev-btn-${k}`);
+        if (k === devKey) {
+          btn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-medium bg-indigo-600/40 text-indigo-300 border border-indigo-500/50 flex items-center gap-1.5';
+        } else {
+          btn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-medium bg-gray-800/80 text-gray-400 hover:text-white border border-transparent flex items-center gap-1.5';
+        }
+      });
+
+      if (isPortrait) {
+        chassis.style.width = `${spec.w}px`;
+        chassis.style.height = `${spec.h}px`;
+      } else {
+        chassis.style.width = `${spec.h}px`;
+        chassis.style.height = `${spec.w}px`;
+      }
+      chassis.style.borderRadius = spec.radius;
+      chassis.style.borderWidth = spec.bezel;
+      showToast(`Device frame set to: ${devKey.toUpperCase()}`);
+    }
+
+    function toggleOrientation() {
+      isPortrait = !isPortrait;
+      setDevice(currentDevice);
+      showToast(`Orientation: ${isPortrait ? 'Portrait 📱' : 'Landscape 🔄'}`);
+    }
+
+    function changeZoom(delta) {
+      currentZoom = Math.min(Math.max(0.5, currentZoom + delta), 1.5);
+      const wrapper = document.getElementById('device-wrapper');
+      wrapper.style.transform = `scale(${currentZoom})`;
+      document.getElementById('zoom-text').textContent = `${Math.round(currentZoom * 100)}%`;
+    }
+
+    // ================= 7. FLOATING HUD OVERLAY & TARGET SIMULATOR =================
+    function toggleHUD(forceState) {
+      isHUDActive = forceState !== undefined ? forceState : !isHUDActive;
+      const hud = document.getElementById('draggable-hud');
+      if (isHUDActive) {
+        hud.classList.remove('hidden');
+        showToast('Floating HUD Bar Enabled');
+      } else {
+        hud.classList.add('hidden');
+        showToast('Floating HUD Bar Dismissed');
+      }
+    }
+
+    function toggleMode(mode) {
+      toggleHUD(true);
+      if (mode === 'single') {
+        clearTargets();
+        addNewClickTarget(160, 280);
+        showToast('Single Target Mode: 1 Point Active');
+      } else {
+        clearTargets();
+        addNewClickTarget(100, 240);
+        addNewClickTarget(240, 340);
+        addNewSwipeVector();
+        showToast('Multi Targets Mode: Multi + Swipe Active');
+      }
+    }
+
+    function addNewClickTarget(customX, customY) {
+      targetCounter++;
+      const container = document.getElementById('targets-container');
+      const target = document.createElement('div');
+      
+      const x = customX || (80 + (targetCounter * 40) % 200);
+      const y = customY || (200 + (targetCounter * 60) % 360);
+      
+      target.id = `sim-target-${targetCounter}`;
+      target.className = 'sim-target-node pointer-events-auto absolute rounded-full dyn-primary-btn flex items-center justify-center font-extrabold text-sm shadow-xl cursor-move select-none radar-pulse';
+      target.style.width = `${document.getElementById('lbl-target-size').textContent}`;
+      target.style.height = `${document.getElementById('lbl-target-size').textContent}`;
+      target.style.left = `${x}px`;
+      target.style.top = `${y}px`;
+      target.textContent = targetCounter;
+
+      container.appendChild(target);
+      showToast(`Target (${targetCounter}) added to screen`);
+    }
+
+    function addNewSwipeVector() {
+      const container = document.getElementById('targets-container');
+      const swipe = document.createElement('div');
+      swipe.className = 'sim-swipe-node pointer-events-auto absolute flex items-center select-none';
+      swipe.style.left = '60px';
+      swipe.style.top = '440px';
+      swipe.innerHTML = `
+        <div class="flex items-center gap-1">
+          <div class="w-8 h-8 rounded-full bg-amber-500 text-black font-bold flex items-center justify-center text-xs shadow-md">S</div>
+          <div class="w-28 h-1 bg-gradient-to-r from-amber-500 to-pink-500 border-b border-dashed border-white"></div>
+          <div class="w-8 h-8 rounded-full bg-pink-500 text-white font-bold flex items-center justify-center text-xs shadow-md">E</div>
+        </div>
+      `;
+      container.appendChild(swipe);
+      showToast('Swipe Vector Path (S ➔ E) added');
+    }
+
+    function removeLastClickTarget() {
+      const container = document.getElementById('targets-container');
+      if (container.lastElementChild) {
+        container.removeChild(container.lastElementChild);
+        targetCounter = Math.max(0, targetCounter - 1);
+        showToast('Last Target removed');
+      }
+    }
+
+    function clearTargets() {
+      document.getElementById('targets-container').innerHTML = '';
+      targetCounter = 0;
+    }
+
+    function toggleAutoPlaySimulation() {
+      isAutoPlaying = !isAutoPlaying;
+      const playBtn = document.getElementById('hud-btn-play');
+      if (isAutoPlaying) {
+        playBtn.className = 'w-8 h-8 rounded-xl bg-amber-500 text-black font-bold flex items-center justify-center transition-all animate-pulse';
+        playBtn.innerHTML = '<i data-lucide="pause" class="w-4 h-4"></i>';
+        showToast('▶ Auto-Clicking Running (100 ms interval)');
+      } else {
+        playBtn.className = 'w-8 h-8 rounded-xl bg-blue-500/20 hover:bg-blue-500/30 text-blue-400 flex items-center justify-center transition-all';
+        playBtn.innerHTML = '<i data-lucide="play" class="w-4 h-4"></i>';
+        showToast('⏸ Auto-Clicking Paused');
+      }
+      lucide.createIcons();
+    }
+
+    function toggleAIVisionBoxes() {
+      isAIVisionActive = !isAIVisionActive;
+      const overlay = document.getElementById('ai-vision-overlay');
+      const aiBtn = document.getElementById('hud-btn-ai');
+      if (isAIVisionActive) {
+        overlay.classList.remove('hidden');
+        aiBtn.className = 'w-8 h-8 rounded-xl bg-pink-500 text-white flex items-center justify-center transition-all shadow-lg shadow-pink-500/40';
+        showToast('🤖 AI Perception Bounding Boxes Visualized');
+      } else {
+        overlay.classList.add('hidden');
+        aiBtn.className = 'w-8 h-8 rounded-xl bg-pink-500/20 hover:bg-pink-500/30 text-pink-400 flex items-center justify-center transition-all';
+        showToast('AI Perception Overlay Hidden');
+      }
+      lucide.createIcons();
+    }
+
+    function updateTargetSize(val) {
+      document.getElementById('lbl-target-size').textContent = `${val}px`;
+      const circle = document.getElementById('preview-target-circle');
+      circle.style.width = `${val}px`;
+      circle.style.height = `${val}px`;
+      
+      document.querySelectorAll('.sim-target-node').forEach(n => {
+        n.style.width = `${val}px`;
+        n.style.height = `${val}px`;
+      });
+    }
+
+    function updateBarSize(val) {
+      document.getElementById('lbl-bar-size').textContent = `${val}%`;
+      const scale = val / 100;
+      document.getElementById('draggable-hud').style.transform = `scale(${scale})`;
+      document.getElementById('preview-mini-hud').style.transform = `scale(${scale})`;
+    }
+
+    function toggleAIModeSwitch(checkbox) {
+      if (checkbox.checked) {
+        showToast('AI Mode Enabled in Settings');
+      } else {
+        showToast('AI Mode Disabled in Settings');
+      }
+    }
+
+    // ================= 8. REALTIME COLOR STUDIO (CSS VARS ENGINE) =================
+    function updateCssVar(varName, val) {
+      document.documentElement.style.setProperty(varName, val);
+    }
+
+    function updateCssVarFromText(varName, val, pickerId) {
+      if (val.startsWith('#') && (val.length === 4 || val.length === 7)) {
+        updateCssVar(varName, val);
+        document.getElementById(pickerId).value = val;
+      }
+    }
+
+    function updatePrimaryColor(val) {
+      updateCssVar('--primary-accent', val);
+      updateCssVar('--primary-accent-hover', val);
+      updateCssVar('--primary-glow', `${val}66`);
+      updateCssVar('--hud-target', val);
+      document.getElementById('cp-primary-accent').value = val;
+      document.getElementById('tx-primary-accent').value = val;
+      document.getElementById('cp-hud-tgt').value = val;
+      document.getElementById('tx-hud-tgt').value = val;
+    }
+
+    const presetPalettes = {
+      cyber_neon: {
+        '--app-bg': '#0B0F19',
+        '--app-card-bg': '#111827',
+        '--app-card-border': '#1F2937',
+        '--app-header-bg': '#00897B',
+        '--app-header-text': '#FFFFFF',
+        '--primary-accent': '#E91E63',
+        '--primary-accent-hover': '#D81B60',
+        '--primary-accent-text': '#FFFFFF',
+        '--ai-card-bg1': '#111827',
+        '--ai-card-bg2': '#0B0F19',
+        '--ai-title-color': '#38BDF8',
+        '--nav-bg': '#0B0F19',
+        '--nav-active': '#38BDF8',
+        '--hud-bg': '#0B0F19',
+        '--hud-target': '#E91E63'
+      },
+      emerald_matrix: {
+        '--app-bg': '#05130E',
+        '--app-card-bg': '#0A231A',
+        '--app-card-border': '#134E39',
+        '--app-header-bg': '#065F46',
+        '--app-header-text': '#ECFDF5',
+        '--primary-accent': '#10B981',
+        '--primary-accent-hover': '#059669',
+        '--primary-accent-text': '#022C22',
+        '--ai-card-bg1': '#064E3B',
+        '--ai-card-bg2': '#022C22',
+        '--ai-title-color': '#34D399',
+        '--nav-bg': '#05130E',
+        '--nav-active': '#10B981',
+        '--hud-bg': '#0A231A',
+        '--hud-target': '#10B981'
+      },
+      royal_gold: {
+        '--app-bg': '#121212',
+        '--app-card-bg': '#1E1E1E',
+        '--app-card-border': '#333333',
+        '--app-header-bg': '#854D0E',
+        '--app-header-text': '#FEF3C7',
+        '--primary-accent': '#F59E0B',
+        '--primary-accent-hover': '#D97706',
+        '--primary-accent-text': '#000000',
+        '--ai-card-bg1': '#261F12',
+        '--ai-card-bg2': '#171207',
+        '--ai-title-color': '#FBBF24',
+        '--nav-bg': '#121212',
+        '--nav-active': '#F59E0B',
+        '--hud-bg': '#1E1E1E',
+        '--hud-target': '#F59E0B'
+      },
+      hyper_purple: {
+        '--app-bg': '#0D0B18',
+        '--app-card-bg': '#18142A',
+        '--app-card-border': '#2E2752',
+        '--app-header-bg': '#581C87',
+        '--app-header-text': '#FAF5FF',
+        '--primary-accent': '#9333EA',
+        '--primary-accent-hover': '#7E22CE',
+        '--primary-accent-text': '#FFFFFF',
+        '--ai-card-bg1': '#3B0764',
+        '--ai-card-bg2': '#1E0438',
+        '--ai-title-color': '#C084FC',
+        '--nav-bg': '#0D0B18',
+        '--nav-active': '#C084FC',
+        '--hud-bg': '#18142A',
+        '--hud-target': '#9333EA'
+      },
+      clean_light: {
+        '--app-bg': '#F8FAFC',
+        '--app-card-bg': '#FFFFFF',
+        '--app-card-border': '#E2E8F0',
+        '--app-header-bg': '#4F46E5',
+        '--app-header-text': '#FFFFFF',
+        '--primary-accent': '#4F46E5',
+        '--primary-accent-hover': '#4338CA',
+        '--primary-accent-text': '#FFFFFF',
+        '--ai-card-bg1': '#EEF2FF',
+        '--ai-card-bg2': '#E0E7FF',
+        '--ai-title-color': '#3730A3',
+        '--nav-bg': '#FFFFFF',
+        '--nav-active': '#4F46E5',
+        '--hud-bg': '#FFFFFF',
+        '--hud-target': '#4F46E5'
+      },
+      oceanic_blue: {
+        '--app-bg': '#0A192F',
+        '--app-card-bg': '#112240',
+        '--app-card-border': '#233554',
+        '--app-header-bg': '#0369A1',
+        '--app-header-text': '#F0F9FF',
+        '--primary-accent': '#0284C7',
+        '--primary-accent-hover': '#0369A1',
+        '--primary-accent-text': '#FFFFFF',
+        '--ai-card-bg1': '#075985',
+        '--ai-card-bg2': '#0C4A6E',
+        '--ai-title-color': '#38BDF8',
+        '--nav-bg': '#0A192F',
+        '--nav-active': '#38BDF8',
+        '--hud-bg': '#112240',
+        '--hud-target': '#0284C7'
+      }
+    };
+
+    function applyPreset(presetKey) {
+      const p = presetPalettes[presetKey];
+      if (!p) return;
+      Object.entries(p).forEach(([k, v]) => updateCssVar(k, v));
+      
+      // Update form inputs to match
+      document.getElementById('cp-header-bg').value = p['--app-header-bg'] || '#00897B';
+      document.getElementById('tx-header-bg').value = p['--app-header-bg'] || '#00897B';
+      document.getElementById('cp-primary-accent').value = p['--primary-accent'] || '#E91E63';
+      document.getElementById('tx-primary-accent').value = p['--primary-accent'] || '#E91E63';
+      document.getElementById('cp-app-bg').value = p['--app-bg'] || '#0B0F19';
+      document.getElementById('tx-app-bg').value = p['--app-bg'] || '#0B0F19';
+      document.getElementById('cp-card-bg').value = p['--app-card-bg'] || '#111827';
+      document.getElementById('tx-card-bg').value = p['--app-card-bg'] || '#111827';
+      
+      showToast(`Applied Preset: ${presetKey.replace('_', ' ').toUpperCase()}`);
+    }
+
+    function resetThemeDefaults() {
+      applyPreset('cyber_neon');
+    }
+
+    function copyCSSTokens() {
+      const css = `:root {
+  --app-bg: ${getComputedStyle(document.documentElement).getPropertyValue('--app-bg')};
+  --app-card-bg: ${getComputedStyle(document.documentElement).getPropertyValue('--app-card-bg')};
+  --app-header-bg: ${getComputedStyle(document.documentElement).getPropertyValue('--app-header-bg')};
+  --primary-accent: ${getComputedStyle(document.documentElement).getPropertyValue('--primary-accent')};
+  --ai-title-color: ${getComputedStyle(document.documentElement).getPropertyValue('--ai-title-color')};
+  --nav-bg: ${getComputedStyle(document.documentElement).getPropertyValue('--nav-bg')};
+}`;
+      navigator.clipboard.writeText(css);
+      showToast('CSS Variables copied to clipboard! 📋');
+    }
+
+    function copyJSONTokens() {
+      const json = JSON.stringify({
+        app_bg: getComputedStyle(document.documentElement).getPropertyValue('--app-bg').trim(),
+        app_card_bg: getComputedStyle(document.documentElement).getPropertyValue('--app-card-bg').trim(),
+        primary_accent: getComputedStyle(document.documentElement).getPropertyValue('--primary-accent').trim(),
+        ai_title_color: getComputedStyle(document.documentElement).getPropertyValue('--ai-title-color').trim(),
+        nav_bg: getComputedStyle(document.documentElement).getPropertyValue('--nav-bg').trim()
+      }, null, 2);
+      navigator.clipboard.writeText(json);
+      showToast('JSON Design Tokens copied! 📋');
+    }
+
+    // ================= 9. DYNAMIC i18n MULTI-LANGUAGE ENGINE =================
+    const langDict = {
+      en: {
+        app_name_free: 'Auto Clicker',
+        app_name_vip: 'NextAI Agent',
+        cloud_vlm: 'CLOUD VLM ACTIVE',
+        ai_f1: 'Vision Perception: YOLOv11 & ML Kit OCR (30 FPS)',
+        ai_f2: 'Multimodal Decision: Gemini 2.0 Flash VLM (54ms)',
+        ai_f3: 'Auto Recovery: R0 (Retry) - R6 (Emergency Stop)',
+        btn_ai_enable: 'ENABLE AI AUTO GAMING AGENT',
+        single_title: 'SINGLE TARGET MODE',
+        multi_title: 'MULTI TARGETS MODE',
+        settings: 'Settings',
+        instructions: 'Instructions',
+        manage_configs: 'Manage configurations',
+        enable: 'ENABLE',
+        nav_home: 'Home',
+        nav_intro: 'Intro & Guide',
+        nav_premium: 'Premium',
+        nav_settings: 'Settings',
+        guide_ai_title: 'THE GUIDE: AI AUTO GAMING MODE',
+        guide_ai_sub: 'Instructions for AI-Powered Game Automation',
+        guide_ai_s1_t: 'AI Mode Button on Floating Bar:',
+        guide_ai_s1_d: 'Tap to activate AI screen perception, detecting objects, enemies, and skill buttons.',
+        guide_ai_s2_t: 'Gemini 2.0 Flash VLM & YOLOv11:',
+        guide_ai_s2_d: 'AI computes tactical actions (54ms) and automatically swerves, dodges, and casts combos.',
+        guide_ai_s3_t: 'Cloud Control Plane Management:',
+        guide_ai_s3_d: 'Open browser at http://localhost:6001 to manage API keys, prompt tests, and SaaS plans.',
+        guide_normal_title: 'THE GUIDE: NORMAL MODE (CLICK & SWIPE)',
+        guide_normal_sub: 'How to use floating HUD toolbar and create gaming scripts',
+        g_play_t: 'Play / Pause:',
+        g_play_d: 'Start or pause auto click & swipe execution.',
+        g_add_t: 'Add Target:',
+        g_add_d: 'Add click target (1), (2)... Drag to game buttons.',
+        g_swipe_t: 'Swipe Path:',
+        g_swipe_d: 'Create swipe trajectory for steering or dodging.',
+        g_rem_t: 'Remove Target:',
+        g_rem_d: 'Delete the last added click target.',
+        g_set_t: 'Settings:',
+        g_set_d: 'Customize click interval, cycle duration & anti-ban.',
+        prem_hero_t: 'Unlock Full NextAI Gaming Agent Power',
+        prem_hero_d: 'Enjoy unlimited AI Vision Perception, Cloud VLM Gemini 2.0 Flash & zero ads forever',
+        plan_w_t: 'Weekly Pro',
+        plan_w_d: '/ 7 days',
+        plan_w_p: '$2.99',
+        plan_m_t: 'Monthly Pro VIP',
+        plan_m_d: '/ month',
+        plan_m_p: '$9.99',
+        plan_l_t: 'Lifetime Pro AI',
+        plan_l_d: '/ forever',
+        plan_l_p: '$49.99',
+        badge_pop: 'POPULAR 🔥',
+        badge_best: 'BEST VALUE 💎',
+        perk_1: 'Unlimited AI Vision & YOLOv11 OCR (30 FPS)',
+        perk_2: 'Real-time Gemini 2.0 Flash VLM Multimodal Strategy',
+        perk_3: '100% Ad-Free Experience',
+        perk_4: 'Unlimited Cloud Saved Configurations',
+        perk_5: '24/7 Priority VIP Agent Support',
+        btn_upgrade: 'UPGRADE TO MONTHLY PRO VIP ($9.99/mo)',
+        restore: 'Restore Purchase',
+        set_lang_t: 'Select Language',
+        set_lang_d: 'Select your preferred language. Default is English.',
+        set_ai_t: 'AI MODE SETTINGS (ON / OFF)',
+        set_ai_d: 'State: Enable/Disable AI Vision Perception & Multimodal Game Bot',
+        target_size: 'Target size',
+        bar_size: 'Control bar size'
+      },
+      vi: {
+        app_name_free: 'Auto Clicker',
+        app_name_vip: 'NextAI Agent',
+        cloud_vlm: 'CLOUD VLM HOẠT ĐỘNG',
+        ai_f1: 'Thị giác AI: YOLOv11 & ML Kit OCR Quét Màn Hình',
+        ai_f2: 'Ra quyết định: Gemini 2.0 Flash (Cổng 6000/6001)',
+        ai_f3: 'Thang hồi phục tự động: R0 (Thử lại) - R6 (Dừng khẩn cấp)',
+        btn_ai_enable: 'BẬT CHẾ ĐỘ AI AUTO GAMING',
+        single_title: 'CHẾ ĐỘ 1 MỤC TIÊU',
+        multi_title: 'CHẾ ĐỘ NHIỀU MỤC TIÊU',
+        settings: 'Cài đặt',
+        instructions: 'Hướng dẫn',
+        manage_configs: 'Quản lý cấu hình',
+        enable: 'BẬT',
+        nav_home: 'Trang chủ',
+        nav_intro: 'Hướng dẫn',
+        nav_premium: 'Gói VIP',
+        nav_settings: 'Cài đặt',
+        guide_ai_title: 'HƯỚNG DẪN: CHẾ ĐỘ AI AUTO GAMING',
+        guide_ai_sub: 'Kích hoạt Trí Tuệ Nhân Tạo Tự Động Chơi Game',
+        guide_ai_s1_t: 'Nút AI Mode trên thanh nổi:',
+        guide_ai_s1_d: 'Bấm để kích hoạt AI quét màn hình, nhận diện vật thể, quái vật, làn đường và phím kỹ năng.',
+        guide_ai_s2_t: 'Gemini 2.0 Flash VLM & YOLOv11:',
+        guide_ai_s2_d: 'AI tính toán chiến thuật thời gian thực (54ms) và tự động vuốt lái xe, né chiêu, đánh combo.',
+        guide_ai_s3_t: 'Quản lý Cloud Control Plane:',
+        guide_ai_s3_d: 'Mở trình duyệt vào http://localhost:6001 để kiểm tra API key, prompt test và cấu hình gói cước.',
+        guide_normal_title: 'HƯỚNG DẪN: CHẾ ĐỘ THƯỜNG (CLICK & VUỐT)',
+        guide_normal_sub: 'Cách dùng thanh công cụ nổi và tạo kịch bản tự động',
+        g_play_t: 'Play / Pause:',
+        g_play_d: 'Bắt đầu hoặc tạm dừng chu kỳ click và vuốt tự động.',
+        g_add_t: 'Thêm Điểm:',
+        g_add_d: 'Tạo thêm điểm chạm số (1), (2)... Kéo thả đến nút game.',
+        g_swipe_t: 'Đường Vuốt:',
+        g_swipe_d: 'Tạo vệt vuốt né chiêu, lái xe hoặc lướt màn hình từ điểm A sang điểm B.',
+        g_rem_t: 'Bớt Điểm:',
+        g_rem_d: 'Xóa bớt điểm chạm cuối cùng.',
+        g_set_t: 'Cài đặt:',
+        g_set_d: 'Tùy chỉnh thời gian nghỉ giữa các lần bấm và chống ban/phát hiện.',
+        prem_hero_t: 'Mở Khóa Toàn Bộ Sức Mạnh NextAI Gaming Agent',
+        prem_hero_d: 'Trải nghiệm không giới hạn AI Vision, Cloud VLM Gemini 2.0 Flash & không có quảng cáo vĩnh viễn',
+        plan_w_t: 'Gói Tuần Pro',
+        plan_w_d: '/ 7 ngày',
+        plan_w_p: '69.000 đ',
+        plan_m_t: 'Gói Tháng VIP',
+        plan_m_d: '/ tháng',
+        plan_m_p: '229.000 đ',
+        plan_l_t: 'Gói Trọn Đời Pro',
+        plan_l_d: '/ vĩnh viễn',
+        plan_l_p: '999.000 đ',
+        badge_pop: 'PHỔ BIẾN 🔥',
+        badge_best: 'TIẾT KIỆM NHẤT 💎',
+        perk_1: 'Không giới hạn AI Vision & YOLOv11 OCR (30 FPS)',
+        perk_2: 'Chiến thuật đa phương thức Gemini 2.0 Flash thời gian thực',
+        perk_3: 'Loại bỏ 100% quảng cáo',
+        perk_4: 'Lưu không giới hạn cấu hình trên Cloud',
+        perk_5: 'Hỗ trợ kỹ thuật VIP 24/7',
+        btn_upgrade: 'NÂNG CẤP GÓI THÁNG VIP (229.000 đ)',
+        restore: 'Khôi phục mua hàng',
+        set_lang_t: 'Chọn Ngôn Ngữ',
+        set_lang_d: 'Chọn ngôn ngữ hiển thị. Mặc định là Tiếng Anh.',
+        set_ai_t: 'CÀI ĐẶT AI MODE (BẬT / TẮT)',
+        set_ai_d: 'Trạng thái: Bật/Tắt AI Vision Perception & Multimodal Game Bot',
+        target_size: 'Kích thước của mục tiêu',
+        bar_size: 'Kích cỡ thanh điều khiển'
+      }
+    };
+
+    const langNames = {
+      en: 'English (Default)',
+      vi: 'Tiếng Việt (Vietnamese)',
+      zh: '简体中文 (Simplified Chinese)',
+      es: 'Español (Spanish)',
+      ja: '日本語 (Japanese)',
+      ko: '한국어 (Korean)',
+      fr: 'Français (French)',
+      de: 'Deutsch (German)',
+      ru: 'Русский (Russian)',
+      ar: 'العربية (Arabic)',
+      pt: 'Português (Portuguese)',
+      in: 'Bahasa Indonesia (Indonesian)',
+      th: 'ภาษาไทย (Thai)'
+    };
+
+    function getLocalized(key) {
+      const dict = langDict[currentLocale] || langDict['en'];
+      return dict[key] || langDict['en'][key] || key;
+    }
+
+    function openLanguageModal() {
+      document.getElementById('modal-language').classList.remove('hidden');
+    }
+
+    function closeLanguageModal() {
+      document.getElementById('modal-language').classList.add('hidden');
+    }
+
+    function applySelectedLanguage() {
+      const selected = document.querySelector('input[name="app_language"]:checked').value;
+      currentLocale = selected;
+      
+      const badge = selected.toUpperCase();
+      document.getElementById('cur-lang-badge').textContent = badge;
+      document.getElementById('cur-lang-badge2').textContent = badge;
+      document.getElementById('cur-lang-name').textContent = langNames[selected] || selected;
+
+      // Update localized texts in DOM
+      document.getElementById('app-title-display').textContent = getLocalized(currentEdition === 'free' ? 'app_name_free' : 'app_name_vip');
+      document.getElementById('txt-cloud-vlm-status').textContent = getLocalized('cloud_vlm');
+      document.getElementById('txt-ai-f1').textContent = getLocalized('ai_f1');
+      document.getElementById('txt-ai-f2').textContent = getLocalized('ai_f2');
+      document.getElementById('txt-ai-f3').textContent = getLocalized('ai_f3');
+      document.getElementById('txt-btn-ai-enable').textContent = getLocalized('btn_ai_enable');
+      
+      document.getElementById('txt-single-mode-title').textContent = getLocalized('single_title');
+      document.getElementById('txt-multi-mode-title').textContent = getLocalized('multi_title');
+      document.getElementById('txt-single-settings').textContent = getLocalized('settings');
+      document.getElementById('txt-multi-settings').textContent = getLocalized('settings');
+      document.getElementById('txt-multi-instructions').textContent = getLocalized('instructions');
+      document.getElementById('txt-multi-manage').textContent = getLocalized('manage_configs');
+      
+      document.getElementById('txt-nav-home').textContent = getLocalized('nav_home');
+      document.getElementById('txt-nav-intro').textContent = getLocalized('nav_intro');
+      document.getElementById('txt-nav-premium').textContent = getLocalized('nav_premium');
+      document.getElementById('txt-nav-settings').textContent = getLocalized('nav_settings');
+
+      document.getElementById('txt-guide-ai-title').textContent = getLocalized('guide_ai_title');
+      document.getElementById('txt-guide-ai-sub').textContent = getLocalized('guide_ai_sub');
+      document.getElementById('txt-guide-ai-step1-t').textContent = getLocalized('guide_ai_s1_t');
+      document.getElementById('txt-guide-ai-step1-d').textContent = getLocalized('guide_ai_s1_d');
+      document.getElementById('txt-guide-ai-step2-t').textContent = getLocalized('guide_ai_s2_t');
+      document.getElementById('txt-guide-ai-step2-d').textContent = getLocalized('guide_ai_s2_d');
+      document.getElementById('txt-guide-ai-step3-t').textContent = getLocalized('guide_ai_s3_t');
+      document.getElementById('txt-guide-ai-step3-d').textContent = getLocalized('guide_ai_s3_d');
+      
+      document.getElementById('txt-guide-normal-title').textContent = getLocalized('guide_normal_title');
+      document.getElementById('txt-guide-normal-sub').textContent = getLocalized('guide_normal_sub');
+      document.getElementById('txt-g-play').textContent = getLocalized('g_play_t');
+      document.getElementById('txt-g-play-d').textContent = getLocalized('g_play_d');
+      document.getElementById('txt-g-add').textContent = getLocalized('g_add_t');
+      document.getElementById('txt-g-add-d').textContent = getLocalized('g_add_d');
+      document.getElementById('txt-g-swipe').textContent = getLocalized('g_swipe_t');
+      document.getElementById('txt-g-swipe-d').textContent = getLocalized('g_swipe_d');
+      document.getElementById('txt-g-rem').textContent = getLocalized('g_rem_t');
+      document.getElementById('txt-g-rem-d').textContent = getLocalized('g_rem_d');
+      document.getElementById('txt-g-set').textContent = getLocalized('g_set_t');
+      document.getElementById('txt-g-set-d').textContent = getLocalized('g_set_d');
+
+      document.getElementById('txt-prem-hero-t').textContent = getLocalized('prem_hero_t');
+      document.getElementById('txt-prem-hero-d').textContent = getLocalized('prem_hero_d');
+      document.getElementById('txt-plan-w-t').textContent = getLocalized('plan_w_t');
+      document.getElementById('txt-plan-w-d').textContent = getLocalized('plan_w_d');
+      document.getElementById('txt-plan-w-p').textContent = getLocalized('plan_w_p');
+      document.getElementById('txt-plan-m-t').textContent = getLocalized('plan_m_t');
+      document.getElementById('txt-plan-m-d').textContent = getLocalized('plan_m_d');
+      document.getElementById('txt-plan-m-p').textContent = getLocalized('plan_m_p');
+      document.getElementById('txt-plan-l-t').textContent = getLocalized('plan_l_t');
+      document.getElementById('txt-plan-l-d').textContent = getLocalized('plan_l_d');
+      document.getElementById('txt-plan-l-p').textContent = getLocalized('plan_l_p');
+      document.getElementById('txt-badge-pop').textContent = getLocalized('badge_pop');
+      document.getElementById('txt-badge-best').textContent = getLocalized('badge_best');
+      
+      document.getElementById('txt-perk-1').textContent = getLocalized('perk_1');
+      document.getElementById('txt-perk-2').textContent = getLocalized('perk_2');
+      document.getElementById('txt-perk-3').textContent = getLocalized('perk_3');
+      document.getElementById('txt-perk-4').textContent = getLocalized('perk_4');
+      document.getElementById('txt-perk-5').textContent = getLocalized('perk_5');
+      document.getElementById('txt-restore-purchase').textContent = getLocalized('restore');
+
+      document.getElementById('txt-set-lang-t').textContent = getLocalized('set_lang_t');
+      document.getElementById('txt-set-lang-d').textContent = getLocalized('set_lang_d');
+      document.getElementById('txt-set-ai-mode-t').textContent = getLocalized('set_ai_t');
+      document.getElementById('txt-set-ai-mode-d').textContent = getLocalized('set_ai_d');
+      document.getElementById('txt-target-size-t').textContent = getLocalized('target_size');
+      document.getElementById('txt-bar-size-t').textContent = getLocalized('bar_size');
+
+      // Refresh dynamic button text for current selected plan
+      selectPlan(currentSelectedPlan);
+
+      closeLanguageModal();
+      showToast(`Language switched to: ${langNames[selected]}`);
+    }
+
+    // ================= 10. UTILITIES: TOAST & CONFETTI =================
+    function showToast(msg) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'px-4 py-2 rounded-full bg-gray-900/90 text-white text-xs font-semibold border border-pink-500/40 shadow-xl backdrop-blur-md transition-all duration-300 transform translate-y-2 opacity-0 flex items-center gap-2';
+      toast.innerHTML = `<span class="text-pink-400">⚡</span> <span>${msg}</span>`;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 2500);
+    }
+
+    function triggerConfetti() {
+      if (typeof confetti === 'function') {
+        confetti({
+          particleCount: 80,
+          spread: 70,
+          origin: { y: 0.6 },
+          colors: ['#E91E63', '#38BDF8', '#10B981', '#F59E0B', '#9333EA']
+        });
+      }
+    }
+
+    function openSettingsDialog(type) {
+      showToast(`Opened ${type.toUpperCase()} settings dialog`);
+    }
+
+    function openConfigManagerModal() {
+      showToast('Manage Cloud Configurations (3 saved macros)');
+    }
+
+    // Initial Setup
+    switchEdition('free');
+    selectPlan('monthly');
+  </script>
+
+</body>
+</html>

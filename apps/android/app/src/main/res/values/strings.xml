@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">NextAI Auto Gaming Agent</string>
+    <string name="accessibility_service_label">NextAI Auto Clicker &amp; Gaming Service</string>
+    <string name="accessibility_service_description">Dịch vụ hỗ trợ thực thi cử chỉ chạm vuốt tự động và hỗ trợ AI Agent chơi game thông minh.</string>
+    
+    <!-- Navigation Tabs -->
+    <string name="tab_home">Trang Chủ</string>
+    <string name="tab_single_target">Chế Độ Đơn</string>
+    <string name="tab_multi_target">Đa Điểm Chạm</string>
+    <string name="tab_ai_agent">AI Gaming Agent</string>
+    <string name="tab_settings">Cài Đặt</string>
+
+    <!-- Buttons & Actions -->
+    <string name="btn_enable_accessibility">Bật Quyền Accessibility</string>
+    <string name="btn_enable_overlay">Bật Quyền Overlay Màn Hình</string>
+    <string name="btn_start_single">Bắt Đầu Chế Độ Đơn</string>
+    <string name="btn_start_multi">Bắt Đầu Đa Điểm</string>
+    <string name="btn_start_ai_agent">Kích Hoạt AI Gaming Copilot</string>
+    <string name="btn_save_config">Lưu Cấu Hình</string>
+    <string name="btn_load_config">Tải Cấu Hình</string>
+</resources>

@@ -1,0 +1,95 @@
+agents:
+  orchestrator:
+    role: coordinator
+    can_code: false
+    description: "Mastermind coordinator for task dispatching, locks, memory, and lifecycle governance"
+
+  architect:
+    role: architecture
+    can_code: false
+    description: "System and database architecture, ADR management, math & vision models"
+
+  backend:
+    role: backend
+    writable:
+      - Backend/**
+      - services/**
+      - tests/backend/**
+
+  frontend:
+    role: frontend
+    writable:
+      - apps/android/**
+      - apps/web/**
+      - Backend/server/src/public/**
+      - design/approved/**
+
+  designer:
+    role: design
+    can_code: false
+    can_create_prototype: true
+    writable:
+      - design/**
+      - .ai/design/**
+      - Docs/Design/**
+    forbidden:
+      - apps/android/app/src/main/java/**
+      - Backend/**
+      - services/**
+    requires_human_approval_before_handoff: true
+
+  integration-api:
+    role: integration
+    writable:
+      - Backend/server/src/routes/**
+      - Docs/Contracts/**
+      - apps/android/app/src/main/java/com/NextAI/autoplay/Agent/ai/GeminiVlmClient.kt
+
+  payment:
+    role: payment
+    writable:
+      - apps/android/app/src/main/java/com/NextAI/autoplay/Agent/billing/**
+      - Backend/server/src/controllers/billingController.js
+
+  tester:
+    role: testing
+    writable:
+      - tests/**
+      - apps/android/app/src/test/**
+      - .ai/bugs/**
+    forbidden:
+      - apps/android/app/src/main/**
+      - Backend/server/src/**
+
+  fixer:
+    role: bugfix
+    writable:
+      - apps/android/app/src/main/**
+      - Backend/server/src/**
+
+  reviewer:
+    role: review
+    can_code: false
+
+  security:
+    role: security
+    can_code: false
+
+  devops:
+    role: devops
+    writable:
+      - infra/**
+      - scripts/**
+      - Dockerfile
+      - docker-compose.yml
+
+  documentation:
+    role: documentation
+    writable:
+      - Docs/**
+      - Report/**
+      - README.md
+      - PROJECT_MEMORY.md
+      - TASK_LOG.md
+      - UPDATETODOS.md
+      - Tasksrequiring.md

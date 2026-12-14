@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<EditText android:gravity="center" android:layout_width="100.0dip" android:layout_height="wrap_content" android:text="10" android:maxLines="1" android:lines="1" android:singleLine="true" android:maxLength="4" android:digits="\ 0123456789" android:inputType="numberSigned" android:imeOptions="actionDone"
+  xmlns:android="http://schemas.android.com/apk/res/android" />

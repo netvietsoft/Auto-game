@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout android:gravity="center_vertical" android:padding="4.0dip" android:layout_width="fill_parent" android:layout_height="wrap_content"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <TextView android:textAppearance="@style/TextAppearance.AppCompat.Body1" android:id="@id/name_text" android:layout_width="fill_parent" android:layout_height="wrap_content" android:text="test name" android:layout_toLeftOf="@id/action_layout" android:layout_centerVertical="true" />
+    <LinearLayout android:orientation="horizontal" android:id="@id/action_layout" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_alignParentRight="true">
+        <ImageView android:id="@id/play_button" android:src="@drawable/ic_play" android:tint="@color/md_green_700" style="@style/sub_button_style" />
+        <ImageView android:id="@id/copy_button" android:src="@drawable/ic_copy" android:tint="@color/md_light_blue_700" style="@style/sub_button_style" />
+        <ImageView android:id="@id/more_button" android:src="@drawable/ic_more_horiz" android:tint="@color/md_blue_grey_500" style="@style/sub_button_style" />
+    </LinearLayout>
+</RelativeLayout>

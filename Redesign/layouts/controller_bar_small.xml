@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:orientation="vertical" android:background="@drawable/floating_bar_background" android:padding="4.0dip" android:layout_width="wrap_content" android:layout_height="wrap_content" android:keepScreenOn="true"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <ImageView android:id="@id/play_button" android:src="@drawable/play_button" android:tint="@color/md_blue_A400" style="@style/button_style_small" />
+    <ImageView android:id="@id/add_button" android:src="@drawable/ic_add" android:tint="@color/md_green_700" style="@style/button_style_small" />
+    <ImageView android:id="@id/add_swipe_button" android:src="@drawable/ic_curve_arrow" android:tint="@color/md_yellow_800" style="@style/button_style_small" />
+    <ImageView android:id="@id/remove_button" android:src="@drawable/ic_minus" android:tint="@color/md_deep_orange_900" style="@style/button_style_small" />
+    <ImageView android:id="@id/settings_button" android:src="@drawable/ic_settings" android:tint="@color/md_blue_grey_500" style="@style/button_style_small" />
+    <ImageView android:id="@id/close_button" android:layout_marginTop="6.0dip" android:src="@drawable/ic_cancel_music" android:tint="@color/md_grey_700" style="@style/button_style_small" />
+    <ImageView android:id="@id/move_button" android:focusable="false" android:clickable="false" android:layout_marginTop="4.0dip" android:src="@drawable/ic_move" android:tint="@color/md_grey_700" style="@style/button_style_small" />
+</LinearLayout>

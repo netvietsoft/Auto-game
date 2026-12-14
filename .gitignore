@@ -1,0 +1,66 @@
+# ==============================================================================
+# NextAI AutoPlay Agent — .gitignore
+# ==============================================================================
+
+# Secrets, Keys, Certificates & Local Config (AGENTS.md Law 12)
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+google-services.json
+local.properties
+apps/android/local.properties
+
+# Dependencies & Package Managers
+node_modules/
+Backend/server/node_modules/
+
+# Runtime Databases & Logs
+*.db
+*.sqlite
+*.sqlite3
+*.log
+crash_dump.txt
+
+# Android / Gradle / .NET Build Outputs
+.gradle/
+apps/android/.gradle/
+build/
+apps/android/build/
+apps/android/app/build/
+bin/
+obj/
+*.apk
+*.aab
+*.idsig
+*.dex
+
+# Decompiled Archives, Build Artifacts & Heavy Binaries
+decompiled_apktool/
+decompiled_jadx/
+dist/
+tools/
+
+# Scratch, Temp & Test Artifacts
+scratch_bin/
+scratch_dex/
+scratch_java/
+scratch_smali/
+scratch_smali_out/
+scratch_test/
+.playwright-mcp/
+
+# Root Debug Captures & UI XML Dumps (keep design/ & Redesign/ assets)
+/*.png
+/*.xml
+
+# OS & IDE Files
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+.vscode/
