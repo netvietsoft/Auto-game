@@ -1,0 +1,52 @@
+{
+  "profile_id": "diablo4_arpg_farm",
+  "name": "Diablo IV / ARPG Dynamic Farm (Groktimus Calibrated)",
+  "genre": "PC_ARPG",
+  "target_process_names": [
+    "Diablo IV",
+    "DiabloIV",
+    "Diablo IV Retail"
+  ],
+  "window_title_keywords": [
+    "Diablo IV"
+  ],
+  "resource_color": "green",
+  "goal": "Farm monster packs dynamically, drink potion Q when HP drops, alternate R core spender and L basic generator by Spirit level, trigger skills 1-4 off cooldown, loot drops, and follow the yellow minimap path.",
+  "rois": {
+    "viewport_crop": [0.0, 0.0, 1.0, 1.0],
+    "hp_orb": [0.268, 0.840, 0.340, 0.968],
+    "resource_orb": [0.660, 0.840, 0.735, 0.968],
+    "boss_bar": [0.380, 0.015, 0.620, 0.068],
+    "playfield": [0.140, 0.080, 0.820, 0.800],
+    "minimap": [0.805, 0.045, 0.985, 0.245]
+  },
+  "skill_slots": {
+    "1": [0.394, 0.892, 0.425, 0.946],
+    "2": [0.427, 0.892, 0.458, 0.946],
+    "3": [0.460, 0.892, 0.491, 0.946],
+    "4": [0.493, 0.892, 0.524, 0.946]
+  },
+  "hotkeys": {
+    "potion": "q",
+    "evade": "space",
+    "mount": "z",
+    "town_portal": "t",
+    "inventory": "i",
+    "map": "tab",
+    "kill_switch": "f8",
+    "emergency_stop": "f9"
+  },
+  "thresholds": {
+    "hp_potion_pct": 55.0,
+    "hp_evade_pct": 35.0,
+    "resource_spender_min_pct": 30.0,
+    "skill_ready_min_luma": 58.0,
+    "stuck_motion_delta": 1.6,
+    "stuck_frames_limit": 8.0,
+    "loading_luma_max": 12.0,
+    "potion_cooldown_s": 2.5,
+    "evade_cooldown_s": 3.5,
+    "skill_cooldown_s": 1.8,
+    "vlm_interval_s": 2.0
+  }
+}

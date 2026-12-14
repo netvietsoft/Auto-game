@@ -8,6 +8,12 @@ import { listPlans, getPlanById, createPlan, updatePlan, deletePlan, getPaywallC
 import { listKeys, getKeyById, createKey, updateKey, deleteKey, testKey, chatTestKey } from '../controllers/keyController.js';
 import { getRemoteFlags, listSettings, updateSetting } from '../controllers/configController.js';
 import { listFiles, uploadFileMock, deleteFile } from '../controllers/storageController.js';
+import {
+  decideAgentAction,
+  listAgentProfiles,
+  postAgentTelemetry,
+  getAgentTelemetry
+} from '../controllers/agentController.js';
 
 const router = Router();
 
@@ -73,6 +79,12 @@ router.put('/config/settings', updateSetting);
 router.get('/storage/files', listFiles);
 router.post('/storage/upload', uploadFileMock);
 router.delete('/storage/files/:id', deleteFile);
+
+// AI Game Agent Vision & Tactical Decision Gateway (TASK-046)
+router.post('/agent/decide', decideAgentAction);
+router.get('/agent/profiles', listAgentProfiles);
+router.post('/agent/telemetry', postAgentTelemetry);
+router.get('/agent/telemetry', getAgentTelemetry);
 
 export default router;
 

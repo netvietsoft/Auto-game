@@ -209,6 +209,28 @@
         "summary": "List Cloudflare R2 Media & AI Model Files",
         "responses": { "200": { "description": "Files list" } }
       }
+    },
+    "/agent/decide": {
+      "post": {
+        "summary": "Hybrid AI Game Agent Vision & Tactical Action Decision Gateway (Windows + Android)",
+        "responses": { "200": { "description": "Validated mouse/keyboard/skill action or safety pause_human" } }
+      }
+    },
+    "/agent/profiles": {
+      "get": {
+        "summary": "List built-in Game Automation Profiles (Diablo IV ARPG, Generic ARPG, Classic Auto-Click)",
+        "responses": { "200": { "description": "Game profile catalog" } }
+      }
+    },
+    "/agent/telemetry": {
+      "get": {
+        "summary": "Fetch live AI Game Agent Actions telemetry snapshots",
+        "responses": { "200": { "description": "Recent telemetry events" } }
+      },
+      "post": {
+        "summary": "Publish live AI Game Agent Actions telemetry snapshot",
+        "responses": { "201": { "description": "Telemetry recorded" } }
+      }
     }
   }
 }

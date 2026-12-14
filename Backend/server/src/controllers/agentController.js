@@ -1,0 +1,624 @@
+import { db } from '../database/db.js';
+
+/**
+ * AI Game Agent Vision & Tactical Decision Gateway Controller
+ * Bộ điều khiển Cổng Thị giác & Ra quyết định Chiến thuật cho AI Game Agent (TASK-046)
+ *
+ * Architecture / Kiến trúc:
+ * - Serves BOTH Windows Hybrid Agent (`apps/windows-agent/`) and Android Client (`apps/android/`).
+ * - Phục vụ đồng thời Windows Hybrid Agent và ứng dụng Android (Một bộ não - Nhiều cơ thể).
+ * - Uses active credentials from `api_keys` or environment variables (never hardcoded secrets).
+ * - Strictly refuses CAPTCHA/anti-bot bypass: immediately yields control via `pause_human`.
+ */
+
+const TELEMETRY_RING_MAX = 200;
+const telemetryEvents = [];
+
+// Built-in game automation profiles / Các hồ sơ tự động hóa game tích hợp sẵn
+const BUILTIN_GAME_PROFILES = [
+  {
+    profile_id: 'diablo4_arpg_farm',
+    name: 'Diablo IV / ARPG Dynamic Farm (Groktimus Pattern)',
+    genre: 'PC_ARPG',
+    platform: 'windows',
+    description:
+      'Hybrid 2-Tier ARPG farming profile: dynamic healthbar targeting, HP/Spirit orb monitoring, Q potion, L/R generator-spender cycling, 1-4 skill rotation, minimap heading, loot pickup & town salvage.',
+    default_hotkeys: {
+      potion: 'q',
+      evade: 'space',
+      skills: ['1', '2', '3', '4'],
+      mount: 'z',
+      town_portal: 't',
+      inventory: 'i',
+      map: 'tab',
+      kill_switch: 'f8'
+    }
+  },
+  {
+    profile_id: 'generic_arpg_pc',
+    name: 'Generic PC ARPG / MMORPG Farm (MU / Vo Lam / POE)',
+    genre: 'PC_ARPG',
+    platform: 'windows',
+    description:
+      'Customizable PC ARPG/MMORPG farming profile with normalized HUD ROIs, enemy healthbar tracking, Bezier mouse control, and scancode skill casting.',
+    default_hotkeys: {
+      potion: 'q',
+      evade: 'space',
+      skills: ['1', '2', '3', '4'],
+      loot: 'alt',
+      kill_switch: 'f8'
+    }
+  },
+  {
+    profile_id: 'classic_autoclick',
+    name: 'Classic Auto-Click & Multi-Point Bezier Mode',
+    genre: 'UTILITY_AUTOCLICK',
+    platform: 'windows_and_android',
+    description:
+      'Backward-compatible single/multi-target auto-clicker upgraded with Cubic Bezier movement and biological jitter.',
+    default_hotkeys: {
+      kill_switch: 'f8'
+    }
+  }
+];
+
+/**
+ * Check whether an API key looks like a placeholder/demo key rather than a real credential.
+ * Kiểm tra xem API key có phải khóa mẫu/demo hay khóa thật để tránh gọi ra ngoài vô ích.
+ */
+function isPlaceholderKey(secret) {
+  if (!secret || typeof secret !== 'string') return true;
+  const trimmed = secret.trim();
+  if (trimmed.length < 18) return true;
+  return /(?:demo|placeholder|example|test_key|changeme|xxxx|dummy)/i.test(trimmed);
+}
+
+/**
+ * Resolve an active multimodal VLM key from SQLite `api_keys` or environment variables.
+ * Tìm khóa VLM hoạt động từ bảng `api_keys` trong SQLite hoặc biến môi trường hệ thống.
+ */
+function resolveActiveVisionKey(requestedProvider = null, requestedKeyId = null) {
+  try {
+    if (requestedKeyId) {
+      const byId = db
+        .prepare('SELECT * FROM api_keys WHERE key_id = ? AND is_active = 1')
+        .get(requestedKeyId);
+      if (byId && !isPlaceholderKey(byId.api_key_secret)) {
+        return {
+          source: 'db',
+          key_id: byId.key_id,
+          provider: String(byId.provider || '').toLowerCase(),
+          model_name: byId.model_name,
+          secret: byId.api_key_secret
+        };
+      }
+    }
+
+    const rows = db
+      .prepare('SELECT * FROM api_keys WHERE is_active = 1 ORDER BY usage_count ASC, created_at DESC')
+      .all();
+
+    for (const row of rows) {
+      const prov = String(row.provider || '').toLowerCase();
+      if (requestedProvider && prov !== String(requestedProvider).toLowerCase()) continue;
+      if (!['gemini', 'openai', 'xai', 'grok'].includes(prov)) continue;
+      if (!isPlaceholderKey(row.api_key_secret)) {
+        return {
+          source: 'db',
+          key_id: row.key_id,
+          provider: prov,
+          model_name: row.model_name,
+          secret: row.api_key_secret
+        };
+      }
+    }
+  } catch {
+    // Fall through to environment credentials
+  }
+
+  const envCandidates = [
+    { provider: 'gemini', secret: process.env.GEMINI_API_KEY, model_name: process.env.GEMINI_VISION_MODEL || 'gemini-2.0-flash' },
+    { provider: 'openai', secret: process.env.OPENAI_API_KEY, model_name: process.env.OPENAI_VISION_MODEL || 'gpt-4o-mini' },
+    { provider: 'xai', secret: process.env.XAI_API_KEY, model_name: process.env.XAI_VISION_MODEL || 'grok-2-vision-latest' }
+  ];
+
+  for (const cand of envCandidates) {
+    if (requestedProvider && cand.provider !== String(requestedProvider).toLowerCase()) continue;
+    if (!isPlaceholderKey(cand.secret)) {
+      return { source: 'env', key_id: null, ...cand };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Clamp coordinate safely inside screen bounds [0, maxVal].
+ * Giới hạn tọa độ an toàn trong phạm vi khung hình game [0, maxVal].
+ */
+function clampInt(val, minVal, maxVal) {
+  const num = Number.isFinite(Number(val)) ? Math.round(Number(val)) : Math.round((minVal + maxVal) / 2);
+  return Math.max(minVal, Math.min(maxVal, num));
+}
+
+/**
+ * Deterministic Tactical Planner (Offline-First / Fallback when no live cloud VLM key is active).
+ * Bộ lập kế hoạch chiến thuật tất định (chạy ngoại tuyến / dự phòng khi không có VLM Cloud).
+ */
+function computeTacticalDecision(payload) {
+  const screenW = Math.max(320, Number(payload.screen_width) || 1280);
+  const screenH = Math.max(240, Number(payload.screen_height) || 720);
+  const cx = Math.round(screenW * 0.5);
+  const cy = Math.round(screenH * 0.5);
+  const hud = payload.hud_state && typeof payload.hud_state === 'object' ? payload.hud_state : {};
+
+  const hpPct = hud.hp_pct != null ? Number(hud.hp_pct) : 100;
+  const resourcePct = hud.resource_pct != null ? Number(hud.resource_pct) : 100;
+  const enemies = Array.isArray(hud.enemies) ? hud.enemies : [];
+  const lootItems = Array.isArray(hud.loot_items) ? hud.loot_items : [];
+  const readySkills = Array.isArray(hud.ready_skills) ? hud.ready_skills : [];
+  const minimapVec = Array.isArray(hud.minimap_heading) && hud.minimap_heading.length === 2
+    ? [Number(hud.minimap_heading[0]), Number(hud.minimap_heading[1])]
+    : null;
+  const isStuck = Boolean(hud.is_stuck);
+  const isModalOpen = Boolean(hud.is_modal_open);
+  const detectedState = String(hud.detected_state || 'NAVIGATION').toUpperCase();
+
+  // 1. Loading screen — Wait patiently without spamming clicks (HP orb is occluded during load)
+  // Ưu tiên 1: Màn hình tải cảnh — Chờ ổn định (quả cầu máu bị che khi đang tải)
+  if (detectedState === 'LOADING' || Boolean(hud.is_loading)) {
+    return {
+      state: 'LOADING',
+      action: 'wait',
+      key: null,
+      x: cx,
+      y: cy,
+      button: null,
+      hold_ms: 500,
+      reason: 'Loading screen detected — pausing inputs until viewport renders',
+      confidence: 0.92,
+      safety_hold: false
+    };
+  }
+
+  // 2. Town / Modal screens (Blacksmith / Inventory / Fullscreen Map)
+  // Checked BEFORE HP orb survival because full-screen modals/maps cover the bottom-left HP orb.
+  // Ưu tiên 2: Giao diện thợ rèn / túi đồ / bản đồ toàn màn hình (kiểm trước máu để tránh báo giả)
+  if (detectedState === 'BLACKSMITH') {
+    return {
+      state: 'BLACKSMITH',
+      action: 'move_click',
+      key: null,
+      x: clampInt(screenW * 0.19, 0, screenW - 1),
+      y: clampInt(screenH * 0.47, 0, screenH - 1),
+      button: 'left',
+      hold_ms: 90,
+      reason: 'Blacksmith salvage panel active — clicking ALL JUNK salvage button',
+      confidence: 0.84,
+      safety_hold: false
+    };
+  }
+
+  if (detectedState === 'INVENTORY' || isModalOpen) {
+    return {
+      state: 'INVENTORY',
+      action: 'key_tap',
+      key: 'esc',
+      x: cx,
+      y: cy,
+      button: null,
+      hold_ms: 60,
+      reason: 'Inventory or fullscreen map modal open — tapping ESC to resume farming',
+      confidence: 0.85,
+      safety_hold: false
+    };
+  }
+
+  // 3. Critical Survival — Drink Health Potion / Evade (only when HUD orbs are visible)
+  // Ưu tiên 3: Sinh tồn — Uống bình máu hoặc né khẩn cấp (chỉ chạy khi không bị modal che HUD)
+  if (hpPct <= 35) {
+    return {
+      state: 'COMBAT',
+      action: 'key_tap',
+      key: 'space',
+      x: cx,
+      y: cy,
+      button: null,
+      hold_ms: 80,
+      reason: `Critical HP (${hpPct.toFixed(1)}%) — evading away from danger`,
+      confidence: 0.96,
+      safety_hold: false
+    };
+  }
+  if (hpPct <= 55) {
+    return {
+      state: 'COMBAT',
+      action: 'key_tap',
+      key: 'q',
+      x: cx,
+      y: cy,
+      button: null,
+      hold_ms: 60,
+      reason: `Low HP (${hpPct.toFixed(1)}%) — triggering health potion (Q)`,
+      confidence: 0.95,
+      safety_hold: false
+    };
+  }
+
+  // 4. Active Combat — Track nearest enemy healthbar, cast ready skill or cycle R/L by Resource
+  // Ưu tiên 4: Giao tranh — Đuổi theo thanh máu địch, xoay chiêu theo tài nguyên
+  if (enemies.length > 0) {
+    const primary = enemies[0];
+    const tx = clampInt(primary.x ?? cx, 20, screenW - 20);
+    const ty = clampInt(primary.y ?? cy, 20, screenH - 20);
+
+    if (readySkills.length > 0 && enemies.length >= 2) {
+      const skillKey = String(readySkills[0]);
+      return {
+        state: 'COMBAT',
+        action: 'aim_and_key',
+        key: skillKey,
+        x: tx,
+        y: ty,
+        button: null,
+        hold_ms: 85,
+        reason: `Combat pack (${enemies.length} targets) — aiming at (${tx},${ty}) and casting skill '${skillKey}'`,
+        confidence: 0.9,
+        safety_hold: false
+      };
+    }
+
+    if (resourcePct >= 30) {
+      return {
+        state: 'COMBAT',
+        action: 'hold_attack',
+        key: null,
+        x: tx,
+        y: ty,
+        button: 'right',
+        hold_ms: 320,
+        reason: `Target detected at (${tx},${ty}) with resource ${resourcePct.toFixed(1)}% — casting core spender (Right-Click)`,
+        confidence: 0.91,
+        safety_hold: false
+      };
+    }
+
+    return {
+      state: 'COMBAT',
+      action: 'hold_attack',
+      key: null,
+      x: tx,
+      y: ty,
+      button: 'left',
+      hold_ms: 280,
+      reason: `Target detected at (${tx},${ty}) with low resource (${resourcePct.toFixed(1)}%) — basic generator attack (Left-Click)`,
+      confidence: 0.89,
+      safety_hold: false
+    };
+  }
+
+  // 5. Loot pickup when playfield is safe
+  // Ưu tiên 5: Nhặt vật phẩm khi đã dọn xong quái
+  if (lootItems.length > 0) {
+    const item = lootItems[0];
+    const lx = clampInt(item.x ?? cx, 20, screenW - 20);
+    const ly = clampInt(item.y ?? cy, 20, screenH - 20);
+    return {
+      state: 'LOOT',
+      action: 'move_click',
+      key: null,
+      x: lx,
+      y: ly,
+      button: 'left',
+      hold_ms: 85,
+      reason: `Clicking dropped loot label (${item.label || 'item'}) at (${lx},${ly})`,
+      confidence: 0.87,
+      safety_hold: false
+    };
+  }
+
+  // 6. Anti-Stuck maneuver if character stopped moving
+  // Ưu tiên 6: Xử lý kẹt vật cản
+  if (isStuck) {
+    const angle = ((Date.now() / 1000) % 6.283);
+    const ux = clampInt(cx + Math.cos(angle) * screenW * 0.22, 40, screenW - 40);
+    const uy = clampInt(cy + Math.sin(angle) * screenH * 0.22, 40, screenH - 40);
+    return {
+      state: 'NAVIGATION',
+      action: 'move_click',
+      key: 'space',
+      x: ux,
+      y: uy,
+      button: 'left',
+      hold_ms: 140,
+      reason: `Anti-stuck recovery — repositioning vector toward (${ux},${uy})`,
+      confidence: 0.84,
+      safety_hold: false
+    };
+  }
+
+  // 7. Follow minimap path vector (Groktimus navigation pattern)
+  // Ưu tiên 7: Di chuyển theo vector dẫn đường trên minimap
+  if (minimapVec && (Math.abs(minimapVec[0]) > 0.08 || Math.abs(minimapVec[1]) > 0.08)) {
+    const nx = clampInt(cx + minimapVec[0] * screenW * 0.28, 40, screenW - 40);
+    const ny = clampInt(cy + minimapVec[1] * screenH * 0.28, 40, screenH - 40);
+    return {
+      state: 'NAVIGATION',
+      action: 'hold_move',
+      key: null,
+      x: nx,
+      y: ny,
+      button: 'left',
+      hold_ms: 360,
+      reason: `Following minimap heading (${minimapVec[0].toFixed(2)}, ${minimapVec[1].toFixed(2)}) toward (${nx},${ny})`,
+      confidence: 0.86,
+      safety_hold: false
+    };
+  }
+
+  // 8. Default patrol drift forward-right
+  const px = clampInt(cx + screenW * 0.16, 40, screenW - 40);
+  const py = clampInt(cy - screenH * 0.08, 40, screenH - 40);
+  return {
+    state: 'NAVIGATION',
+    action: 'hold_move',
+    key: null,
+    x: px,
+    y: py,
+    button: 'left',
+    hold_ms: 300,
+    reason: `Patrolling open zone toward (${px},${py})`,
+    confidence: 0.72,
+    safety_hold: false
+  };
+}
+
+/**
+ * Call a real Cloud Vision-LLM provider (Gemini / OpenAI / xAI Grok) when a valid key + frame exist.
+ * Gọi trực tiếp nhà cung cấp Vision-LLM đám mây khi có API Key thật và khung hình base64.
+ */
+async function callCloudVisionProvider(keyInfo, payload) {
+  const screenW = Math.max(320, Number(payload.screen_width) || 1280);
+  const screenH = Math.max(240, Number(payload.screen_height) || 720);
+  const systemPrompt =
+    'You are NextAI Tactical Game Agent. Analyze the game screenshot and HUD JSON. ' +
+    'If you see ANY CAPTCHA, anti-bot challenge, human verification, or login/payment prompt, ' +
+    'return {"action":"pause_human","safety_hold":true,"reason":"Verification required"}. ' +
+    `Otherwise return STRICT JSON only with keys: state (COMBAT|NAVIGATION|LOOT|BLACKSMITH|INVENTORY|LOADING), ` +
+    `action (move_click|hold_move|hold_attack|key_tap|aim_and_key|wait|pause_human), ` +
+    `x (0..${screenW - 1}), y (0..${screenH - 1}), key (string|null), button ("left"|"right"|null), ` +
+    `hold_ms (50..800), reason (short string), confidence (0..1), safety_hold (boolean).`;
+
+  const userContext = JSON.stringify({
+    game_profile: payload.game_profile || 'diablo4_arpg_farm',
+    goal: payload.goal || 'Farm enemies, keep HP safe, pick up loot, follow minimap objective',
+    hud_state: payload.hud_state || {},
+    recent_actions: (payload.recent_actions || []).slice(-5)
+  });
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  const cleanB64 = String(payload.frame_base64 || '').replace(/^data:image\/[a-z]+;base64,/i, '');
+
+  try {
+    let rawText = '';
+    if (keyInfo.provider === 'gemini') {
+      const model = keyInfo.model_name || 'gemini-2.0-flash';
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(keyInfo.secret)}`;
+      const parts = [{ text: `${systemPrompt}\n\nContext:\n${userContext}` }];
+      if (cleanB64) {
+        parts.push({ inline_data: { mime_type: 'image/jpeg', data: cleanB64 } });
+      }
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: { temperature: 0.1, responseMimeType: 'application/json' }
+        }),
+        signal: controller.signal
+      });
+      if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
+      const data = await res.json();
+      rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    } else {
+      const baseUrl = keyInfo.provider === 'xai' || keyInfo.provider === 'grok'
+        ? 'https://api.x.ai/v1/chat/completions'
+        : 'https://api.openai.com/v1/chat/completions';
+      const content = [{ type: 'text', text: userContext }];
+      if (cleanB64) {
+        content.push({ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${cleanB64}` } });
+      }
+      const res = await fetch(baseUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${keyInfo.secret}`
+        },
+        body: JSON.stringify({
+          model: keyInfo.model_name || 'gpt-4o-mini',
+          temperature: 0.1,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content }
+          ]
+        }),
+        signal: controller.signal
+      });
+      if (!res.ok) throw new Error(`${keyInfo.provider} HTTP ${res.status}`);
+      const data = await res.json();
+      rawText = data?.choices?.[0]?.message?.content || '';
+    }
+
+    const match = rawText.match(/\{[\s\S]*\}/);
+    if (!match) throw new Error('Non-JSON response from Cloud VLM');
+    const parsed = JSON.parse(match[0]);
+
+    return {
+      state: String(parsed.state || 'NAVIGATION').toUpperCase(),
+      action: String(parsed.action || 'wait'),
+      x: clampInt(parsed.x ?? screenW / 2, 0, screenW - 1),
+      y: clampInt(parsed.y ?? screenH / 2, 0, screenH - 1),
+      key: parsed.key ? String(parsed.key).toLowerCase() : null,
+      button: parsed.button === 'left' || parsed.button === 'right' ? parsed.button : null,
+      hold_ms: clampInt(parsed.hold_ms ?? 120, 40, 1200),
+      reason: String(parsed.reason || 'Cloud VLM tactical action'),
+      confidence: Math.max(0, Math.min(1, Number(parsed.confidence ?? 0.85))),
+      safety_hold: Boolean(parsed.safety_hold) || parsed.action === 'pause_human'
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * POST /api/v1/agent/decide — Unified Multimodal Vision & Tactical Decision Endpoint
+ * Điểm cuối hợp nhất ra quyết định hành động chuột/phím cho Windows Agent & Android App.
+ */
+export async function decideAgentAction(req, res) {
+  const startedAt = Date.now();
+  try {
+    const payload = req.body && typeof req.body === 'object' ? req.body : {};
+    const hud = payload.hud_state && typeof payload.hud_state === 'object' ? payload.hud_state : {};
+    const ocrBlob = String(hud.ocr_text || payload.prompt || '');
+
+    // Strict Compliance Gate: Never bypass CAPTCHA or human verification
+    // Cổng tuân thủ tuyệt đối: Dừng nhường quyền con người ngay khi phát hiện CAPTCHA / xác minh
+    if (
+      Boolean(hud.captcha_detected) ||
+      Boolean(hud.captcha_or_verification_detected) ||
+      /\b(?:captcha|recaptcha|hcaptcha|verify\s+you\s+are\s+human|are\s+you\s+a\s+robot|xác\s+minh\s+con\s+người)\b/i.test(ocrBlob)
+    ) {
+      return res.json({
+        success: true,
+        data: {
+          decision_source: 'safety_guard',
+          provider: 'local_guard',
+          model: 'compliance_guard_v1',
+          state: 'CAPTCHA_HOLD',
+          action: 'pause_human',
+          x: null,
+          y: null,
+          key: null,
+          button: null,
+          hold_ms: 0,
+          reason: 'CAPTCHA or human verification detected — handing control immediately to Human Operator',
+          confidence: 1.0,
+          safety_hold: true,
+          latency_ms: Date.now() - startedAt
+        },
+        timestamp: new Date().toISOString()
+      });
+    }
+
+    const forceOffline = String(payload.mode || '').toLowerCase() === 'offline_tactical';
+    const keyInfo = forceOffline ? null : resolveActiveVisionKey(payload.provider, payload.key_id);
+
+    let decision = null;
+    let decisionSource = 'tactical_fallback';
+    let usedProvider = 'local_tactical_fsm';
+    let usedModel = 'nextai-hybrid-fsm-v1';
+    let fallbackReason = keyInfo ? null : 'no_real_cloud_api_key_configured';
+
+    if (keyInfo && payload.frame_base64) {
+      try {
+        decision = await callCloudVisionProvider(keyInfo, payload);
+        decisionSource = 'cloud_vlm';
+        usedProvider = keyInfo.provider;
+        usedModel = keyInfo.model_name;
+        if (keyInfo.key_id) {
+          db.prepare("UPDATE api_keys SET usage_count = usage_count + 1, last_tested_at = datetime('now') WHERE key_id = ?").run(
+            keyInfo.key_id
+          );
+        }
+      } catch (err) {
+        fallbackReason = `cloud_vlm_unavailable: ${err.message}`;
+      }
+    }
+
+    if (!decision) {
+      decision = computeTacticalDecision(payload);
+    }
+
+    return res.json({
+      success: true,
+      data: {
+        decision_source: decisionSource,
+        provider: usedProvider,
+        model: usedModel,
+        fallback_reason: fallbackReason,
+        ...decision,
+        latency_ms: Date.now() - startedAt
+      },
+      timestamp: new Date().toISOString()
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      error: {
+        code: 'AGENT_DECIDE_ERROR',
+        message: error.message
+      },
+      timestamp: new Date().toISOString()
+    });
+  }
+}
+
+/**
+ * GET /api/v1/agent/profiles — List built-in Game Automation Profiles
+ * Trả về danh sách hồ sơ tự động hóa game (Diablo IV ARPG, Generic ARPG, Classic Auto-Click).
+ */
+export function listAgentProfiles(req, res) {
+  return res.json({
+    success: true,
+    data: BUILTIN_GAME_PROFILES,
+    count: BUILTIN_GAME_PROFILES.length,
+    timestamp: new Date().toISOString()
+  });
+}
+
+/**
+ * POST /api/v1/agent/telemetry — Ingest live Actions telemetry snapshot from Windows/Android Agent
+ * Ghi nhận trạng thái điều khiển thời gian thực (AI Controlling / Human Control, chuột/phím, HP/Resource).
+ */
+export function postAgentTelemetry(req, res) {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const entry = {
+    agent_id: String(body.agent_id || 'windows-agent-01'),
+    profile_id: String(body.profile_id || 'diablo4_arpg_farm'),
+    control_mode: String(body.control_mode || 'HUMAN_CONTROL'),
+    game_state: String(body.game_state || 'UNKNOWN'),
+    hp_pct: body.hp_pct != null ? Number(body.hp_pct) : null,
+    resource_pct: body.resource_pct != null ? Number(body.resource_pct) : null,
+    last_action: body.last_action || null,
+    mouse_xy: Array.isArray(body.mouse_xy) ? body.mouse_xy : null,
+    active_keys: Array.isArray(body.active_keys) ? body.active_keys : [],
+    fps: body.fps != null ? Number(body.fps) : null,
+    recorded_at: new Date().toISOString()
+  };
+  telemetryEvents.push(entry);
+  if (telemetryEvents.length > TELEMETRY_RING_MAX) {
+    telemetryEvents.shift();
+  }
+  return res.status(201).json({
+    success: true,
+    data: entry,
+    timestamp: entry.recorded_at
+  });
+}
+
+/**
+ * GET /api/v1/agent/telemetry — Fetch latest live telemetry snapshots for CMS monitoring
+ * Lấy nhật ký trạng thái mới nhất của các Agent đang chạy để hiển thị trên Dashboard.
+ */
+export function getAgentTelemetry(req, res) {
+  const limit = Math.max(1, Math.min(100, parseInt(req.query.limit || '25', 10) || 25));
+  const latest = telemetryEvents.slice(-limit).reverse();
+  return res.json({
+    success: true,
+    data: latest,
+    count: latest.length,
+    timestamp: new Date().toISOString()
+  });
+}

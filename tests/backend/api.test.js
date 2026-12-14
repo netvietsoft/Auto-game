@@ -357,6 +357,136 @@ async function runTests() {
     assert.ok(res.rawBody.includes('swagger-ui'));
   });
 
+  // 19. AI Agent Profiles Catalog (TASK-046)
+  await test('GET /api/v1/agent/profiles returns built-in ARPG & Auto-Click profiles', async () => {
+    const res = await makeRequest({
+      hostname: 'localhost',
+      port: 6000,
+      path: '/api/v1/agent/profiles',
+      method: 'GET'
+    });
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, true);
+    assert.ok(Array.isArray(res.body.data));
+    assert.ok(res.body.data.some(p => p.profile_id === 'diablo4_arpg_farm'));
+    assert.ok(res.body.data.some(p => p.profile_id === 'classic_autoclick'));
+  });
+
+  // 20. AI Agent Decide — Low HP triggers Q potion
+  await test('POST /api/v1/agent/decide triggers health potion (Q) on low HP', async () => {
+    const res = await makeRequest({
+      hostname: 'localhost',
+      port: 6000,
+      path: '/api/v1/agent/decide',
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    }, {
+      game_profile: 'diablo4_arpg_farm',
+      screen_width: 1280,
+      screen_height: 720,
+      mode: 'offline_tactical',
+      hud_state: { hp_pct: 42, resource_pct: 80, enemies: [{ x: 700, y: 260 }] }
+    });
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, true);
+    assert.strictEqual(res.body.data.action, 'key_tap');
+    assert.strictEqual(res.body.data.key, 'q');
+    assert.strictEqual(res.body.data.safety_hold, false);
+  });
+
+  // 21. AI Agent Decide — Combat enemy targeting & resource-aware R vs L cycling
+  await test('POST /api/v1/agent/decide targets enemy with Right-Click when resource high', async () => {
+    const res = await makeRequest({
+      hostname: 'localhost',
+      port: 6000,
+      path: '/api/v1/agent/decide',
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    }, {
+      game_profile: 'diablo4_arpg_farm',
+      screen_width: 1280,
+      screen_height: 720,
+      mode: 'offline_tactical',
+      hud_state: { hp_pct: 92, resource_pct: 75, enemies: [{ x: 720, y: 208 }] }
+    });
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.data.state, 'COMBAT');
+    assert.strictEqual(res.body.data.action, 'hold_attack');
+    assert.strictEqual(res.body.data.button, 'right');
+    assert.strictEqual(res.body.data.x, 720);
+    assert.strictEqual(res.body.data.y, 208);
+  });
+
+  // 22. AI Agent Decide — CAPTCHA / Human verification hard safety hold
+  await test('POST /api/v1/agent/decide pauses to human immediately on CAPTCHA detection', async () => {
+    const res = await makeRequest({
+      hostname: 'localhost',
+      port: 6000,
+      path: '/api/v1/agent/decide',
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    }, {
+      game_profile: 'diablo4_arpg_farm',
+      screen_width: 1280,
+      screen_height: 720,
+      hud_state: { hp_pct: 100, ocr_text: 'Please verify you are human - reCAPTCHA' }
+    });
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.data.action, 'pause_human');
+    assert.strictEqual(res.body.data.safety_hold, true);
+    assert.strictEqual(res.body.data.decision_source, 'safety_guard');
+  });
+
+  // 23. AI Agent Decide — Modal/Map open closes with ESC instead of false low-HP evade
+  await test('POST /api/v1/agent/decide taps ESC on INVENTORY/Map modal even when HP orb occluded', async () => {
+    const res = await makeRequest({
+      hostname: 'localhost',
+      port: 6000,
+      path: '/api/v1/agent/decide',
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    }, {
+      game_profile: 'diablo4_arpg_farm',
+      screen_width: 1280,
+      screen_height: 720,
+      mode: 'offline_tactical',
+      hud_state: { hp_pct: 5, resource_pct: 0, detected_state: 'INVENTORY', is_modal_open: true }
+    });
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.data.state, 'INVENTORY');
+    assert.strictEqual(res.body.data.action, 'key_tap');
+    assert.strictEqual(res.body.data.key, 'esc');
+  });
+
+  // 24. AI Agent Live Telemetry Ingestion & Readback
+  await test('POST & GET /api/v1/agent/telemetry persists and returns live agent state', async () => {
+    const postRes = await makeRequest({
+      hostname: 'localhost',
+      port: 6000,
+      path: '/api/v1/agent/telemetry',
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    }, {
+      agent_id: 'win-agent-test',
+      profile_id: 'diablo4_arpg_farm',
+      control_mode: 'DRY_RUN_REPLAY',
+      game_state: 'COMBAT',
+      hp_pct: 84.5,
+      resource_pct: 52.0,
+      mouse_xy: [720, 208],
+      active_keys: ['2']
+    });
+    assert.strictEqual(postRes.statusCode, 201);
+    const getRes = await makeRequest({
+      hostname: 'localhost',
+      port: 6000,
+      path: '/api/v1/agent/telemetry?limit=5',
+      method: 'GET'
+    });
+    assert.strictEqual(getRes.statusCode, 200);
+    assert.ok(getRes.body.data.some(e => e.agent_id === 'win-agent-test' && e.game_state === 'COMBAT'));
+  });
+
   console.log('======================================================================');
   console.log(`--- [TEST SUMMARY] TOTAL: ${passedCount + failedCount} | PASSED: ${passedCount} | FAILED: ${failedCount} ---`);
   console.log('======================================================================');

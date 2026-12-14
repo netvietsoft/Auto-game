@@ -1,0 +1,460 @@
+"""
+Hybrid 2-Tier Tactical Brain (Tier-1 Fast Reflex Policy + Tier-2 Backend Vision Gateway Client).
+Bộ não Chiến thuật Lai 2 Tầng (Phản xạ nhanh Tầng 1 + Cổng Vision-LLM Tầng 2 trên Backend).
+
+Combines:
+- Sub-15ms Tier-1 Reflex FSM for urgent survival (Q potion, Space evade), combat targeting
+  (L basic generator / R core spender / 1-4 skills), minimap heading, loot pickup & anti-stuck.
+- Rate-limited / Event-driven Tier-2 Cloud VLM calls to Backend `POST /api/v1/agent/decide`
+  for complex modals (Blacksmith/Inventory), stuck recovery, or tactical transitions.
+- Strict CAPTCHA/verification hard safety stop (`pause_human`) & MissionGuard limits.
+"""
+
+from __future__ import annotations
+
+import base64
+import io
+import json
+import math
+import time
+from typing import Any, Dict, List, Optional
+from urllib.error import URLError
+from urllib.request import Request, urlopen
+
+from PIL import Image
+
+from .models import AgentAction, GameProfile, GameState, HudTelemetry
+
+
+class MissionGuard:
+    """Enforces session duration and consecutive error caps (mirrors Android MissionEngine.kt).
+    Kiểm soát giới hạn thời lượng phiên chạy và số lỗi liên tiếp tối đa để tránh chạy vô hạn.
+    """
+
+    def __init__(self, max_duration_minutes: float = 240.0, max_consecutive_errors: int = 20):
+        self.max_duration_s = max(10.0, float(max_duration_minutes) * 60.0)
+        self.max_consecutive_errors = max(1, int(max_consecutive_errors))
+        self.started_at = time.monotonic()
+        self.consecutive_errors = 0
+        self.total_errors = 0
+        self.actions_completed = 0
+        self.halted_reason: Optional[str] = None
+
+    def record_success(self) -> None:
+        self.consecutive_errors = 0
+        self.actions_completed += 1
+
+    def record_error(self, reason: str) -> None:
+        self.consecutive_errors += 1
+        self.total_errors += 1
+        if self.consecutive_errors >= self.max_consecutive_errors:
+            self.halted_reason = f"Max consecutive errors reached ({self.consecutive_errors}): {reason}"
+
+    def can_continue(self) -> bool:
+        if self.halted_reason:
+            return False
+        if (time.monotonic() - self.started_at) >= self.max_duration_s:
+            self.halted_reason = "Max mission duration reached"
+            return False
+        return True
+
+
+class HybridTacticalBrain:
+    """Coordinates Tier-1 Reflex decisions with Tier-2 Backend Vision Gateway (`POST /api/v1/agent/decide`).
+    Điều phối quyết định giữa Phản xạ Tầng 1 và Cổng Vision Tầng 2 (`POST /api/v1/agent/decide`).
+    """
+
+    def __init__(
+        self,
+        profile: GameProfile,
+        backend_url: Optional[str] = "http://127.0.0.1:6000/api/v1",
+        enable_backend_vlm: bool = True,
+        backend_mode: str = "auto",  # "auto" | "offline_tactical"
+        provider: Optional[str] = None,
+        timeout_s: float = 4.0,
+    ):
+        self.profile = profile
+        self.backend_url = backend_url.rstrip("/") if backend_url else None
+        self.enable_backend_vlm = bool(enable_backend_vlm and self.backend_url)
+        self.backend_mode = backend_mode
+        self.provider = provider
+        self.timeout_s = float(timeout_s)
+
+        self._last_potion_ts = 0.0
+        self._last_evade_ts = 0.0
+        self._last_skill_ts = 0.0
+        self._last_vlm_ts = 0.0
+        self._last_state: Optional[GameState] = None
+        self._recent_actions: List[Dict[str, Any]] = []
+        self._autoclick_idx = 0
+        self._skill_cursor = 0
+        self.backend_calls = 0
+        self.backend_successes = 0
+
+    def decide(
+        self,
+        telemetry: HudTelemetry,
+        frame: Optional[Image.Image] = None,
+        now_s: Optional[float] = None,
+    ) -> AgentAction:
+        """Select the optimal mouse/keyboard action for the current frame.
+        Chọn hành động chuột/phím tối ưu cho khung hình hiện tại.
+        """
+        now = time.monotonic() if now_s is None else float(now_s)
+        w, h = telemetry.screen_width, telemetry.screen_height
+        cx, cy = w // 2, h // 2
+
+        # 0. Strict Compliance Safety Hold — NEVER bypass CAPTCHA or verification
+        # Cổng an toàn tuyệt đối — dừng nhường con người ngay khi phát hiện CAPTCHA / xác minh
+        if telemetry.captcha_detected or self._contains_captcha_keywords(telemetry.ocr_text):
+            return self._remember(
+                AgentAction(
+                    action="pause_human",
+                    state=GameState.CAPTCHA_HOLD.value,
+                    reason="CAPTCHA / human verification detected — yielding immediately to Human Control",
+                    confidence=1.0,
+                    decision_source="safety_guard",
+                    safety_hold=True,
+                )
+            )
+
+        # Classic Auto-Click Compatibility Mode / Chế độ Auto-Click tương thích ngược
+        if self.profile.genre == "UTILITY_AUTOCLICK" and self.profile.autoclick_points:
+            pt = self.profile.autoclick_points[self._autoclick_idx % len(self.profile.autoclick_points)]
+            self._autoclick_idx += 1
+            ax = max(0, min(w - 1, int(round(float(pt.get("x_norm", 0.5)) * w))))
+            ay = max(0, min(h - 1, int(round(float(pt.get("y_norm", 0.5)) * h))))
+            return self._remember(
+                AgentAction(
+                    action="move_click",
+                    state="AUTOCLICK",
+                    x=ax,
+                    y=ay,
+                    button=str(pt.get("button", "left")),
+                    hold_ms=int(pt.get("hold_ms", 45)),
+                    reason=f"Classic Auto-Click target '{pt.get('label', 'point')}' at ({ax},{ay})",
+                    confidence=1.0,
+                    decision_source="autoclick",
+                )
+            )
+
+        # 1. Tier-1 Urgent Survival Reflexes (NEVER wait on network latency when HP is critical!)
+        # Phản xạ sinh tồn Tầng 1 (không bao giờ chờ mạng khi máu nguy hiểm!)
+        th = self.profile.thresholds
+        hp_evade = th.get("hp_evade_pct", 35.0)
+        hp_potion = th.get("hp_potion_pct", 55.0)
+        potion_cd = th.get("potion_cooldown_s", 2.5)
+        evade_cd = th.get("evade_cooldown_s", 3.5)
+
+        if not telemetry.is_loading and not telemetry.is_modal_open:
+            if telemetry.hp_pct <= hp_evade and (now - self._last_evade_ts) >= evade_cd:
+                self._last_evade_ts = now
+                return self._remember(
+                    AgentAction(
+                        action="key_tap",
+                        state=GameState.COMBAT.value,
+                        x=cx,
+                        y=cy,
+                        key=self.profile.hotkeys.get("evade", "space"),
+                        hold_ms=70,
+                        reason=f"Tier-1 Reflex: Critical HP ({telemetry.hp_pct:.1f}%) — Evade",
+                        confidence=0.97,
+                        decision_source="tier1_reflex",
+                    )
+                )
+            if telemetry.hp_pct <= hp_potion and (now - self._last_potion_ts) >= potion_cd:
+                self._last_potion_ts = now
+                return self._remember(
+                    AgentAction(
+                        action="key_tap",
+                        state=GameState.COMBAT.value,
+                        x=cx,
+                        y=cy,
+                        key=self.profile.hotkeys.get("potion", "q"),
+                        hold_ms=60,
+                        reason=f"Tier-1 Reflex: Low HP ({telemetry.hp_pct:.1f}%) — Health Potion",
+                        confidence=0.96,
+                        decision_source="tier1_reflex",
+                    )
+                )
+
+        # 2. Tier-2 Tactical Backend VLM Consultation (event-triggered or periodic interval)
+        # Hỏi Bộ não Chiến thuật Tầng 2 khi đổi trạng thái, mở bảng thành, bị kẹt, hoặc đủ chu kỳ
+        vlm_interval = th.get("vlm_interval_s", 2.0)
+        state_changed = self._last_state is not None and telemetry.detected_state != self._last_state
+        should_query_tier2 = (
+            self.enable_backend_vlm
+            and not telemetry.is_loading
+            and (
+                telemetry.is_modal_open
+                or telemetry.is_stuck
+                or state_changed
+                or (now - self._last_vlm_ts) >= vlm_interval
+            )
+        )
+        self._last_state = telemetry.detected_state
+
+        if should_query_tier2:
+            self._last_vlm_ts = now
+            remote_action = self._query_backend_decide(telemetry, frame)
+            if remote_action is not None:
+                return self._remember(remote_action)
+
+        # 3. Tier-1 Fast Reflex Policy FSM (offline / between VLM ticks)
+        # Máy trạng thái phản xạ nhanh Tầng 1 (hoạt động mượt ngay cả khi ngoại tuyến)
+        return self._remember(self._tier1_fsm_decision(telemetry, now))
+
+    def _tier1_fsm_decision(self, telemetry: HudTelemetry, now: float) -> AgentAction:
+        w, h = telemetry.screen_width, telemetry.screen_height
+        cx, cy = w // 2, h // 2
+        th = self.profile.thresholds
+
+        if telemetry.is_loading:
+            return AgentAction(
+                action="wait",
+                state=GameState.LOADING.value,
+                x=cx,
+                y=cy,
+                hold_ms=400,
+                reason="Loading screen detected — waiting cleanly",
+                confidence=0.94,
+                decision_source="tier1_reflex",
+            )
+
+        if telemetry.detected_state == GameState.BLACKSMITH:
+            # Click ALL JUNK button observed at (~19%, 47%) in Blacksmith salvage panel
+            bx, by = int(w * 0.19), int(h * 0.47)
+            return AgentAction(
+                action="move_click",
+                state=GameState.BLACKSMITH.value,
+                x=bx,
+                y=by,
+                button="left",
+                hold_ms=85,
+                reason=f"Blacksmith modal open — clicking ALL JUNK salvage at ({bx},{by})",
+                confidence=0.84,
+                decision_source="tier1_reflex",
+            )
+
+        if telemetry.detected_state == GameState.INVENTORY:
+            return AgentAction(
+                action="key_tap",
+                state=GameState.INVENTORY.value,
+                x=cx,
+                y=cy,
+                key="esc",
+                hold_ms=60,
+                reason="Inventory panel open — closing modal to resume farm loop",
+                confidence=0.80,
+                decision_source="tier1_reflex",
+            )
+
+        # Active Combat: dynamic enemy tracking + cooldown skill cast + Resource-aware R/L rotation
+        if telemetry.enemies:
+            target = telemetry.enemies[0]
+            skill_cd = th.get("skill_cooldown_s", 1.8)
+            if telemetry.ready_skills and (now - self._last_skill_ts) >= skill_cd:
+                self._last_skill_ts = now
+                chosen = telemetry.ready_skills[self._skill_cursor % len(telemetry.ready_skills)]
+                self._skill_cursor += 1
+                return AgentAction(
+                    action="aim_and_key",
+                    state=GameState.COMBAT.value,
+                    x=target.x,
+                    y=target.y,
+                    key=chosen,
+                    hold_ms=75,
+                    reason=f"Aiming at {target.label} ({target.x},{target.y}) + casting ready skill '{chosen}'",
+                    confidence=0.91,
+                    decision_source="tier1_reflex",
+                )
+
+            min_spender = th.get("resource_spender_min_pct", 30.0)
+            if telemetry.resource_pct >= min_spender:
+                return AgentAction(
+                    action="hold_attack",
+                    state=GameState.COMBAT.value,
+                    x=target.x,
+                    y=target.y,
+                    button="right",
+                    hold_ms=260,
+                    reason=f"Core attack (R) on {target.label} ({target.x},{target.y}) [Resource={telemetry.resource_pct:.0f}%]",
+                    confidence=0.92,
+                    decision_source="tier1_reflex",
+                )
+            return AgentAction(
+                action="hold_attack",
+                state=GameState.COMBAT.value,
+                x=target.x,
+                y=target.y,
+                button="left",
+                hold_ms=240,
+                reason=f"Generator attack (L) on {target.label} ({target.x},{target.y}) [Low Resource={telemetry.resource_pct:.0f}%]",
+                confidence=0.90,
+                decision_source="tier1_reflex",
+            )
+
+        # Loot pickup when arena is clear
+        if telemetry.loot_items:
+            item = telemetry.loot_items[0]
+            return AgentAction(
+                action="move_click",
+                state=GameState.LOOT.value,
+                x=item.x,
+                y=item.y,
+                button="left",
+                hold_ms=80,
+                reason=f"Picking up {item.label} at ({item.x},{item.y})",
+                confidence=0.86,
+                decision_source="tier1_reflex",
+            )
+
+        # Anti-stuck recovery
+        if telemetry.is_stuck:
+            ang = (telemetry.frame_index * 1.1) % (2.0 * math.pi)
+            ux = max(40, min(w - 40, int(cx + math.cos(ang) * w * 0.24)))
+            uy = max(40, min(h - 40, int(cy + math.sin(ang) * h * 0.24)))
+            return AgentAction(
+                action="move_click",
+                state=GameState.NAVIGATION.value,
+                x=ux,
+                y=uy,
+                key=self.profile.hotkeys.get("evade", "space"),
+                button="left",
+                hold_ms=130,
+                reason=f"Anti-stuck maneuver toward ({ux},{uy})",
+                confidence=0.83,
+                decision_source="tier1_reflex",
+            )
+
+        # Minimap heading vector navigation (Groktimus path-following pattern)
+        if telemetry.minimap_heading is not None:
+            vx, vy = telemetry.minimap_heading
+            nx = max(40, min(w - 40, int(round(cx + vx * w * 0.28))))
+            ny = max(40, min(h - 40, int(round(cy + vy * h * 0.28))))
+            return AgentAction(
+                action="hold_move",
+                state=GameState.NAVIGATION.value,
+                x=nx,
+                y=ny,
+                button="left",
+                hold_ms=300,
+                reason=f"Navigating along minimap vector ({vx:+.2f},{vy:+.2f}) -> ({nx},{ny})",
+                confidence=0.87,
+                decision_source="tier1_reflex",
+            )
+
+        # Gentle open-field patrol sweep (avoids static fixed coordinate!)
+        ang = (telemetry.frame_index * 0.35) % (2.0 * math.pi)
+        px = max(50, min(w - 50, int(cx + math.cos(ang) * w * 0.20)))
+        py = max(50, min(h - 50, int(cy + math.sin(ang) * h * 0.16)))
+        return AgentAction(
+            action="hold_move",
+            state=GameState.NAVIGATION.value,
+            x=px,
+            y=py,
+            button="left",
+            hold_ms=260,
+            reason=f"Dynamic sweep patrol toward ({px},{py})",
+            confidence=0.74,
+            decision_source="tier1_reflex",
+        )
+
+    def _query_backend_decide(
+        self, telemetry: HudTelemetry, frame: Optional[Image.Image]
+    ) -> Optional[AgentAction]:
+        """POST compact JPEG + HudTelemetry to Backend `/api/v1/agent/decide`.
+        Gửi khung hình nén JPEG + HudTelemetry tới Backend `/api/v1/agent/decide`.
+        """
+        if not self.backend_url:
+            return None
+        self.backend_calls += 1
+
+        frame_b64: Optional[str] = None
+        if frame is not None and self.backend_mode != "offline_tactical":
+            small = frame.resize((640, 360), Image.Resampling.BILINEAR)
+            buf = io.BytesIO()
+            small.save(buf, format="JPEG", quality=68)
+            frame_b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+
+        body: Dict[str, Any] = {
+            "game_profile": self.profile.profile_id,
+            "screen_width": telemetry.screen_width,
+            "screen_height": telemetry.screen_height,
+            "hud_state": telemetry.to_api_dict(),
+            "recent_actions": self._recent_actions[-5:],
+            "goal": self.profile.goal,
+            "mode": self.backend_mode,
+        }
+        if frame_b64:
+            body["frame_base64"] = frame_b64
+        if self.provider:
+            body["provider"] = self.provider
+
+        req = Request(
+            f"{self.backend_url}/agent/decide",
+            data=json.dumps(body).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urlopen(req, timeout=self.timeout_s) as resp:
+                parsed = json.loads(resp.read().decode("utf-8"))
+            if not parsed.get("success") or not isinstance(parsed.get("data"), dict):
+                return None
+            d = parsed["data"]
+            self.backend_successes += 1
+            return AgentAction(
+                action=str(d.get("action") or "wait"),
+                state=str(d.get("state") or telemetry.detected_state.value),
+                x=int(d["x"]) if d.get("x") is not None else None,
+                y=int(d["y"]) if d.get("y") is not None else None,
+                key=str(d["key"]).lower() if d.get("key") else None,
+                button=str(d["button"]).lower() if d.get("button") in ("left", "right") else None,
+                hold_ms=int(d.get("hold_ms") or 100),
+                reason=str(d.get("reason") or "Backend tactical decision"),
+                confidence=float(d.get("confidence") or 0.85),
+                decision_source=str(d.get("decision_source") or "backend_tactical"),
+                safety_hold=bool(d.get("safety_hold", False)),
+            )
+        except (URLError, TimeoutError, ValueError, OSError):
+            return None
+
+    def publish_telemetry(self, snapshot_payload: Dict[str, Any]) -> bool:
+        """Send non-blocking live telemetry event to Backend `/api/v1/agent/telemetry`.
+        Đẩy dữ liệu telemetry trực tiếp về Backend `/api/v1/agent/telemetry`.
+        """
+        if not self.backend_url:
+            return False
+        req = Request(
+            f"{self.backend_url}/agent/telemetry",
+            data=json.dumps(snapshot_payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urlopen(req, timeout=1.5) as resp:
+                return resp.status in (200, 201)
+        except Exception:
+            return False
+
+    def _remember(self, action: AgentAction) -> AgentAction:
+        self._recent_actions.append({
+            "action": action.action,
+            "state": action.state,
+            "x": action.x,
+            "y": action.y,
+            "key": action.key,
+            "button": action.button,
+            "source": action.decision_source,
+        })
+        if len(self._recent_actions) > 20:
+            self._recent_actions.pop(0)
+        return action
+
+    @staticmethod
+    def _contains_captcha_keywords(text: str) -> bool:
+        if not text:
+            return False
+        low = text.lower()
+        return any(k in low for k in ("captcha", "verify you are human", "are you a robot", "xác minh con người"))

@@ -1,0 +1,55 @@
+{
+  "profile_id": "generic_arpg_pc",
+  "name": "Generic PC ARPG / MMORPG Farm (MU / Vo Lam / Path of Exile)",
+  "genre": "PC_ARPG",
+  "target_process_names": [
+    "PathOfExile",
+    "PathOfExileSteam",
+    "main",
+    "game"
+  ],
+  "window_title_keywords": [
+    "Path of Exile",
+    "MU Online",
+    "Vo Lam",
+    "ARPG"
+  ],
+  "resource_color": "blue",
+  "goal": "Move across farming zone, detect red enemy healthbars, cast skills 1-4 and L/R mouse attacks, drink Q potion on low health, and collect highlighted loot.",
+  "rois": {
+    "viewport_crop": [0.0, 0.0, 1.0, 1.0],
+    "hp_orb": [0.020, 0.820, 0.140, 0.980],
+    "resource_orb": [0.860, 0.820, 0.980, 0.980],
+    "boss_bar": [0.350, 0.020, 0.650, 0.075],
+    "playfield": [0.100, 0.100, 0.900, 0.800],
+    "minimap": [0.800, 0.020, 0.985, 0.250]
+  },
+  "skill_slots": {
+    "1": [0.360, 0.890, 0.400, 0.955],
+    "2": [0.410, 0.890, 0.450, 0.955],
+    "3": [0.460, 0.890, 0.500, 0.955],
+    "4": [0.510, 0.890, 0.550, 0.955]
+  },
+  "hotkeys": {
+    "potion": "q",
+    "evade": "space",
+    "loot": "alt",
+    "town_portal": "t",
+    "inventory": "i",
+    "kill_switch": "f8",
+    "emergency_stop": "f9"
+  },
+  "thresholds": {
+    "hp_potion_pct": 55.0,
+    "hp_evade_pct": 30.0,
+    "resource_spender_min_pct": 25.0,
+    "skill_ready_min_luma": 55.0,
+    "stuck_motion_delta": 1.5,
+    "stuck_frames_limit": 8.0,
+    "loading_luma_max": 12.0,
+    "potion_cooldown_s": 2.5,
+    "evade_cooldown_s": 3.5,
+    "skill_cooldown_s": 1.6,
+    "vlm_interval_s": 2.5
+  }
+}

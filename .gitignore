@@ -18,13 +18,23 @@ apps/android/local.properties
 # Dependencies & Package Managers
 node_modules/
 Backend/server/node_modules/
+bun.lock
+bun.lockb
 
 # Runtime Databases & Logs
 *.db
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
 *.log
 crash_dump.txt
+
+# Python Cache & Virtual Environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
 
 # Android / Gradle / .NET Build Outputs
 .gradle/

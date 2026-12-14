@@ -2,6 +2,24 @@
 ======================================================================
 *Tự động cập nhật mỗi khi hoàn thành task hoặc chu kỳ vận hành*
 
+### 🕒 [2026-12-14 20:15] - HOÀN TẤT NÂNG CẤP HYBRID 2-TIER AI GAME AGENT CHO PC & BACKEND VISION GATEWAY (TASK-046)
+- **Mục tiêu**: Nâng cấp nền tảng Auto-Click cố định tọa độ lên **AI Game Agent lai 2 tầng (Approach A)** điều khiển chuột & bàn phím động theo thị giác màn hình thời gian thực, rút ra từ phân tích video livestream 3 giờ Diablo IV (`Groktimus`).
+- **Hạng mục đã triển khai trên nhánh `feat/ai-game-agent-hybrid`**:
+  1. **Kiến trúc & Đặc tả (`Report/13_AI_Game_Agent_Hybrid_Windows_Spec.md`)**: Thiết kế chi tiết luồng Capture -> Tier-1 CV (`<25ms` CPU) -> Tier-2 Backend Vision Gateway -> Cubic Bézier Mouse & DirectInput Scancodes -> Cyber Neon `Actions` Telemetry Overlay.
+  2. **Backend Vision & Tactical Decision Gateway (`Backend/server/src/controllers/agentController.js`, `routes/api.js`, `swagger.json`)**:
+     - `POST /api/v1/agent/decide`: Cổng kiểm soát an toàn CAPTCHA (`pause_human`, `safety_hold: true`), điều phối Cloud VLM thật (Gemini / OpenAI / xAI Grok) khi có API key thật, kèm Bộ lập kế hoạch chiến thuật dự phòng ngoại tuyến (xử lý `LOADING`, `BLACKSMITH`, `INVENTORY/Map -> ESC`, sinh tồn `Q`/`Space`, chọn `R`/`L` theo tài nguyên, kỹ năng `1–4`, nhặt đồ & vector minimap).
+     - `GET /api/v1/agent/profiles`, `POST /api/v1/agent/telemetry`, `GET /api/v1/agent/telemetry`.
+  3. **Windows Hybrid AI Game Agent (`apps/windows-agent/`)**:
+     - `nextai_agent/`: `models.py`, `profiles.py`, `humanizer.py` (Cubic Bézier + S-curve + jitter), `win32_input.py` (`SendInput` DirectInput scancodes, `FocusGuard`, `HumanTakeoverMonitor` `F8`/`F9` + manual mouse override, `dry_run`), `capture.py` (Live Window / MP4 Replay / Frame Folder), `perception.py` (HP/Resource orb fill %, enemy healthbar aspect-ratio filter, skill ready `1–4`, loot, yellow minimap path vector, modal & anti-stuck detection), `tactical_brain.py`, `telemetry_ui.py` (Cyber Neon `Actions` live window + headless PNG snapshot), `agent_runner.py`, `__main__.py`.
+     - 4 Game Profiles (`diablo4_arpg_farm.json`, `diablo4_livestream_replay.json`, `generic_arpg_pc.json`, `classic_autoclick.json`), `run_agent.ps1`, `README.md`.
+  4. **Android VLM Client Sync (`apps/android/.../GeminiVlmClient.kt`)**: Nâng cấp từ stub `GET /billing/quota` sang gọi trực tiếp `POST /api/v1/agent/decide` kèm khung hình JPEG base64 và `hud_state`.
+- **Bằng chứng kiểm thử (100% GREEN)**:
+  - Python Unit, Real-Frame CV & Burst Replay Suite (`apps/windows-agent/tests/test_agent_suite.py`): **8/8 PASS** (`0.918s`).
+  - Backend Integration Suite (`tests/backend/api.test.js`): **24/24 PASS** (`0 FAILED`).
+  - Live E2E Dry-Run Replay (`part_009.mp4` 40 frames Helltide + Map modal): `avg_perception_ms: 22.16ms`, `os_events_sent: 0`, `backend_calls: 26/26`, `COMBAT: 10 / NAVIGATION: 15 / INVENTORY: 15 (ESC)`.
+  - Live E2E Dry-Run Replay (`part_000.mp4` 30 frames Navigation + Boss): `avg_perception_ms: 29.64ms`, `os_events_sent: 0`, `backend_calls: 16/16`, `NAVIGATION: 28 / COMBAT: 2`.
+- **Trạng thái**: `DONE` — Sẵn sàng chạy thử Dry-Run hoặc live farming kèm phím nóng an toàn `F8`/`F9`.
+
 ### 🕒 [2026-10-09 12:35] - HOÀN TẤT TỐI ƯU GIAO DIỆN, RÀ SOÁT BẢO MẬT, TÍCH HỢP POLICY/TOS & THIẾT KẾ TRỌN BỘ ẢNH GOOGLE PLAY (TASK-045)
 - **Yêu cầu của người dùng**:
   1. Đọc lại `Development_Workspace_Standard_V2.1_Design_Gated.txt`.

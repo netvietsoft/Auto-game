@@ -15,8 +15,8 @@ const BROWSER_SAFE_PORT = 6001; // Port 6001 avoids Chrome ERR_UNSAFE_PORT restr
 initializeDatabase();
 
 app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Serve Swagger Docs
 const swaggerPath = path.join(process.cwd(), 'src/swagger.json');

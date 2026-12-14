@@ -120,4 +120,5 @@ Trạng thái phát hành: **v2.5.0 Cyber Neon Edition (100% Production Ready & 
 | **Google Play Subscriptions Currency Sync** | `100% GREEN` | 100% Card, CTA Button & Checkout Cart currency and price congruence |
 | **Production UI Clean-up & Security Hardening** | `100% GREEN` | Exported=false, clean text, AdMob/Firebase verified, Settings Policy/TOS added |
 | **Google Play Store Creative Assets** | `100% GREEN` | Đầy đủ Icon 512x512, Feature Graphic 1024x500, 6 Screenshots 9:16 |
+| **Hybrid 2-Tier AI Game Agent (TASK-046)** | `100% GREEN` | `apps/windows-agent/` (8/8 Python PASS, CV ~22ms CPU) + Backend Vision Gateway `/api/v1/agent/*` (24/24 PASS) + `GeminiVlmClient.kt` + E2E MP4 Dry-Run Replay |
 
