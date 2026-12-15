@@ -574,9 +574,11 @@ class Tier1VisionPerception:
         wall_mask[((xx - px) ** 2 + (yy - py) ** 2) <= (player_r ** 2)] = False
 
         # 2b. Check if a Zone Exit Gateway / Quest Objective (!) or Waypoint icon is visible on the minimap!
-        # Quét biểu tượng Cổng chuyển map (cam-vàng) hoặc Waypoint (xanh sáng) nằm ngoài bán kính dấu X nhân vật
+        # Quét biểu tượng Cổng chuyển map (cam-đồng / vàng) hoặc Waypoint (xanh sáng) nằm ngoài bán kính dấu X nhân vật.
+        # Luôn ưu tiên tuyệt đối vector Mục tiêu trên minimap hơn hướng đi cũ để nhân vật băng qua cầu sang map mới!
         obj_vec = self._detect_minimap_objective_vector(r, g, b, px, py, player_r)
-        if obj_vec is not None and preferred_heading is None:
+        has_objective = obj_vec is not None
+        if obj_vec is not None:
             preferred_heading = (obj_vec[0], obj_vec[1])
 
         # 3. Cast 24 radial rays (every 15 degrees) to measure obstacle clearance in pixels
@@ -600,10 +602,10 @@ class Tier1VisionPerception:
                     break
             raw_clear.append(clear)
 
-        # 4. Score rays by smoothed corridor width + anti-void + strong frontier/anti-backtrack compass + walkability
+        # 4. Score rays by smoothed corridor width + anti-void + strong objective/bridge compass + walkability
         h, w, _ = arr.shape
         cx, cy = w * 0.5, h * 0.47
-        # Default frontier progression vector (East/North-East in Act 1 Riverbank/Clearfell) to stop backward wandering
+        # Default frontier progression vector (East/North-East in Act 1 Riverbank/Clearfell) when no objective icon visible
         bias = preferred_heading or (0.85, -0.42)
         b_mag = math.hypot(bias[0], bias[1])
         if b_mag > 1e-4:
@@ -617,7 +619,9 @@ class Tier1VisionPerception:
                 + 0.56 * raw_clear[i]
                 + 0.22 * raw_clear[(i + 1) % n_rays]
             )
-            if smooth_c <= player_r + 6:
+            # Narrow bridges over rivers have tighter side walls; allow tighter clearance when directly aligned with objective!
+            min_clear = (player_r + 2) if has_objective else (player_r + 6)
+            if smooth_c <= min_clear:
                 continue
             # Anti-void check: real mapped corridors have wall contours flanking within +/-45 deg; open void outside map does not
             left_flank = min(raw_clear[(i - 2) % n_rays], raw_clear[(i - 3) % n_rays])
@@ -626,14 +630,21 @@ class Tier1VisionPerception:
             corridor_mult = 1.0 if in_mapped_corridor else 0.55
 
             vx, vy = math.cos(angles[i]), math.sin(angles[i])
-            tx = max(80, min(w - 80, int(round(cx + vx * w * 0.22))))
-            ty = max(80, min(int(h * 0.78), int(round(cy + vy * h * 0.22))))
-            walkable, _ = self.is_playfield_point_walkable(arr, tx, ty)
+            # Check both near-bridge plank step (0.16) and mid step (0.22) so narrow wooden bridges over streams are walkable!
+            # Kiểm tra cả bước ngắn lên ván cầu (0.16) lẫn bước trung bình (0.22) để không bị suối bên cầu chặn đường.
+            tx_mid = max(80, min(w - 80, int(round(cx + vx * w * 0.22))))
+            ty_mid = max(80, min(int(h * 0.78), int(round(cy + vy * h * 0.22))))
+            walkable, _ = self.is_playfield_point_walkable(arr, tx_mid, ty_mid)
+            if not walkable and has_objective:
+                tx_near = max(80, min(w - 80, int(round(cx + vx * w * 0.15))))
+                ty_near = max(80, min(int(h * 0.78), int(round(cy + vy * h * 0.15))))
+                walkable, _ = self.is_playfield_point_walkable(arr, tx_near, ty_near)
             walk_mult = 1.0 if walkable else 0.25
             align = vx * bias[0] + vy * bias[1]
-            # Strong anti-backtrack penalty when pointing opposite the frontier/quest objective (TASK-053)
-            backtrack_mult = 0.28 if align < -0.35 else 1.0
-            score = smooth_c * corridor_mult * walk_mult * backtrack_mult * (1.0 + 0.75 * max(-0.5, align))
+            # Strong objective-lock & anti-backtrack so narrow bridges toward Zone Exit beat wider dead-end clearings (TASK-054)
+            backtrack_mult = 0.18 if (has_objective and align < 0.0) else (0.28 if align < -0.35 else 1.0)
+            align_weight = 2.15 if has_objective else 0.75
+            score = smooth_c * corridor_mult * walk_mult * backtrack_mult * (1.0 + align_weight * max(-0.5, align))
             if score > best_score:
                 best_score = score
                 best_vec = (round(vx, 3), round(vy, 3))
@@ -651,17 +662,21 @@ class Tier1VisionPerception:
         py: int,
         player_r: int,
     ) -> Optional[Tuple[float, float, str]]:
-        """Detect a distinct Zone Exit Gateway (gold-orange) or Waypoint (bright cyan) on minimap outside player X radius.
-        Phát hiện biểu tượng Cổng sang map mới (vàng-cam) hoặc Waypoint (xanh sáng) trên minimap ngoài vòng dấu X nhân vật.
+        """Detect a distinct Zone Exit Gateway (copper-terracotta / gold-orange) or Waypoint (bright cyan) on minimap outside player X radius.
+        Phát hiện biểu tượng Cổng sang map mới (đồng-cam/vàng như Besieged Encampment) hoặc Waypoint (xanh sáng) trên minimap.
         """
         mh, mw = r.shape
         yy, xx = np.ogrid[:mh, :mw]
         far_mask = ((xx - px) ** 2 + (yy - py) ** 2) > ((player_r * 1.6) ** 2)
 
-        # 1. Golden-orange Zone Exit doorway / Quest (!) icon on minimap (calibrated on Besieged Encampment icon)
-        gate_mask = far_mask & (r > 145) & (g > 82) & (b < 68) & ((r - b) > 82)
+        # 1. Golden-orange Quest/Exit icon OR copper-terracotta PoE 2 Zone Doorway icon (calibrated on live 4K Besieged Encampment: RGB ~[117,68,60])
+        gate_mask = far_mask & (
+            ((r > 145) & (g > 82) & (b < 68) & ((r - b) > 82))
+            | ((r > 95) & (g > 45) & (b < 80) & ((r - b) > 36) & ((r - g) > 22))
+        )
         gys, gxs = np.where(gate_mask)
-        if gxs.size >= 8:
+        min_gate_px = 6 if mw >= 350 else 4
+        if gxs.size >= min_gate_px:
             dx = float(gxs.mean()) - px
             dy = float(gys.mean()) - py
             mag = math.hypot(dx, dy)

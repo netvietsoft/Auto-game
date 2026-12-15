@@ -2,6 +2,16 @@
 ======================================================================
 *Tự động cập nhật mỗi khi hoàn thành task hoặc chu kỳ vận hành*
 
+### 🕒 [2026-12-15 16:33] - VÁ LỖI VƯỢT CẦU GỖ SANG BESIEGED ENCAMPMENT & CHỐNG CHÉM GIÓ SAU KHI ĐÓNG MODAL (21/21 PASS)
+- **Nguyên nhân gốc bắt được từ ảnh 3 phút (`seg01_t120s.png`)**:
+  1. Biểu tượng cổng chuyển khu vực `Besieged Encampment` trên minimap 4K có màu đồng-đất (`mean_rgb=[118,68,60]`) nằm dưới ngưỡng vàng-cam cũ (`r>145, r-b>82`), đồng thời `_compute_poe2_minimap_corridor()` chỉ dùng `obj_vec` khi `preferred_heading is None`, và `poe2_pro_player_worker.py` ép quay Đông (`vx < 0.25`) khi `quiet_nav_streak >= 8`.
+  2. Sau khi đóng bảng `CHECKPOINTS` (`Esc`) / World Map (`U`), chưa gọi `perc.reset_temporal_state()` nên khung hình kế tiếp kích nhầm `HYPER_REFLEX`.
+- **Giải pháp đã vá (`perception.py`, `poe2_pro_player_worker.py`, `test_agent_suite.py`)**:
+  - Hiệu chỉnh `_detect_minimap_objective_vector()` nhận cả biểu tượng cổng đồng (`r>95, g>45, b<80, r-b>36, r-g>22` -> bắt chuẩn `(-0.812,-0.584)` & `(-0.545,-0.839)` trên 4K), luôn ưu tiên `obj_vec` ghi đè hướng cũ, kiểm tra thêm bước ngắn trên ván cầu (`0.15..0.16*W`) và gỡ bỏ luật ép quay Đông khỏi `poe2_pro_player_worker.py`.
+  - Gọi `perc.reset_temporal_state()` ngay sau mọi lệnh đóng modal/map và lọc nhiễu bình máu `<2.8%` khi đầy máu `>=88%`.
+  - Thêm `test_21_poe2_copper_zone_doorway_overrides_stale_heading_for_bridge_crossing` (**21/21 Windows PASS + macOS PASS**).
+- **Trạng thái**: `DONE` — Đẩy GitHub & chạy lại phiên 3 phút thực chiến vượt cầu sang `Besieged Encampment`.
+
 ### 🕒 [2026-12-15 16:15] - VÁ NÓNG THỰC CHIẾN TASK-054: CHỐNG BÁO NHẦM MODAL KHI MÁU THẤP & BẮT THANH MÁU QUÁI GAI ĐỎ SÁT ĐẤT (20/20 PASS)
 - **Lỗi thực chiến phát hiện qua phiên 90s (`poe2_90s_hyper_reflex`)**:
   1. `_detect_town_modal()` báo nhầm `GameState.INVENTORY` khi máu `<36%` trong map PoE 2 tối, làm agent spam `MODAL_ESC` (`130` lần) thay vì đánh/hồi máu.

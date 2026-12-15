@@ -736,6 +736,41 @@ class WindowsHybridAgentTests(unittest.TestCase):
         self.assertEqual(len(tel.enemies), 1, f"Expected exact 1 spiny crawler bar (rejecting torch), got {tel.enemies}")
         self.assertEqual(tel.detected_state, GameState.COMBAT)
 
+    def test_21_poe2_copper_zone_doorway_overrides_stale_heading_for_bridge_crossing(self) -> None:
+        """Verify copper-terracotta PoE 2 Zone Doorway icon (Besieged Encampment: RGB ~[118,68,60])
+        ALWAYS overrides a stale East heading so the agent crosses a narrow NW wooden bridge instead of looping East.
+        Xác minh biểu tượng cổng đồng Besieged Encampment luôn ghi đè hướng cũ để nhân vật băng qua cầu gỗ hướng Tây-Bắc.
+        """
+        prof = load_game_profile("poe2_click_to_move")
+        perc = Tier1VisionPerception(prof)
+
+        arr = np.full((720, 1280, 3), 58, dtype=np.uint8)  # walkable neutral terrain
+        arr[610:706, 40:140] = (195, 28, 32)               # full HP orb
+        arr[610:706, 1140:1240] = (28, 72, 215)            # full Mana orb
+
+        # Draw minimap (x=0.785..0.995, y=0.015..0.255 -> x=1004..1273, y=10..183)
+        mx1, my1, mx2, my2 = prof.minimap_roi.to_pixels(1280, 720)
+        mm = arr[my1:my2, mx1:mx2]
+        mm[:, :] = (24, 24, 28)
+        mh, mw, _ = mm.shape
+        px, py = int(mw * 0.65), int(mh * 0.55)
+        # Orange player 'X' marker
+        mm[py - 3:py + 4, px - 3:px + 4] = (230, 125, 35)
+        # Lavender river/wall edges flanking a narrow NW bridge + wider open East clearing
+        mm[py - 18:py + 35, px - 55:px - 52] = (75, 82, 108)
+        mm[py + 22:py + 25, px - 30:px + 45] = (75, 82, 108)
+        mm[py - 45:py - 42, px - 10:px + 50] = (75, 82, 108)
+        # Copper-terracotta Besieged Encampment doorway icon in NW quadrant (mean RGB [118, 68, 60])
+        mm[py - 44:py - 38, px - 68:px - 62] = (118, 68, 60)
+
+        # Prime stale East heading to ensure live doorway icon overrides it!
+        perc._last_corridor_heading = (0.95, 0.25)
+        tel = perc.analyze(Image.fromarray(arr, mode="RGB"), frame_index=2)
+        self.assertIsNotNone(tel.minimap_heading)
+        vx, vy = tel.minimap_heading
+        self.assertLess(vx, -0.2, f"Expected NW bridge heading (vx < -0.2), got ({vx}, {vy})")
+        self.assertLess(vy, -0.2, f"Expected NW bridge heading (vy < -0.2), got ({vx}, {vy})")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
