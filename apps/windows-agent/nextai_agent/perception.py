@@ -237,8 +237,12 @@ class Tier1VisionPerception:
         if hp_pct < 12.0 and left_dark > 0.58 and right_dark > 0.62:
             return True, GameState.BLACKSMITH
 
-        # 2. Fullscreen World Map / Season / Collections overlay: solid dark top & bottom nav ribbons
-        #    covering the HP orb (requires hp_pct < 36% so dark PoE 2 dungeons with visible Life Globe never false-trigger!)
+        # PoE 2 dark zones (Riverbank/Dungeons) naturally have dark top/bottom edges even in live combat;
+        # Low HP (e.g. 32/70) MUST NEVER false-trigger INVENTORY modal and spam Esc while being attacked! (TASK-054 hotfix)
+        if self.profile.genre == "POE2_ARPG":
+            return False, GameState.NAVIGATION
+
+        # 2. Fullscreen World Map / Season / Collections overlay (Diablo IV): solid dark top & bottom nav ribbons
         top_nav_bar = arr[0:int(h * 0.065), int(w * 0.05):int(w * 0.95)]
         bottom_bar = arr[int(h * 0.93):, int(w * 0.15):int(w * 0.85)]
         top_dark = float(np.mean(top_nav_bar.mean(axis=2) < 42.0))
@@ -280,8 +284,8 @@ class Tier1VisionPerception:
             pg = pf[:, :, 1].astype(np.int16)
             pb = pf[:, :, 2].astype(np.int16)
             if self.profile.genre == "POE2_ARPG":
-                # Strict deep-crimson mask rejects orange-yellow bridge torches, campfires & fire reflections (TASK-053)
-                red_mask = ((pr - np.maximum(pg, pb)) > 72) & (pr > 115) & (pg < 55) & (pb < 55)
+                # Strict deep-crimson mask rejects orange-yellow bridge torches, campfires & fire reflections (TASK-053/054)
+                red_mask = ((pr - np.maximum(pg, pb)) > 65) & (pr > 105) & (pg < 52) & (pb < 52)
             else:
                 red_mask = ((pr - np.maximum(pg, pb)) > 58) & (pr > 110) & (pg < 85) & (pb < 85)
 
@@ -290,24 +294,50 @@ class Tier1VisionPerception:
             gy_cells, gx_cells = 10, 16
             cell_h = max(1, pf_h // gy_cells)
             cell_w = max(1, pf_w // gx_cells)
-            max_bar_h = max(10, int(h * 0.015)) if self.profile.genre == "POE2_ARPG" else cell_h
+            min_row_px = max(8, int(w * 0.006))
+            max_bar_h = max(9, int(h * 0.012)) if self.profile.genre == "POE2_ARPG" else cell_h
             for gy in range(gy_cells):
                 for gx in range(gx_cells):
                     sub = red_mask[gy * cell_h:(gy + 1) * cell_h, gx * cell_w:(gx + 1) * cell_w]
                     cnt = int(sub.sum())
                     if cnt >= 14:
-                        ys, xs = np.where(sub)
-                        bw = int(xs.max() - xs.min() + 1)
-                        bh = int(ys.max() - ys.min() + 1)
-                        # Reject square HUD icons, wispy torches, and fat fire splashes
-                        min_aspect = 3.0 if self.profile.genre == "POE2_ARPG" else 1.8
-                        fill_density = cnt / max(1.0, float(bw * bh))
-                        if bw < 10 or bh > max_bar_h or (bw / max(1.0, float(bh))) < min_aspect:
-                            continue
-                        if self.profile.genre == "POE2_ARPG" and fill_density < 0.42:
-                            continue
-                        raw_x = int(px0 + gx * cell_w + float(xs.mean()))
-                        raw_y = int(py0 + gy * cell_h + float(ys.mean()))
+                        if self.profile.genre == "POE2_ARPG":
+                            # Extract contiguous horizontal crimson bar band around the widest crimson row.
+                            # This detects thin overhead bars even when red monster spines/blood sit underneath in the same cell (TASK-054).
+                            # Tách dải thanh máu đỏ ngang liên tục quanh hàng rộng nhất để bắt trúng quái nhỏ gai đỏ sát đất.
+                            row_sums = sub.sum(axis=1)
+                            peak_ry = int(np.argmax(row_sums))
+                            if int(row_sums[peak_ry]) < min_row_px:
+                                continue
+                            y_lo = peak_ry
+                            half_row = max(4, min_row_px // 2)
+                            while y_lo > 0 and int(row_sums[y_lo - 1]) >= half_row:
+                                y_lo -= 1
+                            y_hi = peak_ry
+                            while y_hi + 1 < sub.shape[0] and int(row_sums[y_hi + 1]) >= half_row:
+                                y_hi += 1
+                            bh = y_hi - y_lo + 1
+                            band = sub[y_lo:y_hi + 1, :]
+                            ys, xs = np.where(band)
+                            if xs.size == 0:
+                                continue
+                            bw = int(xs.max() - xs.min() + 1)
+                            band_cnt = int(band.sum())
+                            fill_density = band_cnt / max(1.0, float(bw * bh))
+                            if bw < max(10, int(w * 0.007)) or bh > max_bar_h or (bw / max(1.0, float(bh))) < 2.6 or fill_density < 0.40:
+                                continue
+                            raw_x = int(px0 + gx * cell_w + float(xs.mean()))
+                            raw_y = int(py0 + gy * cell_h + y_lo + float(ys.mean()))
+                            cnt = band_cnt
+                        else:
+                            ys, xs = np.where(sub)
+                            bw = int(xs.max() - xs.min() + 1)
+                            bh = int(ys.max() - ys.min() + 1)
+                            # Reject square HUD icons, wispy torches, and fat fire splashes
+                            if bw < 10 or (bw / max(1.0, float(bh))) < 1.8:
+                                continue
+                            raw_x = int(px0 + gx * cell_w + float(xs.mean()))
+                            raw_y = int(py0 + gy * cell_h + float(ys.mean()))
                         # Exclude top-right Helltide/Event HUD badge zone next to minimap
                         if raw_x > int(w * 0.66) and raw_y < int(h * 0.30):
                             continue

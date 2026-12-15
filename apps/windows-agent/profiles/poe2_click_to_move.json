@@ -47,7 +47,7 @@
     "mana_flask_pct": 22.0,
     "resource_spender_min_pct": 105.0,
     "kite_distance_norm": 0.0,
-    "skill_ready_min_luma": 62.0,
+    "skill_ready_min_luma": 48.0,
     "stuck_motion_delta": 1.6,
     "stuck_frames_limit": 5.0,
     "loading_luma_max": 12.0,

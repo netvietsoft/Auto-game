@@ -2,6 +2,17 @@
 ======================================================================
 *Tự động cập nhật mỗi khi hoàn thành task hoặc chu kỳ vận hành*
 
+### 🕒 [2026-12-15 16:15] - VÁ NÓNG THỰC CHIẾN TASK-054: CHỐNG BÁO NHẦM MODAL KHI MÁU THẤP & BẮT THANH MÁU QUÁI GAI ĐỎ SÁT ĐẤT (20/20 PASS)
+- **Lỗi thực chiến phát hiện qua phiên 90s (`poe2_90s_hyper_reflex`)**:
+  1. `_detect_town_modal()` báo nhầm `GameState.INVENTORY` khi máu `<36%` trong map PoE 2 tối, làm agent spam `MODAL_ESC` (`130` lần) thay vì đánh/hồi máu.
+  2. Thanh máu đỏ của quái nhỏ gai đỏ sát đất (`seg01_t000s.png`, `28×4`, `mean_rgb=[138.9, 30.1, 26.8]`) có gai đỏ thân quái sát ngay phía dưới làm chiều cao cả ô `bh=55` vượt ngưỡng lọc đuốc lửa.
+  3. Ô kỹ năng `Rolling Slam (Q)` (màu nâu đỏ tối, `luma=57.1`) dưới ngưỡng `skill_ready_min_luma=62.0`.
+- **Giải pháp đã vá & xác thực trên ảnh game thật**:
+  - `perception.py`: bỏ qua quy tắc nền tối `hp<36%` của `_detect_town_modal()` đối với `POE2_ARPG` (chỉ dùng cảm biến chuyên biệt `CHECKPOINTS`/`GAME PAUSED`/`Tab`); nâng cấp `_detect_enemies()` dùng bộ tách **dải hàng ngang đỏ sẫm liên tục (contiguous row-band)** bắt chuẩn `28×4` (`fill=0.96`) của quái gai đỏ (`seg01_t000s.png -> COMBAT, modal=False, enemies=1`) mà vẫn loại `100%` đuốc lửa (`seg01_t361s.png -> NAVIGATION, enemies=0, loot=0`).
+  - `profiles/poe2_click_to_move.json`: chỉnh `skill_ready_min_luma` từ `62.0` -> `48.0` (`ready_skills=['q']` cho `Rolling Slam`).
+  - `tests/test_agent_suite.py`: thêm `test_20_poe2_low_hp_no_false_modal_and_spiny_crawler_bar` — **20/20 Windows PASS + macOS PASS (`0 FAILED`)**.
+- **Trạng thái**: `DONE` — Đẩy lên GitHub và chạy kiểm chứng thực tế trên PoE 2.
+
 ### 🕒 [2026-12-15 16:07] - ĐỘNG CƠ PHẢN XẠ THỜI GIAN THỰC <4MS PHÁT HIỆN HƯỚNG LỰC ĐÁNH TỚI & QUÁI NHỎ SÁT MẶT ĐẤT (TASK-054)
 - **Mục tiêu**: Giải quyết triệt để tình trạng nhân vật bị quái nhỏ sát mặt đất (ẩn thanh máu) đánh mất máu liên tục dẫn tới chết trong ~30s bằng cảm biến hướng lực đánh tới thời gian thực siêu nhanh và phản công AoE tức thì.
 - **Hạng mục đã triển khai**:

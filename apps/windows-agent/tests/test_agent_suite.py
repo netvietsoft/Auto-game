@@ -711,6 +711,31 @@ class WindowsHybridAgentTests(unittest.TestCase):
         self.assertEqual(act.key, "q")
         self.assertEqual((act.x, act.y), (ax, ay))
 
+    def test_20_poe2_low_hp_no_false_modal_and_spiny_crawler_bar(self) -> None:
+        """Verify TASK-054 live hotfix:
+        1. Dark PoE 2 dungeon/riverbank at low HP (~30%) NEVER triggers false INVENTORY modal (no MODAL_ESC loops).
+        2. Thin deep-crimson overhead healthbar sitting directly above red spiny monster pixels IS detected as COMBAT.
+        Xác minh bản vá nóng TASK-054: không báo nhầm Inventory khi máu thấp ở map tối và bắt trúng thanh máu quái gai đỏ sát đất.
+        """
+        prof = load_game_profile("poe2_click_to_move")
+        perc = Tier1VisionPerception(prof)
+
+        # 1. Dark PoE 2 combat frame at ~30% HP (lower third of Life Globe filled) — MUST NOT set is_modal_open=True!
+        arr = np.full((720, 1280, 3), 18, dtype=np.uint8)
+        arr[675:706, 40:140] = (190, 26, 28)       # ~30% HP remaining in Life Globe
+        arr[610:706, 1140:1240] = (28, 72, 215)    # Full Mana Globe
+        # Draw a thin 32x4 deep-crimson healthbar at y=300..304 PLUS scattered red monster spines below it (y=325..342)
+        arr[300:304, 520:552] = (155, 28, 26)      # Real overhead crawler bar (mean_rgb ~ [155, 28, 26])
+        arr[325:342, 530:538] = (145, 30, 28)      # Red spines/blood on crawler body in the same coarse cell!
+        # Also draw an orange-yellow bridge torch elsewhere — MUST STILL be rejected!
+        arr[420:445, 760:820] = (215, 82, 30)
+
+        tel = perc.analyze(Image.fromarray(arr, mode="RGB"), frame_index=0)
+        self.assertFalse(tel.is_modal_open, "Low-HP dark PoE 2 combat frame must NOT be flagged as modal!")
+        self.assertNotEqual(tel.detected_state, GameState.INVENTORY)
+        self.assertEqual(len(tel.enemies), 1, f"Expected exact 1 spiny crawler bar (rejecting torch), got {tel.enemies}")
+        self.assertEqual(tel.detected_state, GameState.COMBAT)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
