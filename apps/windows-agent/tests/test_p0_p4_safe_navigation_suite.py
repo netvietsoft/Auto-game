@@ -432,6 +432,45 @@ class P0ToP4SafeNavigationTests(unittest.TestCase):
             if exp_sign_y != 0:
                 self.assertGreater(vy * exp_sign_y, 0.70, f"{label} expected vy sign {exp_sign_y}, got ({vx},{vy})")
 
+    def test_13_p2_ocr_hud_parsing_fuzzy_matching_and_p4_closed_loop_metrics(self) -> None:
+        """Verify P2 OCR HUD reader (quest step + fuzzy minimap label match) & P4 closed-loop offline KPI targets."""
+        from nextai_agent.ocr_reader import WindowsNativeOcrReader, ocr_label_similarity
+        from nextai_agent.p4_offline_eval import run_p4_closed_loop_suite
+
+        # 1. Fuzzy OCR label matching handles 1-char translucent-font OCR noise cleanly
+        self.assertGreaterEqual(ocr_label_similarity("Besieged Eycampment", "Besieged Encampment"), 0.85)
+
+        # 2. Pluggable OCR reader populates zone/quest/ocr_text inside Tier1VisionPerception.analyze()
+        prof = load_game_profile("poe2_click_to_move")
+        mock_ocr = WindowsNativeOcrReader(
+            enabled=True,
+            backend_fn=lambda _im: {
+                "quest_tracker": "Reaching Clearfell\nKill the Bloated Miller and end his rage",
+                "boss_header": "THE BLOATED MILLER",
+                "minimap_labels": "Besieged Eycampment",
+                "zone_header": "The Riverbank",
+            },
+        )
+        perc = Tier1VisionPerception(prof, ocr_reader=mock_ocr, ocr_interval_s=0.1)
+        arr = _make_base_poe2_frame(1280, 720)
+        mm, px, py = _draw_minimap_base(arr, prof, include_walls=True, include_player=True)
+        mm[py - 4:py + 4, px - 52:px - 44] = (240, 175, 30)
+        tel = perc.analyze(Image.fromarray(arr, mode="RGB"), frame_index=0)
+        self.assertEqual(tel.zone_name, "The Riverbank")
+        self.assertIn("Bloated Miller", tel.quest_step)
+        self.assertGreaterEqual(tel.quest_confidence, 0.85)
+        self.assertEqual(tel.map_candidates[0]["label"], "Besieged Eycampment")
+
+        # 3. Full P4 closed-loop offline evaluation metrics MUST hit 100% gate/arrival & 0% false/unsafe!
+        p4 = run_p4_closed_loop_suite()
+        self.assertEqual(p4["os_events_sent"], 0)
+        self.assertEqual(p4["correct_gate_selection_rate"], 100.0)
+        self.assertLess(p4["localization_error_px_max"], 1.0)
+        self.assertEqual(p4["goal_arrival_rate_valid_legs"], 100.0)
+        self.assertEqual(p4["false_completion_rate"], 0.0)
+        self.assertEqual(p4["false_stop_rate"], 0.0)
+        self.assertEqual(p4["unsafe_move_leak_rate"], 0.0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

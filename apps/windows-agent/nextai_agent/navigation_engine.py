@@ -364,11 +364,15 @@ class MinimapRelativeLocalizer:
 
         # 2. Extract ALL warm/orange/gold/copper connected clusters SEPARATELY (prevents player+gate merging!)
         # Tách riêng từng cụm màu ấm/cam/vàng/đồng để không bao giờ kéo lệch tâm nhân vật về phía cổng!
+        # Scale-aware min_area & connectivity_gap so copper doorway archways (10px@1080p, 2px@720p, 19px@4K) stay intact!
         warm_mask = (
             ((r > 145) & (g > 65) & (b < 80) & ((r - b) > 78))
-            | ((r > 95) & (g > 45) & (b < 80) & ((r - b) > 36) & ((r - g) > 22))
+            | ((r > 90) & (g > 42) & (b < 82) & ((r - b) > 32) & ((r - g) > 18))
         )
-        warm_clusters = extract_connected_clusters(warm_mask, mm_rgb, min_area=4, max_area=max(220, int(mw * mh * 0.02)))
+        min_cl_area = 2 if mw <= 300 else (3 if mw <= 500 else 4)
+        warm_clusters = extract_connected_clusters(
+            warm_mask, mm_rgb, min_area=min_cl_area, max_area=max(220, int(mw * mh * 0.02)), connectivity_gap=1
+        )
 
         # Reference anchor for player 'X': previous tracked player position (continuity) or calibrated minimap center
         ref_x = self._prev_player_mm[0] if self._prev_player_mm is not None else (mw * 0.50)
@@ -415,8 +419,9 @@ class MinimapRelativeLocalizer:
         player_r = max(10.0, min(mw, mh) * 0.055)
 
         # 3. Extract SEPARATE Gate / Waypoint / Checkpoint candidates (never merged into a single average!)
+        # Merge tightly split doorway archway halves (within <=12px on 1080p/4K) into one doorway icon without merging distinct gates!
         candidates: List[MapCandidate] = []
-        gate_idx = 0
+        raw_gate_clusters: List[Tuple[ConnectedCluster, bool]] = []
         for cl in warm_clusters:
             if cl is player_cluster:
                 continue
@@ -425,21 +430,44 @@ class MinimapRelativeLocalizer:
                 continue
             mr, mg, mb = cl.mean_rgb
             is_gold_gate = (mr > 140.0 and mg > 80.0 and mb < 75.0 and (mr - mb) > 75.0)
-            is_copper_door = (mr > 95.0 and mg > 45.0 and mb < 82.0 and (mr - mb) > 35.0 and (mr - mg) > 20.0)
+            is_copper_door = (mr > 90.0 and mg > 42.0 and mb < 82.0 and (mr - mb) > 32.0 and (mr - mg) > 18.0)
             if not (is_gold_gate or is_copper_door):
                 continue
             # Reject wide horizontal gold text strings (e.g. Zone Info header text) — gates are compact icons!
             aspect = cl.width / max(1.0, float(cl.height))
             if aspect > 3.2 and cl.width > int(mw * 0.12):
                 continue
+            raw_gate_clusters.append((cl, is_gold_gate))
+
+        # Group archway fragments belonging to the SAME single doorway icon (within <= 3.5% of minimap width)
+        arch_merge_px = max(10.0, mw * 0.035)
+        merged_gates: List[Tuple[float, float, int, bool]] = []
+        for cl, is_gold in raw_gate_clusters:
+            attached = False
+            for idx_m, (mx, my, m_area, m_gold) in enumerate(merged_gates):
+                if math.hypot(cl.cx - mx, cl.cy - my) <= arch_merge_px:
+                    tot = m_area + cl.area
+                    merged_gates[idx_m] = (
+                        round((mx * m_area + cl.cx * cl.area) / tot, 2),
+                        round((my * m_area + cl.cy * cl.area) / tot, 2),
+                        tot,
+                        m_gold or is_gold,
+                    )
+                    attached = True
+                    break
+            if not attached:
+                merged_gates.append((cl.cx, cl.cy, cl.area, is_gold))
+
+        gate_idx = 0
+        for gx, gy, g_area, is_gold_gate in merged_gates:
             gate_idx += 1
-            conf = 0.88 if is_gold_gate else 0.80
+            conf = 0.88 if is_gold_gate else (0.82 if g_area >= 4 else 0.72)
             candidates.append(
                 MapCandidate(
                     candidate_id=f"gate_{gate_idx}",
                     kind="gate",
                     label="",
-                    minimap_xy=(cl.cx, cl.cy),
+                    minimap_xy=(gx, gy),
                     confidence=conf,
                     source="minimap_gold_icon" if is_gold_gate else "minimap_copper_doorway",
                     timestamp=ts,
@@ -554,8 +582,12 @@ class TargetDisambiguator:
             return TargetLockResult(status="NONE", selected=None, matching_candidates=[], reason=f"no_{expected_kind}_candidates")
 
         if expected_label:
+            from .ocr_reader import ocr_label_similarity
             needle = expected_label.strip().lower()
-            exact = [c for c in typed if c.label and needle in c.label.strip().lower()]
+            exact = [
+                c for c in typed
+                if c.label and (needle in c.label.strip().lower() or ocr_label_similarity(c.label, needle) >= 0.80)
+            ]
             if len(exact) == 1:
                 return TargetLockResult(status="LOCKED", selected=exact[0], matching_candidates=exact, reason=f"label_verified:{exact[0].label}")
             if len(exact) > 1:

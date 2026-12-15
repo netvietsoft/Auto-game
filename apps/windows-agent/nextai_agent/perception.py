@@ -30,14 +30,27 @@ from .navigation_engine import (
 )
 
 
+from .ocr_reader import OcrHudReading, WindowsNativeOcrReader
+
+
 class Tier1VisionPerception:
     """Pure NumPy/Pillow real-time game frame analyzer for CPU hosts.
     Bộ phân tích khung hình game thời gian thực bằng NumPy/Pillow tối ưu cho máy CPU.
     """
 
-    def __init__(self, profile: GameProfile, expected_target_label: Optional[str] = None):
+    def __init__(
+        self,
+        profile: GameProfile,
+        expected_target_label: Optional[str] = None,
+        ocr_reader: Optional[WindowsNativeOcrReader] = None,
+        ocr_interval_s: float = 2.0,
+    ):
         self.profile = profile
         self.expected_target_label = expected_target_label
+        self.ocr_reader = ocr_reader
+        self.ocr_interval_s = max(0.2, float(ocr_interval_s))
+        self._last_ocr_ts: float = 0.0
+        self._last_ocr_reading: Optional[OcrHudReading] = None
         self._prev_thumb: Optional[np.ndarray] = None
         self._prev_combat_small: Optional[np.ndarray] = None
         self._prev_hp_pct: Optional[float] = None
@@ -176,6 +189,21 @@ class Tier1VisionPerception:
         else:
             state = GameState.NAVIGATION
 
+        # Optional rate-limited OCR reading for Zone Name, Quest Step & Minimap Gate Labels (P2)
+        # Đọc OCR tùy chọn theo chu kỳ (tên khu, bước nhiệm vụ, nhãn cổng minimap) không làm chậm vòng CV <15ms
+        ocr_reading: Optional[OcrHudReading] = self._last_ocr_reading
+        if self.ocr_reader is not None and not is_loading:
+            now_ocr = time.monotonic()
+            if self._last_ocr_reading is None or (now_ocr - self._last_ocr_ts) >= self.ocr_interval_s:
+                ocr_reading = self.ocr_reader.read_hud(rgb)
+                self._last_ocr_reading = ocr_reading
+                self._last_ocr_ts = now_ocr
+        if ocr_reading is not None and ocr_reading.minimap_labels and map_candidates:
+            # Attach observed minimap label to single unambiguous gate candidate when label is not yet set
+            gate_cands = [c for c in map_candidates if c.get("kind") == "gate"]
+            if len(gate_cands) == 1 and not gate_cands[0].get("label"):
+                gate_cands[0]["label"] = ocr_reading.minimap_labels[0]
+
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
         mm_roi = self.profile.minimap_roi
         vp_roi = self.profile.viewport_crop
@@ -195,11 +223,16 @@ class Tier1VisionPerception:
             is_loading=is_loading,
             is_modal_open=is_modal_open or pause_menu_open or checkpoints_modal_open,
             detected_state=state,
+            ocr_text=ocr_reading.raw_text if ocr_reading is not None else "",
             perception_ms=round(elapsed_ms, 2),
             life_flask_pct=life_flask_pct,
             is_dead=is_dead,
             hp_delta=hp_delta,
             incoming_threat=incoming_threat,
+            zone_name=ocr_reading.zone_name if ocr_reading is not None else "",
+            zone_confidence=ocr_reading.zone_confidence if ocr_reading is not None else 0.0,
+            quest_step=ocr_reading.quest_step if ocr_reading is not None else "",
+            quest_confidence=ocr_reading.quest_confidence if ocr_reading is not None else 0.0,
             map_session_id=self.localizer.map_session_id,
             player_minimap_xy=player_minimap_xy,
             player_grid_xy=player_grid_xy,
