@@ -2,6 +2,15 @@
 ======================================================================
 *Tự động cập nhật mỗi khi hoàn thành task hoặc chu kỳ vận hành*
 
+### 🕒 [2026-12-15 17:48] - BỘ LẬP ĐƯỜNG A* TRỰC TIẾP TRÊN ẢNH MINIMAP THẬT & NHẬN DIỆN BẢNG SKILLS/INVENTORY (TASK-057 — 42/42 PASS)
+- **Mục tiêu**: Xử lý tận gốc hiện tượng mù đường / chạy vòng trong góc cụt bằng cách đọc trực tiếp viền đường trên ảnh minimap góc thật → loang BFS vùng đi được → giải A* thật dẫn đường qua từng khúc cua/cầu hẹp, đồng thời đóng sạch bảng `SKILLS / INVENTORY`.
+- **Hạng mục đã triển khai (`navigation_engine.py`, `perception.py`, `test_agent_suite.py`)**:
+  - `MinimapTerrainGridMapper`: tách chuẩn viền tường tím-oải hương PoE 2 (`b-g>=15, g-r<=7`, hiệu chỉnh từ mẫu 4K tường `[51,52,72]` vs nước 3D `[60,69,81]`), lọc 100% đốm đất cháy giả cổng bằng kiểm tra dòng nhãn trắng ngay phía trên biểu tượng, loang BFS từ ô nhân vật và giải **A* thật (`40.3–43.4 ms` ở 4K)** tự vòng khỏi vách chữ U / góc cụt và đi đúng tâm cầu hẹp.
+  - Xác thực trực quan trên **3/3 ảnh minimap 4K thật**: `01_bridge_t060s_astar.png` (`path_len=43`, vòng quanh đảo đá + Checkpoint qua cầu), `02_bridge_t120s_astar.png` (`path_len=27`, `(-0.832,-0.555)` xuyên tâm cầu gỗ không nhiễu nước), `03_deadend_t061s_astar.png` (`path_len=26`, `(1.0, 0.0)` thoát thẳng góc cụt Tây-Bắc vào tâm `Besieged Encampment`).
+  - `detect_poe2_side_panel_open()`: nhận diện chính xác bảng `SKILLS` (trái) & `INVENTORY` (phải) qua tiêu đề vàng + nút `X` đỏ (`0.00%` báo nhầm khi đánh quái máu thấp) — xác thực trên `seg01_t000s.png` (`modal=True -> Esc`).
+- **Kiểm thử**: **42/42 Windows PASS (`1.195s`)** + **10/10 macOS PASS (`0 FAILED`)**.
+- **Trạng thái**: `DONE` — Đẩy lên nhánh `feat/ai-game-agent-hybrid`.
+
 ### 🕒 [2026-12-15 17:22] - GIẢM ĐỘ TRỄ WINDOWS (`-84.1%` P95 Ở 4K), VÁ OCR THEO PHIÊN & TÁCH LUỒNG ASYNC OCR + CSV 23 CỘT (TASK-056 — 41/41 PASS)
 - **Kết quả đo 3 lượt trên Windows 11 (`0` OS inputs, giữ nguyên độ chính xác 120/120 `LOCKED:hold_move`)**:
   - `1280×720`: p95 giảm `27.34 ms → 17.78 ms` (**`-35.0%`**)

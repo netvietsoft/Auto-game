@@ -794,6 +794,40 @@ class WindowsHybridAgentTests(unittest.TestCase):
         ax, ay, _ = tel1.incoming_threat
         self.assertLess(ax, 640, f"Threat lock MUST aim LEFT at Boss, NOT right into river rapids! Got ({ax},{ay})")
 
+    def test_23_poe2_real_minimap_astar_u_turn_and_skills_inventory_panel(self) -> None:
+        """Verify TASK-057:
+        1. MinimapTerrainGridMapper extracts lavender walls, flood-fills connected road & A* detours out of a U-wall dead-end!
+        2. detect_poe2_side_panel_open() catches SKILLS/INVENTORY panels (gold header + red X) without low-HP false positives!
+        """
+        from nextai_agent.navigation_engine import MinimapTerrainGridMapper
+
+        # 1. Synthetic minimap with a U-shaped lavender wall cup blocking direct East toward gate (must exit West first!)
+        mm = np.full((260, 412, 3), 16, dtype=np.uint8)
+        lav = (52, 52, 78)  # Pure PoE 2 lavender contour (b-g=26, g-r=0)
+        # U-cup enclosing player at (200, 130): blocks East (x=236), North (y=96), South (y=164), OPEN on West (x=152)!
+        mm[96:166, 234:239] = lav
+        mm[96:101, 152:239] = lav
+        mm[162:167, 152:239] = lav
+        # Gate sits on the right side outside the U-wall at (285, 130)
+        ares, _pl = MinimapTerrainGridMapper.plan_route_to_target(mm, player_xy=(200.0, 130.0), target_xy=(285.0, 130.0))
+        self.assertTrue(ares.ok, f"Expected A* detour out of U-wall, got {ares}")
+        self.assertIsNotNone(ares.heading)
+        self.assertLess(ares.heading[0], -0.4, f"Must first exit WEST out of U-wall cup, got heading={ares.heading}")
+
+        # 2. SKILLS / INVENTORY side-panel detection (gold header + red X close button)
+        arr_clean = np.full((720, 1280, 3), 18, dtype=np.uint8)
+        self.assertFalse(Tier1VisionPerception.detect_poe2_side_panel_open(arr_clean))
+
+        arr_skills = arr_clean.copy()
+        arr_skills[34:56, 150:290] = (195, 155, 55)  # Left SKILLS gold header
+        arr_skills[36:54, 408:428] = (185, 32, 32)   # Left red X close button
+        self.assertTrue(Tier1VisionPerception.detect_poe2_side_panel_open(arr_skills))
+
+        arr_inv = arr_clean.copy()
+        arr_inv[34:56, 990:1130] = (195, 155, 55)    # Right INVENTORY gold header
+        arr_inv[36:54, 1246:1268] = (185, 32, 32)    # Right red X close button
+        self.assertTrue(Tier1VisionPerception.detect_poe2_side_panel_open(arr_inv))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

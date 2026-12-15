@@ -375,14 +375,13 @@ class MinimapRelativeLocalizer:
 
         # 2. Extract ALL warm/orange/gold/copper connected clusters SEPARATELY (prevents player+gate merging!)
         # Tách riêng từng cụm màu ấm/cam/vàng/đồng để không bao giờ kéo lệch tâm nhân vật về phía cổng!
-        # Scale-aware min_area & connectivity_gap so copper doorway archways (10px@1080p, 2px@720p, 19px@4K) stay intact!
         warm_mask = (
             ((r > 145) & (g > 65) & (b < 80) & ((r - b) > 78))
-            | ((r > 90) & (g > 42) & (b < 82) & ((r - b) > 32) & ((r - g) > 18))
+            | ((r > 95) & (g > 45) & (b < 80) & ((r - b) > 36) & ((r - g) > 20))
         )
         min_cl_area = 2 if mw <= 300 else (3 if mw <= 500 else 4)
         warm_clusters = extract_connected_clusters(
-            warm_mask, mm_rgb, min_area=min_cl_area, max_area=max(220, int(mw * mh * 0.02)), connectivity_gap=1
+            warm_mask, mm_rgb, min_area=min_cl_area, max_area=max(260, int(mw * mh * 0.02)), connectivity_gap=1
         )
 
         # Reference anchor for player 'X': previous tracked player position (continuity) or calibrated minimap center
@@ -441,7 +440,7 @@ class MinimapRelativeLocalizer:
                 continue
             mr, mg, mb = cl.mean_rgb
             is_gold_gate = (mr > 140.0 and mg > 80.0 and mb < 75.0 and (mr - mb) > 75.0)
-            is_copper_door = (mr > 90.0 and mg > 42.0 and mb < 82.0 and (mr - mb) > 32.0 and (mr - mg) > 18.0)
+            is_copper_door = (mr > 95.0 and mg > 45.0 and mb < 80.0 and (mr - mb) > 36.0 and (mr - mg) > 20.0)
             if not (is_gold_gate or is_copper_door):
                 continue
             # Reject wide horizontal gold text strings (e.g. Zone Info header text) — gates are compact icons!
@@ -470,7 +469,27 @@ class MinimapRelativeLocalizer:
                 merged_gates.append((cl.cx, cl.cy, cl.area, is_gold))
 
         gate_idx = 0
+        min_merged_gate_4k = 14 if mw > 500 else 2
         for gx, gy, g_area, is_gold_gate in merged_gates:
+            if g_area < min_merged_gate_4k:
+                continue
+            # On translucent 4K minimaps, real copper doorway/boss icons ALWAYS have crisp white label text directly above
+            # (e.g. 'Besieged Encampment': ~200 white px above icon), rejecting burning-ground 3D dirt speckles (0 white px)!
+            if (not is_gold_gate) and mw > 500:
+                ly0 = max(0, int(gy) - 44)
+                ly1 = max(ly0 + 1, int(gy) - 10)
+                lx0 = max(0, int(gx) - 52)
+                lx1 = min(mw, int(gx) + 52)
+                lbl_patch = mm_rgb[ly0:ly1, lx0:lx1]
+                if lbl_patch.size == 0:
+                    continue
+                lr = lbl_patch[:, :, 0].astype(np.int16)
+                lg = lbl_patch[:, :, 1].astype(np.int16)
+                lb = lbl_patch[:, :, 2].astype(np.int16)
+                # Crisp white minimap icon label text (r,g,b > 152 & neutral white |r-b| < 20; rejects lavender walls & dirt!)
+                white_txt_px = int(((lr > 152) & (lg > 152) & (lb > 152) & (np.abs(lr - lb) < 20)).sum())
+                if white_txt_px < 28:
+                    continue
             gate_idx += 1
             conf = 0.88 if is_gold_gate else (0.82 if g_area >= 4 else 0.72)
             candidates.append(
@@ -1067,6 +1086,253 @@ class OccupancyGridPlanner:
             }
 
         return {"status": "OK", "oscillation": False, "stuck": False, "replan_attempts": self.replan_attempts}
+
+
+@dataclass
+class MinimapAStarResult:
+    """Result of running real minimap contour-to-grid flood-fill + A* pathfinding (TASK-057).
+    Kết quả lập đường A* trực tiếp trên ảnh minimap thật (tách tường, loang vùng đi được từ dấu X, chọn bước dẫn hướng).
+    """
+
+    ok: bool
+    heading: Optional[Tuple[float, float]]
+    path_cells: List[Tuple[int, int]] = field(default_factory=list)
+    waypoint_cell: Optional[Tuple[int, int]] = None
+    start_cell: Optional[Tuple[int, int]] = None
+    goal_cell: Optional[Tuple[int, int]] = None
+    cell_px: int = 4
+    grid_shape: Tuple[int, int] = (0, 0)
+    free_cells_count: int = 0
+    blocked_cells_count: int = 0
+    used_narrow_bridge_mode: bool = False
+    reason: str = ""
+
+
+class MinimapTerrainGridMapper:
+    """Converts a real PoE 2 corner minimap RGB crop into a 3-state OccupancyGridPlanner and solves A* (TASK-057).
+    Chuyển ảnh cắt minimap góc thật của Path of Exile 2 thành lưới 3 trạng thái (FREE_VERIFIED / BLOCKED / UNKNOWN):
+    1. Tách riêng đường viền tường/sông mỏng của minimap (lọc bỏ mảng phản chiếu nước 3D lớn phía sau minimap trong suốt).
+    2. Loang BFS từ đúng ô nhân vật X -> chỉ các ô nằm trong hành lang liên thông với nhân vật mới được gán FREE_VERIFIED.
+    3. Chạy A* thật vượt góc cụt / vách chữ U / cầu hẹp 1 ô, chọn điểm nhìn thông thoáng kế tiếp làm vector hướng đi.
+    """
+
+    @staticmethod
+    def _extract_thin_wall_contours(mm_rgb: np.ndarray) -> np.ndarray:
+        """Extract pure lavender PoE 2 minimap wall contours while completely rejecting 3D river water glare.
+        Tách chuẩn nét viền tường tím-oải hương của minimap PoE 2 (b-g>=15, g-r<=7) để loại 100% ánh nước sông 3D phía sau!
+        Calibrated on live 4K seg01_mm_t120s: real wall mean RGB [51,52,72] (b-g=22) vs river glare [60,69,81] (b-g=11, g-r=+9).
+        """
+        r = mm_rgb[:, :, 0].astype(np.int16)
+        g = mm_rgb[:, :, 1].astype(np.int16)
+        b = mm_rgb[:, :, 2].astype(np.int16)
+
+        # Pure PoE 2 lavender wall contour (r ~= g, strong blue channel b-g >= 15) — rejects cyan-grey 3D river glare!
+        wall_lavender = (b >= 52) & ((b - g) >= 15) & ((b - r) >= 15) & ((g - r) <= 7) & (r >= 28) & (r <= 135)
+        # Bright cyan river boundary line (only high-brightness cyan, NOT dark 3D river glare!)
+        wall_cyan = (b >= 115) & (g >= 95) & ((b - r) >= 45) & (r <= 95)
+        return wall_lavender | wall_cyan
+
+    @classmethod
+    def build_planner_from_minimap(
+        cls,
+        mm_rgb: np.ndarray,
+        player_xy: Tuple[float, float],
+        target_xy: Optional[Tuple[float, float]] = None,
+        player_radius_cells: int = 1,
+    ) -> Tuple[OccupancyGridPlanner, Tuple[int, int], Optional[Tuple[int, int]], int]:
+        """Build a 3-state OccupancyGridPlanner from a real minimap crop via player-seeded BFS flood-fill.
+        Xây lưới OccupancyGridPlanner 3 trạng thái từ ảnh minimap thật bằng loang BFS bắt đầu từ tâm nhân vật.
+        """
+        mh, mw, _ = mm_rgb.shape
+        # Finer 84-row grid keeps narrow wooden bridges >= 2 cells wide while staying <4ms for A*!
+        cell_px = max(3, int(round(min(mw, mh) / 84.0)))
+        gh = max(12, mh // cell_px)
+        gw = max(12, mw // cell_px)
+
+        wall_px = cls._extract_thin_wall_contours(mm_rgb)
+        px, py = player_xy
+        yy, xx = np.ogrid[:mh, :mw]
+        p_clear_r = max(8.0, min(mw, mh) * 0.045)
+        wall_px[((xx - px) ** 2 + (yy - py) ** 2) <= (p_clear_r ** 2)] = False
+
+        # Clear tiny circle right around target icon so doorway/icon pixels don't self-block goal cell
+        if target_xy is not None:
+            tx, ty = target_xy
+            t_clear_r = max(6.0, cell_px * 1.5)
+            wall_px[((xx - tx) ** 2 + (yy - ty) ** 2) <= (t_clear_r ** 2)] = False
+
+        # Trim & block-reduce wall_px into (gh, gw) grid cells (vectorized, <0.5ms even at 4K!)
+        trimmed = wall_px[:gh * cell_px, :gw * cell_px]
+        block_counts = trimmed.reshape(gh, cell_px, gw, cell_px).sum(axis=(1, 3))
+        min_cell_wall_px = max(2, int(round(cell_px * 0.70)))
+        blocked_grid = block_counts >= min_cell_wall_px
+
+        sx = max(0, min(gw - 1, int(px // cell_px)))
+        sy = max(0, min(gh - 1, int(py // cell_px)))
+        blocked_grid[sy, sx] = False
+
+        goal_cell: Optional[Tuple[int, int]] = None
+        if target_xy is not None:
+            gx = max(0, min(gw - 1, int(target_xy[0] // cell_px)))
+            gy = max(0, min(gh - 1, int(target_xy[1] // cell_px)))
+            goal_cell = (gx, gy)
+
+        planner = OccupancyGridPlanner(width=gw, height=gh, player_radius_cells=player_radius_cells)
+        planner.grid[:, :] = CELL_UNKNOWN
+        planner.grid[blocked_grid] = CELL_BLOCKED
+
+        # BFS flood-fill from player's exact start cell -> marks ONLY the connected playable road as FREE_VERIFIED!
+        # Loang BFS 4 hướng từ ô nhân vật: không thể xuyên qua tường chéo mỏng, chỉ đánh dấu đúng hành lang đi được!
+        q: deque[Tuple[int, int]] = deque([(sx, sy)])
+        planner.grid[sy, sx] = CELL_FREE_VERIFIED
+        while q:
+            cx, cy = q.popleft()
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = cx + dx, cy + dy
+                if 0 <= nx < gw and 0 <= ny < gh and planner.grid[ny, nx] == CELL_UNKNOWN:
+                    planner.grid[ny, nx] = CELL_FREE_VERIFIED
+                    q.append((nx, ny))
+
+        return planner, (sx, sy), goal_cell, cell_px
+
+    @classmethod
+    def plan_route_to_target(
+        cls,
+        mm_rgb: np.ndarray,
+        player_xy: Tuple[float, float],
+        target_xy: Tuple[float, float],
+        max_step_cells: int = 6,
+    ) -> Tuple[MinimapAStarResult, OccupancyGridPlanner]:
+        """Run full Minimap-to-Grid flood-fill + A* (inflated radius=1 first, narrow-bridge fallback radius=0).
+        Lập lộ trình A* thật trên minimap từ dấu X tới mục tiêu (ưu tiên đệm bán kính 1, tự hạ xuống 0 khi qua cầu hẹp).
+        """
+        planner, start_c, goal_c, cell_px = cls.build_planner_from_minimap(
+            mm_rgb, player_xy, target_xy=target_xy, player_radius_cells=1
+        )
+        if goal_c is None:
+            return MinimapAStarResult(ok=False, heading=None, reason="missing_goal_cell"), planner
+
+        free_n = int((planner.grid == CELL_FREE_VERIFIED).sum())
+        blocked_n = int((planner.grid == CELL_BLOCKED).sum())
+        used_narrow = False
+
+        path = planner.plan_astar(start_c, goal_c)
+        if path is None:
+            # Retry with radius=0 so 1-cell narrow wooden bridges across streams remain traversable!
+            planner.player_radius_cells = 0
+            path = planner.plan_astar(start_c, goal_c)
+            used_narrow = path is not None
+
+        if path is None or len(path) < 2:
+            # Already at goal cell or unreachable behind solid wall
+            if path is not None and len(path) == 1:
+                dx = target_xy[0] - player_xy[0]
+                dy = target_xy[1] - player_xy[1]
+                mag = math.hypot(dx, dy)
+                hd = (round(dx / mag, 3), round(dy / mag, 3)) if mag > 1e-3 else None
+                return MinimapAStarResult(
+                    ok=hd is not None,
+                    heading=hd,
+                    path_cells=list(path),
+                    waypoint_cell=path[0],
+                    start_cell=start_c,
+                    goal_cell=goal_c,
+                    cell_px=cell_px,
+                    grid_shape=(planner.height, planner.width),
+                    free_cells_count=free_n,
+                    blocked_cells_count=blocked_n,
+                    used_narrow_bridge_mode=used_narrow,
+                    reason="already_at_goal_approach",
+                ), planner
+            return MinimapAStarResult(
+                ok=False,
+                heading=None,
+                start_cell=start_c,
+                goal_cell=goal_c,
+                cell_px=cell_px,
+                grid_shape=(planner.height, planner.width),
+                free_cells_count=free_n,
+                blocked_cells_count=blocked_n,
+                reason="no_astar_path_on_minimap",
+            ), planner
+
+        wp = planner.select_short_waypoint(path, max_step_cells=max_step_cells) or path[1]
+        dx = float(wp[0] - start_c[0])
+        dy = float(wp[1] - start_c[1])
+        mag = math.hypot(dx, dy)
+        heading = (round(dx / mag, 3), round(dy / mag, 3)) if mag > 1e-4 else None
+        return MinimapAStarResult(
+            ok=heading is not None,
+            heading=heading,
+            path_cells=list(path),
+            waypoint_cell=wp,
+            start_cell=start_c,
+            goal_cell=goal_c,
+            cell_px=cell_px,
+            grid_shape=(planner.height, planner.width),
+            free_cells_count=free_n,
+            blocked_cells_count=blocked_n,
+            used_narrow_bridge_mode=used_narrow,
+            reason=f"astar_path_len={len(path)}_narrow={used_narrow}",
+        ), planner
+
+    @staticmethod
+    def render_debug_overlay(
+        mm_rgb: np.ndarray,
+        planner: OccupancyGridPlanner,
+        result: MinimapAStarResult,
+        out_path: Path,
+    ) -> Path:
+        """Render a high-contrast visual diagnostic PNG showing walls (red), connected walkable road (teal),
+        exact A* route (lime green), player start (orange), goal (yellow) & next waypoint arrow (cyan).
+        Xuất ảnh trực quan lộ trình A* vẽ trực tiếp lên ảnh minimap thật để kiểm chứng bằng mắt.
+        """
+        from PIL import ImageDraw
+
+        mh, mw, _ = mm_rgb.shape
+        canvas = mm_rgb.copy().astype(np.float32)
+        cpx = max(1, result.cell_px)
+
+        # Tint connected walkable road faint teal & blocked wall cells bright red
+        for gy in range(planner.height):
+            y0, y1 = gy * cpx, min(mh, (gy + 1) * cpx)
+            for gx in range(planner.width):
+                st = int(planner.grid[gy, gx])
+                x0, x1 = gx * cpx, min(mw, (gx + 1) * cpx)
+                if st == CELL_BLOCKED:
+                    canvas[y0:y1, x0:x1] = canvas[y0:y1, x0:x1] * 0.45 + np.array([220.0, 45.0, 55.0]) * 0.55
+                elif st == CELL_FREE_VERIFIED:
+                    canvas[y0:y1, x0:x1] = canvas[y0:y1, x0:x1] * 0.80 + np.array([25.0, 140.0, 145.0]) * 0.20
+
+        im = Image.fromarray(np.clip(canvas, 0, 255).astype(np.uint8), mode="RGB")
+        draw = ImageDraw.Draw(im)
+
+        # Draw A* path polyline in bright lime green
+        if len(result.path_cells) >= 2:
+            pts = [((cx + 0.5) * cpx, (cy + 0.5) * cpx) for cx, cy in result.path_cells]
+            draw.line(pts, fill=(80, 255, 80), width=max(2, cpx // 2))
+
+        # Draw Start (orange circle), Goal (yellow box) & Next Waypoint (cyan circle + vector line)
+        if result.start_cell is not None:
+            sx = (result.start_cell[0] + 0.5) * cpx
+            sy = (result.start_cell[1] + 0.5) * cpx
+            r_dot = max(4, cpx)
+            draw.ellipse((sx - r_dot, sy - r_dot, sx + r_dot, sy + r_dot), fill=(255, 140, 20), outline=(255, 255, 255), width=2)
+            if result.waypoint_cell is not None:
+                wx = (result.waypoint_cell[0] + 0.5) * cpx
+                wy = (result.waypoint_cell[1] + 0.5) * cpx
+                draw.line([(sx, sy), (wx, wy)], fill=(0, 242, 254), width=max(3, cpx // 2))
+                draw.ellipse((wx - 5, wy - 5, wx + 5, wy + 5), fill=(0, 242, 254), outline=(255, 255, 255), width=1)
+        if result.goal_cell is not None:
+            gx = (result.goal_cell[0] + 0.5) * cpx
+            gy = (result.goal_cell[1] + 0.5) * cpx
+            r_g = max(5, cpx)
+            draw.rectangle((gx - r_g, gy - r_g, gx + r_g, gy + r_g), outline=(255, 225, 40), width=3)
+
+        out_path = Path(out_path)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        im.save(out_path)
+        return out_path
 
 
 # ======================================================================

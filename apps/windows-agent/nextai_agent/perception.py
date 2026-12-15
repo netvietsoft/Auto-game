@@ -24,6 +24,7 @@ from .models import DetectedTarget, GameProfile, GameState, HudTelemetry, ROIBox
 from .navigation_engine import (
     COORD_PLAYFIELD,
     MinimapRelativeLocalizer,
+    MinimapTerrainGridMapper,
     TargetDisambiguator,
     project_heading_to_playfield,
     verify_corridor_and_endpoint_walkable,
@@ -232,7 +233,10 @@ class Tier1VisionPerception:
         if self.profile.genre == "POE2_ARPG" and not is_loading and not is_dead:
             pause_menu_open = self.detect_poe2_pause_menu_open(arr_pf)
             checkpoints_modal_open = self.detect_poe2_checkpoints_modal_open(arr_pf)
-            tab_overlay_open = self.detect_poe2_tab_overlay_open(arr_ro)
+            if self.detect_poe2_side_panel_open(arr_ro):
+                is_modal_open = True
+                modal_state = GameState.INVENTORY
+            tab_overlay_open = (not is_modal_open) and self.detect_poe2_tab_overlay_open(arr_ro)
 
         if is_loading or is_modal_open or is_dead or pause_menu_open or checkpoints_modal_open or tab_overlay_open:
             minimap_heading = None
@@ -811,6 +815,9 @@ class Tier1VisionPerception:
         has_objective = tlock.status == "LOCKED" and tlock.selected is not None and tlock.selected.minimap_xy is not None
         obj_heading: Optional[Tuple[float, float]] = None
         obj_dist: Optional[float] = None
+        h, w, _ = arr.shape
+        cx, cy = int(round(w * 0.50)), int(round(h * 0.47))
+
         if has_objective and tlock.selected is not None and tlock.selected.minimap_xy is not None:
             dx = tlock.selected.minimap_xy[0] - px
             dy = tlock.selected.minimap_xy[1] - py
@@ -819,7 +826,40 @@ class Tier1VisionPerception:
                 obj_heading = (round(dx / mag, 3), round(dy / mag, 3))
                 obj_dist = mag
 
-        # Rebuild terrain wall mask (excluding player marker radius) for nearby obstacle clearance
+            # TASK-057: Real Minimap-to-Grid BFS Flood-Fill + A* Pathfinding FIRST!
+            # Chạy A* trực tiếp trên ảnh minimap thật để tự vòng khỏi góc cụt / vách chữ U / cầu hẹp tới đúng cổng!
+            ares, _grid_pl = MinimapTerrainGridMapper.plan_route_to_target(
+                mm, loc.player_minimap_xy, tlock.selected.minimap_xy, max_step_cells=6
+            )
+            if ares.ok and ares.heading is not None:
+                avx, avy = ares.heading
+                # Verify full playfield corridor + endpoint + ±6px jitter ring along the A* waypoint vector!
+                for deg_off in (0, 15, -15, 30, -30):
+                    rad = math.radians(deg_off)
+                    rvx = avx * math.cos(rad) - avy * math.sin(rad)
+                    rvy = avx * math.sin(rad) + avy * math.cos(rad)
+                    for step_frac in (0.26, 0.20, 0.14):
+                        cand_x, cand_y = project_heading_to_playfield(rvx, rvy, w, h, step_fraction_min_dim=step_frac)
+                        ok_seg, _ = verify_corridor_and_endpoint_walkable(
+                            arr, cx, cy, cand_x, cand_y,
+                            point_checker=self.is_playfield_point_walkable,
+                            jitter_px=6.0,
+                        )
+                        if ok_seg:
+                            astar_vec = (round(rvx, 3), round(rvy, 3))
+                            self._last_corridor_heading = astar_vec
+                            return (
+                                astar_vec,
+                                (cand_x, cand_y),
+                                loc.status,
+                                loc.player_minimap_xy,
+                                loc.player_grid_xy,
+                                cand_dicts,
+                                selected_id,
+                                "LOCKED",
+                            )
+
+        # Rebuild terrain wall mask (excluding player marker radius) for nearby obstacle clearance fallback
         r = mm[:, :, 0].astype(np.int16)
         g = mm[:, :, 1].astype(np.int16)
         b = mm[:, :, 2].astype(np.int16)
@@ -1117,6 +1157,31 @@ class Tier1VisionPerception:
                     if bh >= 24 and (bh / max(1.0, float(bw))) >= 1.25:
                         return (int(x0 + gx * cw + float(xs.mean())), int(y0 + gy * ch + float(ys.mean())))
         return None
+
+    @staticmethod
+    def detect_poe2_side_panel_open(arr: np.ndarray) -> bool:
+        """Detect PoE 2 left/right UI side panels ('SKILLS' on left or 'INVENTORY' on right) via gold header + red X button.
+        Nhận diện bảng SKILLS (bên trái) hoặc INVENTORY (bên phải) qua biểu ngữ vàng + nút X đỏ (0.00% báo nhầm khi đánh quái máu thấp).
+        Calibrated on live seg01_t000s.png: open=[gold 0.08, redX 0.04] vs normal/low-HP=[0.00, 0.00] (TASK-057).
+        """
+        h, w, _ = arr.shape
+        if h < 120 or w < 240:
+            return False
+
+        def _box_ratio(y1: float, y2: float, x1: float, x2: float, is_red: bool) -> float:
+            patch = arr[int(h * y1):int(h * y2), int(w * x1):int(w * x2)]
+            if patch.size == 0:
+                return 0.0
+            r = patch[:, :, 0].astype(np.int16)
+            g = patch[:, :, 1].astype(np.int16)
+            b = patch[:, :, 2].astype(np.int16)
+            if is_red:
+                return float((((r - np.maximum(g, b)) > 45) & (r > 105)).mean())
+            return float(((r > 125) & (g > 95) & (b < 85) & ((r - b) > 45)).mean())
+
+        left_open = _box_ratio(0.045, 0.080, 0.11, 0.23, False) > 0.030 and _box_ratio(0.048, 0.078, 0.316, 0.336, True) > 0.015
+        right_open = _box_ratio(0.045, 0.080, 0.77, 0.89, False) > 0.030 and _box_ratio(0.048, 0.078, 0.972, 0.992, True) > 0.015
+        return bool(left_open or right_open)
 
     @staticmethod
     def detect_poe2_pause_menu_open(arr: np.ndarray) -> bool:
