@@ -209,6 +209,8 @@ class WindowsGameAgentRunner:
                 if self.recorder is not None:
                     self.recorder.record(tel, action)
                 self.mission_guard.record_success()
+                if action.state == GameState.PAUSE_REVIEW.value:
+                    self.request_stop()
 
                 state_counts[tel.detected_state.value] += 1
                 action_counts[action.action] += 1
@@ -284,13 +286,25 @@ class WindowsGameAgentRunner:
 
         report: Dict[str, Any] = {
             "ok": frames_processed > 0 and self.controller.os_events_sent == 0,
+            "goal_confirmed": False,  # P2/P4: Offline replay alone NEVER proves live stage/quest completion!
             "mode": "DRY_RUN_REPLAY",
+            "entrypoint": "nextai_agent.agent_runner.run_replay",
             "profile_id": self.profile.profile_id,
+            "viewport_crop": [
+                self.profile.viewport_crop.x1, self.profile.viewport_crop.y1,
+                self.profile.viewport_crop.x2, self.profile.viewport_crop.y2,
+            ],
+            "minimap_roi": [
+                self.profile.minimap_roi.x1, self.profile.minimap_roi.y1,
+                self.profile.minimap_roi.x2, self.profile.minimap_roi.y2,
+            ],
             "source": source_label,
             "frames_processed": frames_processed,
             "duration_s": round(time.monotonic() - t0, 2),
             "avg_perception_ms": round(sum(perception_times) / max(1, len(perception_times)), 2),
             "os_events_sent": self.controller.os_events_sent,
+            "safety_gate_blocked": self.brain.safety_gate.blocked_proposals,
+            "paused_review": self.brain.safety_gate.is_paused_review,
             "backend_calls": self.brain.backend_calls,
             "backend_successes": self.brain.backend_successes,
             "student_hits": self.brain.student_hits,
@@ -383,7 +397,11 @@ class WindowsGameAgentRunner:
                         heading, gstate, p_ms = tel.minimap_heading, tel.detected_state, tel.perception_ms
 
                         last_action = self.brain.decide(tel, frame=captured_img)
-                        self.execute_action(last_action)
+                        if last_action.state == GameState.PAUSE_REVIEW.value or last_action.safety_hold:
+                            self.control_mode = ControlMode.PAUSED
+                            self.request_stop()
+                        else:
+                            self.execute_action(last_action)
                         if self.recorder is not None:
                             self.recorder.record(tel, last_action)
                         self.mission_guard.record_success()

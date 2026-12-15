@@ -296,6 +296,16 @@ class DistilledStudentPolicy:
             )
 
         if action_class == "anti_stuck":
+            # P0/P3 Safety Rule: NEVER emit blind frame_index*1.1 spin in PoE 2 — wait for relocalization/replan!
+            if profile.genre == "POE2_ARPG":
+                return AgentAction(
+                    action="wait",
+                    state=GameState.NAVIGATION.value,
+                    hold_ms=150,
+                    reason=f"Distilled Student ({confidence:.2f}): PoE2 safe hold instead of blind anti-stuck spin",
+                    confidence=confidence,
+                    decision_source="distilled_student",
+                )
             ang = (telemetry.frame_index * 1.1) % (2.0 * math.pi)
             ux = max(40, min(w - 40, int(cx + math.cos(ang) * w * 0.24)))
             uy = max(40, min(h - 40, int(cy + math.sin(ang) * h * 0.24)))
@@ -313,9 +323,17 @@ class DistilledStudentPolicy:
             )
 
         if action_class == "nav_minimap" and telemetry.minimap_heading is not None:
+            if profile.genre == "POE2_ARPG" and (
+                telemetry.localization_status != "OK"
+                or telemetry.target_status in ("WAIT_TARGET", "NO_TARGET")
+            ):
+                return None
             vx, vy = telemetry.minimap_heading
-            nx = max(40, min(w - 40, int(round(cx + vx * w * 0.28))))
-            ny = max(40, min(h - 40, int(round(cy + vy * h * 0.28))))
+            if profile.genre == "POE2_ARPG" and telemetry.verified_move_xy is not None:
+                nx, ny = telemetry.verified_move_xy
+            else:
+                nx = max(40, min(w - 40, int(round(cx + vx * w * 0.28))))
+                ny = max(40, min(h - 40, int(round(cy + vy * h * 0.28))))
             return AgentAction(
                 action="hold_move",
                 state=GameState.NAVIGATION.value,
@@ -329,6 +347,16 @@ class DistilledStudentPolicy:
             )
 
         if action_class == "nav_patrol":
+            # P0 Safety Rule: NEVER emit blind frame_index*0.35 patrol drift in PoE 2!
+            if profile.genre == "POE2_ARPG":
+                return AgentAction(
+                    action="wait",
+                    state=GameState.WAIT_TARGET.value,
+                    hold_ms=150,
+                    reason=f"Distilled Student ({confidence:.2f}): PoE2 safe wait instead of blind patrol",
+                    confidence=confidence,
+                    decision_source="distilled_student",
+                )
             ang = (telemetry.frame_index * 0.35) % (2.0 * math.pi)
             px = max(50, min(w - 50, int(cx + math.cos(ang) * w * 0.20)))
             py = max(50, min(h - 50, int(cy + math.sin(ang) * h * 0.16)))

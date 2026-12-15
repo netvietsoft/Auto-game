@@ -17,6 +17,7 @@ import io
 import json
 import math
 import time
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.error import URLError
 from urllib.request import Request, urlopen
@@ -25,6 +26,8 @@ from PIL import Image
 
 from .knowledge_distiller import StagePlaybookStore
 from .models import AgentAction, GameProfile, GameState, HudTelemetry
+from .navigation_engine import FinalActionSafetyGate, project_heading_to_playfield
+from .perception import Tier1VisionPerception
 from .student_policy import DistilledStudentPolicy
 
 
@@ -77,6 +80,8 @@ class HybridTacticalBrain:
         student_policy: Optional[DistilledStudentPolicy] = None,
         student_min_confidence: float = 0.78,
         playbook_store: Optional[StagePlaybookStore] = None,
+        diagnostic_dir: Optional[Path] = None,
+        max_wait_frames: int = 12,
     ):
         self.profile = profile
         self.backend_url = backend_url.rstrip("/") if backend_url else None
@@ -87,6 +92,15 @@ class HybridTacticalBrain:
         self.student_policy = student_policy
         self.student_min_confidence = float(student_min_confidence)
         self.playbook_store = playbook_store or StagePlaybookStore()
+        # P0 Unified Final Safety Gate validating EVERY proposal from FSM, Student & Backend (TASK-055)
+        # Cổng kiểm duyệt cuối chung cho mọi đề xuất từ FSM, Student và Backend
+        self.safety_gate = FinalActionSafetyGate(
+            strict_evidence_mode=True,
+            consistency_frames_required=2,
+            max_wait_frames=max_wait_frames,
+            jitter_px=6.0,
+            diagnostic_dir=diagnostic_dir,
+        )
 
         self._last_potion_ts = 0.0
         self._last_mana_flask_ts = 0.0
@@ -306,7 +320,7 @@ class HybridTacticalBrain:
             )
 
         # 2. Distilled Local Student Policy (<0.5ms CPU) with DAgger uncertainty escalation
-        # Mô hình Student đã chưng cất (<0.5ms trên CPU); khi độ tự tin thấp sẽ chuyển lên Teacher VLM (DAgger)
+        # Mô hình Student đã chưng cất (<0.5ms trên CPU); mọi đề xuất ĐỀU đi qua cổng kiểm duyệt P0 trước khi trả về
         student_uncertain = False
         if (
             self.student_policy is not None
@@ -323,7 +337,7 @@ class HybridTacticalBrain:
                         self._skill_cursor += 1
                     self.student_hits += 1
                     self._last_state = telemetry.detected_state
-                    return self._remember(grounded)
+                    return self._finalize(grounded, telemetry, frame)
             student_uncertain = True
             self.dagger_escalations += 1
 
@@ -348,11 +362,29 @@ class HybridTacticalBrain:
             self._last_vlm_ts = now
             remote_action = self._query_backend_decide(telemetry, frame)
             if remote_action is not None:
-                return self._remember(remote_action)
+                return self._finalize(remote_action, telemetry, frame)
 
-        # 3. Tier-1 Fast Reflex Policy FSM (offline / between VLM ticks)
-        # Máy trạng thái phản xạ nhanh Tầng 1 (hoạt động mượt ngay cả khi ngoại tuyến)
-        return self._remember(self._tier1_fsm_decision(telemetry, now))
+        # 4. Tier-1 Fast Reflex Policy FSM (offline / between VLM ticks) — routed through P0 FinalActionSafetyGate!
+        # Máy trạng thái phản xạ nhanh Tầng 1 — mọi đề xuất đều qua cổng kiểm duyệt cuối P0
+        return self._finalize(self._tier1_fsm_decision(telemetry, now), telemetry, frame)
+
+    def _finalize(
+        self,
+        action: AgentAction,
+        telemetry: HudTelemetry,
+        frame: Optional[Image.Image] = None,
+    ) -> AgentAction:
+        """Pass ANY proposed action (FSM / Student / Backend) through the unified P0 Safety Gate before returning.
+        Đưa mọi đề xuất hành động qua cổng kiểm duyệt cuối P0 trước khi trả về thực thi.
+        """
+        validated = self.safety_gate.validate(
+            action,
+            telemetry,
+            frame=frame,
+            point_checker=Tier1VisionPerception.is_playfield_point_walkable,
+            is_poe2=(self.profile.genre == "POE2_ARPG"),
+        )
+        return self._remember(validated)
 
     def _web_news_reader_decision(self, telemetry: HudTelemetry) -> AgentAction:
         """Vision-guided human-paced news reading FSM (browse feed -> click article -> scroll read -> Alt+Left back).
@@ -491,6 +523,7 @@ class HybridTacticalBrain:
     def _tier1_fsm_decision(self, telemetry: HudTelemetry, now: float) -> AgentAction:
         w, h = telemetry.screen_width, telemetry.screen_height
         cx, cy = w // 2, h // 2
+        is_poe2 = self.profile.genre == "POE2_ARPG"
         th = self.profile.thresholds
 
         if telemetry.is_loading:
@@ -619,22 +652,19 @@ class HybridTacticalBrain:
                 decision_source="tier1_reflex",
             )
 
-        # Anti-stuck recovery (WASD directional dodge on PoE 2, curved click + Space on click-to-move)
+        # Anti-stuck recovery
+        # Với PoE 2 (TASK-055 P0/P3): KHÔNG xoay góc mù frame_index*1.1 — chuyển sang đợi/định vị lại!
         if telemetry.is_stuck:
-            ang = (telemetry.frame_index * 1.1) % (2.0 * math.pi)
-            if is_wasd:
-                esc_keys = self._vector_to_wasd(math.cos(ang), math.sin(ang)) + [self.profile.hotkeys.get("evade", "space")]
+            if is_poe2:
                 return AgentAction(
-                    action="key_combo",
+                    action="wait",
                     state=GameState.NAVIGATION.value,
-                    x=cx,
-                    y=cy,
-                    combo_keys=esc_keys,
-                    hold_ms=180,
-                    reason=f"PoE2 WASD Anti-stuck: dodging {'+'.join(esc_keys)} around terrain obstacle",
-                    confidence=0.85,
-                    decision_source="tier1_reflex",
+                    hold_ms=160,
+                    reason="PoE2 Safe Navigation: stalled without verified alternate path — holding for relocalization/replan",
+                    confidence=0.95,
+                    decision_source="safety_guard",
                 )
+            ang = (telemetry.frame_index * 1.1) % (2.0 * math.pi)
             ux = max(40, min(w - 40, int(cx + math.cos(ang) * w * 0.24)))
             uy = max(40, min(h - 40, int(cy + math.sin(ang) * h * 0.24)))
             return AgentAction(
@@ -650,11 +680,17 @@ class HybridTacticalBrain:
                 decision_source="tier1_reflex",
             )
 
-        # Minimap heading vector navigation (WASD 8-direction in PoE 2, or click-to-move vector in Diablo IV)
+        # Minimap heading vector navigation (WASD 8-direction in PoE 2, or verified click-to-move point!)
+        # Dùng đúng điểm verified_move_xy đã kiểm hành lang + vùng jitter (hoặc phép chiếu bảo toàn tỉ lệ từ (0.50W, 0.47H))
         if telemetry.minimap_heading is not None:
             vx, vy = telemetry.minimap_heading
-            nx = max(40, min(w - 40, int(round(cx + vx * w * 0.28))))
-            ny = max(40, min(h - 40, int(round(cy + vy * h * 0.28))))
+            if is_poe2 and telemetry.verified_move_xy is not None:
+                nx, ny = telemetry.verified_move_xy
+            elif is_poe2:
+                nx, ny = project_heading_to_playfield(vx, vy, w, h, step_fraction_min_dim=0.28)
+            else:
+                nx = max(40, min(w - 40, int(round(cx + vx * w * 0.28))))
+                ny = max(40, min(h - 40, int(round(cy + vy * h * 0.28))))
             if is_wasd:
                 wasd_keys = self._vector_to_wasd(vx, vy)
                 if wasd_keys:
@@ -676,29 +712,26 @@ class HybridTacticalBrain:
                 y=ny,
                 button="left",
                 hold_ms=300,
-                reason=f"Navigating along minimap vector ({vx:+.2f},{vy:+.2f}) -> ({nx},{ny})",
+                reason=f"Navigating along verified minimap vector ({vx:+.2f},{vy:+.2f}) -> ({nx},{ny})",
                 confidence=0.87,
                 decision_source="tier1_reflex",
             )
 
-        # Gentle open-field patrol sweep (WASD in PoE 2 or curved mouse sweep in click-to-move)
+        # No verified heading: for PoE 2 NEVER emit blind frame_index*0.35 patrol drift! Hold & wait for evidence (P0).
+        if is_poe2:
+            return AgentAction(
+                action="wait",
+                state=GameState.WAIT_TARGET.value if telemetry.target_status in ("WAIT_TARGET", "NO_TARGET") else GameState.NAVIGATION.value,
+                hold_ms=160,
+                reason=f"PoE2 Safe Navigation: no verified corridor/target (loc={telemetry.localization_status}, target={telemetry.target_status}) — holding",
+                confidence=0.96,
+                decision_source="safety_guard",
+            )
+
+        # Gentle open-field patrol sweep (non-PoE2 fallback)
         ang = (telemetry.frame_index * 0.35) % (2.0 * math.pi)
         px = max(50, min(w - 50, int(cx + math.cos(ang) * w * 0.20)))
         py = max(50, min(h - 50, int(cy + math.sin(ang) * h * 0.16)))
-        if is_wasd:
-            patrol_keys = self._vector_to_wasd(math.cos(ang), math.sin(ang))
-            if patrol_keys:
-                return AgentAction(
-                    action="key_combo",
-                    state=GameState.NAVIGATION.value,
-                    x=px,
-                    y=py,
-                    combo_keys=patrol_keys,
-                    hold_ms=220,
-                    reason=f"PoE2 WASD sweep patrol -> {'+'.join(patrol_keys)}",
-                    confidence=0.76,
-                    decision_source="tier1_reflex",
-                )
         return AgentAction(
             action="hold_move",
             state=GameState.NAVIGATION.value,

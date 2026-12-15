@@ -32,6 +32,8 @@ class GameState(str, Enum):
     LOADING = "LOADING"
     DEAD = "DEAD"
     CAPTCHA_HOLD = "CAPTCHA_HOLD"
+    WAIT_TARGET = "WAIT_TARGET"
+    PAUSE_REVIEW = "PAUSE_REVIEW"
     WEB_FEED = "WEB_FEED"
     WEB_ARTICLE = "WEB_ARTICLE"
 
@@ -101,6 +103,25 @@ class HudTelemetry:
     is_dead: bool = False
     hp_delta: float = 0.0
     incoming_threat: Optional[Tuple[int, int, float]] = None
+    # P0–P3 Evidence-Gated Localization, Target Disambiguation & Verified Corridor Telemetry (TASK-055)
+    # Thông số định vị tương đối, ứng viên mục tiêu riêng biệt, tên khu/nhiệm vụ OCR & điểm đi đã xác minh an toàn
+    zone_name: str = ""
+    zone_confidence: float = 0.0
+    quest_step: str = ""
+    quest_confidence: float = 0.0
+    map_session_id: str = ""
+    player_minimap_xy: Optional[Tuple[float, float]] = None
+    player_grid_xy: Optional[Tuple[float, float]] = None
+    localization_status: str = "OK"  # OK | UNKNOWN | LOST_MINIMAP | RELOCALIZE | AMBIGUOUS
+    map_candidates: List[Dict[str, Any]] = field(default_factory=list)
+    selected_target_id: Optional[str] = None
+    target_status: str = "LOCKED"  # LOCKED | WAIT_TARGET | NO_TARGET | NONE | REACHED
+    verified_move_xy: Optional[Tuple[int, int]] = None
+    verified_move_jitter_px: float = 6.0
+    tab_overlay_open: bool = False
+    checkpoints_modal_open: bool = False
+    pause_menu_open: bool = False
+    debug_meta: Dict[str, Any] = field(default_factory=dict)
 
     def to_api_dict(self) -> Dict[str, Any]:
         """Serialize compact payload for Backend `/api/v1/agent/decide` / Chuẩn hóa JSON gửi Backend."""
@@ -121,6 +142,20 @@ class HudTelemetry:
             "is_dead": self.is_dead,
             "hp_delta": round(self.hp_delta, 1),
             "incoming_threat": list(self.incoming_threat) if self.incoming_threat else None,
+            "zone_name": self.zone_name,
+            "zone_confidence": round(self.zone_confidence, 2),
+            "quest_step": self.quest_step,
+            "map_session_id": self.map_session_id,
+            "player_minimap_xy": list(self.player_minimap_xy) if self.player_minimap_xy else None,
+            "player_grid_xy": list(self.player_grid_xy) if self.player_grid_xy else None,
+            "localization_status": self.localization_status,
+            "map_candidates": list(self.map_candidates[:8]),
+            "selected_target_id": self.selected_target_id,
+            "target_status": self.target_status,
+            "verified_move_xy": list(self.verified_move_xy) if self.verified_move_xy else None,
+            "tab_overlay_open": self.tab_overlay_open,
+            "checkpoints_modal_open": self.checkpoints_modal_open,
+            "pause_menu_open": self.pause_menu_open,
         }
 
 

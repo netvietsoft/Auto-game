@@ -2,6 +2,19 @@
 ======================================================================
 *Tự động cập nhật mỗi khi hoàn thành task hoặc chu kỳ vận hành*
 
+### 🕒 [2026-12-15 16:55] - TRIỂN KHAI KIẾN TRÚC ĐIỀU HƯỚNG AN TOÀN THEO BẰNG CHỨNG P0–P4 & VÁ TRIỆT ĐỂ 7 CA ĐỐI CHIẾU NGOẠI TUYẾN (TASK-055 — 33/33 PASS)
+- **Căn cứ kỹ thuật**: Bám sát hồ sơ đối chiếu mã nguồn (`a529b96`) và bản thiết kế 5 hạng mục **P0 → P4** (chỉ kiểm chứng ngoại tuyến trên ảnh/mô phỏng khép kín, không gửi lệnh OS vào game).
+- **Hạng mục đã triển khai**:
+  - **Module lõi `apps/windows-agent/nextai_agent/navigation_engine.py`**:
+    - `P0`: `FinalActionSafetyGate` kiểm duyệt mọi đề xuất từ FSM/Student/Backend, chặn đề xuất mù ở mọi nhãn state, yêu cầu `>=2` khung nhất quán sau mất dữ liệu/chuyển cảnh, chuyển `PAUSE_REVIEW` + lưu ảnh/JSON chẩn đoán; `watchdog.py` không restart phiên dừng chủ động (`EXIT_INTENTIONAL_PAUSE = 2`).
+    - `P1`: `MinimapRelativeLocalizer` tách 4 hệ tọa độ (`desktop`, `playfield`, `minimap_crop`, `map_grid`), tách cụm liên thông 8 hướng (`extract_connected_clusters`) khử sai lệch `23.8 px` kéo tâm nhân vật về phía cổng, đo dịch chuyển địa hình `m - d` (`estimate_terrain_shift_px`), trả `UNKNOWN` khi mất dấu (không bịa tâm ảnh).
+    - `P2`: `TargetDisambiguator` trả `WAIT_TARGET` khi có `>= 2` cổng giống nhau; `ZoneProgressTracker` chỉ xác nhận hoàn thành chặng khi tên khu đến hoặc bước nhiệm vụ thay đổi nhất quán sau chuyển cảnh.
+    - `P3`: `OccupancyGridPlanner` (lưới 3 trạng thái `UNKNOWN`/`FREE_VERIFIED`/`BLOCKED`, mở rộng vật cản theo bán kính nhân vật, A* vượt tường chữ U / cầu hẹp / ngõ cụt + phát hiện lặp A–B–A–B), `project_heading_to_playfield()` bảo toàn tỉ lệ góc, `verify_corridor_and_endpoint_walkable()` kiểm hành lang + điểm cuối + vòng `±6px` jitter.
+  - **Đồng bộ toàn tuyến**: `models.py`, `perception.py` (bỏ fallback Diablo IV, sửa Tab overlay `>=3` dòng chữ vàng, loại bỏ thiên vị Đông-Bắc & trọng số `0.25` ô chặn), `tactical_brain.py`, `student_policy.py`, `agent_runner.py`, `Backend/server/src/controllers/agentController.js`.
+  - **Kiểm thử P4 & Báo cáo**: Tạo `tests/test_p0_p4_safe_navigation_suite.py` (12 test phủ toàn bộ 7 ca 1280×720 + P0–P4) & `Report/22_PoE2_P0_P4_Evidence_Gated_Safe_Navigation_Audit_Fix.md`.
+- **Kết quả kiểm thử**: **33/33 Windows Agent PASS** + **10/10 macOS Agent PASS (`0 FAILED`)**.
+- **Trạng thái**: `DONE` — Đẩy lên nhánh `feat/ai-game-agent-hybrid`.
+
 ### 🕒 [2026-12-15 16:33] - VÁ LỖI VƯỢT CẦU GỖ SANG BESIEGED ENCAMPMENT & CHỐNG CHÉM GIÓ SAU KHI ĐÓNG MODAL (21/21 PASS)
 - **Nguyên nhân gốc bắt được từ ảnh 3 phút (`seg01_t120s.png`)**:
   1. Biểu tượng cổng chuyển khu vực `Besieged Encampment` trên minimap 4K có màu đồng-đất (`mean_rgb=[118,68,60]`) nằm dưới ngưỡng vàng-cam cũ (`r>145, r-b>82`), đồng thời `_compute_poe2_minimap_corridor()` chỉ dùng `obj_vec` khi `preferred_heading is None`, và `poe2_pro_player_worker.py` ép quay Đông (`vx < 0.25`) khi `quiet_nav_streak >= 8`.

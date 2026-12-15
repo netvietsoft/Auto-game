@@ -585,9 +585,43 @@ function computeTacticalDecision(payload) {
     };
   }
 
+  // P0 Safety Gate for PoE 2: NEVER propose blind spin/patrol when minimap/localization/target is missing or ambiguous (TASK-055)
+  const locStatus = String(hud.localization_status || 'OK').toUpperCase();
+  const targetStatus = String(hud.target_status || 'LOCKED').toUpperCase();
+  const hudBlocked = Boolean(hud.tab_overlay_open || hud.checkpoints_modal_open || hud.pause_menu_open);
+
+  if (isPoe2 && (hudBlocked || locStatus !== 'OK' || targetStatus === 'WAIT_TARGET' || targetStatus === 'NO_TARGET')) {
+    return {
+      state: targetStatus === 'WAIT_TARGET' ? 'WAIT_TARGET' : 'NAVIGATION',
+      action: 'wait',
+      key: null,
+      x: null,
+      y: null,
+      button: null,
+      hold_ms: 160,
+      reason: `PoE2 P0 Safety Gate: holding (loc=${locStatus}, target=${targetStatus}, hudBlocked=${hudBlocked})`,
+      confidence: 0.96,
+      safety_hold: false
+    };
+  }
+
   // 6. Anti-Stuck maneuver if character stopped moving
-  // Ưu tiên 6: Xử lý kẹt vật cản
+  // Ưu tiên 6: Xử lý kẹt vật cản (PoE 2: dừng đợi định vị lại thay vì xoay góc mù!)
   if (isStuck) {
+    if (isPoe2) {
+      return {
+        state: 'NAVIGATION',
+        action: 'wait',
+        key: null,
+        x: null,
+        y: null,
+        button: null,
+        hold_ms: 160,
+        reason: 'PoE2 P0/P3 Safe Navigation: stalled — holding for relocalization/A* replan instead of blind spin',
+        confidence: 0.95,
+        safety_hold: false
+      };
+    }
     const angle = ((Date.now() / 1000) % 6.283);
     const ux = clampInt(cx + Math.cos(angle) * screenW * 0.22, 40, screenW - 40);
     const uy = clampInt(cy + Math.sin(angle) * screenH * 0.22, 40, screenH - 40);
@@ -605,11 +639,23 @@ function computeTacticalDecision(payload) {
     };
   }
 
-  // 7. Follow minimap path vector (Groktimus navigation pattern)
+  // 7. Follow verified minimap path vector (aspect-preserving projection or verified_move_xy for PoE 2)
   // Ưu tiên 7: Di chuyển theo vector dẫn đường trên minimap
   if (minimapVec && (Math.abs(minimapVec[0]) > 0.08 || Math.abs(minimapVec[1]) > 0.08)) {
-    const nx = clampInt(cx + minimapVec[0] * screenW * 0.28, 40, screenW - 40);
-    const ny = clampInt(cy + minimapVec[1] * screenH * 0.28, 40, screenH - 40);
+    let nx;
+    let ny;
+    if (isPoe2 && Array.isArray(hud.verified_move_xy) && hud.verified_move_xy.length >= 2) {
+      nx = clampInt(Number(hud.verified_move_xy[0]), 40, screenW - 40);
+      ny = clampInt(Number(hud.verified_move_xy[1]), 40, screenH - 40);
+    } else if (isPoe2) {
+      const mag = Math.hypot(minimapVec[0], minimapVec[1]) || 1;
+      const baseR = Math.min(screenW, screenH) * 0.28;
+      nx = clampInt(screenW * 0.5 + (minimapVec[0] / mag) * baseR, 60, screenW - 60);
+      ny = clampInt(screenH * 0.47 + (minimapVec[1] / mag) * baseR, 60, Math.round(screenH * 0.78));
+    } else {
+      nx = clampInt(cx + minimapVec[0] * screenW * 0.28, 40, screenW - 40);
+      ny = clampInt(cy + minimapVec[1] * screenH * 0.28, 40, screenH - 40);
+    }
     return {
       state: 'NAVIGATION',
       action: 'hold_move',
@@ -624,7 +670,23 @@ function computeTacticalDecision(payload) {
     };
   }
 
-  // 8. Default patrol drift forward-right
+  // 8. For PoE 2 NEVER drift blindly when no verified heading exists; hold cleanly (P0)!
+  if (isPoe2) {
+    return {
+      state: 'WAIT_TARGET',
+      action: 'wait',
+      key: null,
+      x: null,
+      y: null,
+      button: null,
+      hold_ms: 160,
+      reason: 'PoE2 P0 Safe Navigation: no verified minimap heading — holding instead of blind patrol drift',
+      confidence: 0.96,
+      safety_hold: false
+    };
+  }
+
+  // 8b. Default patrol drift forward-right (non-PoE2 fallback)
   const px = clampInt(cx + screenW * 0.16, 40, screenW - 40);
   const py = clampInt(cy - screenH * 0.08, 40, screenH - 40);
   return {

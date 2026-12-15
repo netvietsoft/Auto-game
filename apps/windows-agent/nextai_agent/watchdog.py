@@ -201,6 +201,14 @@ class AgentWatchdog:
                 if not stalled and last_returncode == 0:
                     self.events.append({"t": round(time.time(), 1), "event": "WORKER_COMPLETED_OK", "pid": proc.pid})
                     break
+                # P0 Rule: NEVER auto-restart a session that intentionally stopped/paused for human review!
+                # Luật P0: Tuyệt đối không khởi động lại phiên đã chủ động dừng hoặc chuyển sang PAUSE_REVIEW.
+                hb_after = read_heartbeat(self.heartbeat_path) or {}
+                hb_status = str(hb_after.get("status") or "").lower()
+                if last_returncode == 2 or hb_status in ("paused_review", "user_stopped", "completed_goal", "stopped"):
+                    stop_reason = f"INTENTIONAL_STOP({hb_status or f'rc={last_returncode}'})"
+                    self.events.append({"t": round(time.time(), 1), "event": "WORKER_INTENTIONAL_STOP_NO_RESTART", "pid": proc.pid, "reason": stop_reason})
+                    break
 
                 # Worker crashed or stalled -> restart if budget remains
                 self.restarts += 1
