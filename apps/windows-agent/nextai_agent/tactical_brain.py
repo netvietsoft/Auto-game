@@ -88,6 +88,10 @@ class HybridTacticalBrain:
         self._recent_actions: List[Dict[str, Any]] = []
         self._autoclick_idx = 0
         self._skill_cursor = 0
+        self._web_phase = "FEED_SCROLL"  # FEED_SCROLL | FEED_PICK | ARTICLE_WAIT | READ_ARTICLE | BACK_WAIT
+        self._web_scrolls_in_article = 0
+        self._web_articles_read = 0
+        self._web_clicked_spots: List[tuple[int, int]] = []
         self.backend_calls = 0
         self.backend_successes = 0
 
@@ -117,6 +121,11 @@ class HybridTacticalBrain:
                     safety_hold=True,
                 )
             )
+
+        # Web News Reader Mode (Desktop Browser Vision + Bezier Click + Smooth Scroll + Alt+Left Back)
+        # Chế độ AI Đọc Báo Tự Động (Thị giác thuần ảnh + Chuột Bézier + Cuộn trang mượt + Quay lại Alt+Left)
+        if self.profile.genre == "WEB_NEWS_READER":
+            return self._remember(self._web_news_reader_decision(telemetry))
 
         # Classic Auto-Click Compatibility Mode / Chế độ Auto-Click tương thích ngược
         if self.profile.genre == "UTILITY_AUTOCLICK" and self.profile.autoclick_points:
@@ -203,6 +212,137 @@ class HybridTacticalBrain:
         # 3. Tier-1 Fast Reflex Policy FSM (offline / between VLM ticks)
         # Máy trạng thái phản xạ nhanh Tầng 1 (hoạt động mượt ngay cả khi ngoại tuyến)
         return self._remember(self._tier1_fsm_decision(telemetry, now))
+
+    def _web_news_reader_decision(self, telemetry: HudTelemetry) -> AgentAction:
+        """Vision-guided human-paced news reading FSM (browse feed -> click article -> scroll read -> Alt+Left back).
+        Máy trạng thái đọc báo tự nhiên theo thị giác (lướt trang chủ -> chọn bài -> cuộn đọc -> Alt+Left quay lại).
+        """
+        w, h = telemetry.screen_width, telemetry.screen_height
+        read_x = int(w * 0.42)
+        read_y = int(h * 0.50)
+
+        if telemetry.is_loading:
+            return AgentAction(
+                action="wait",
+                state=GameState.LOADING.value,
+                x=read_x,
+                y=read_y,
+                hold_ms=450,
+                reason="Page loading — waiting for news layout to render",
+                confidence=0.92,
+                decision_source="tier1_reflex",
+            )
+
+        if self._web_phase == "FEED_SCROLL":
+            self._web_phase = "FEED_PICK"
+            clicks = -3 if self._web_articles_read == 0 else -5
+            return AgentAction(
+                action="scroll",
+                state=GameState.WEB_FEED.value,
+                x=read_x,
+                y=read_y,
+                scroll_delta=clicks,
+                hold_ms=140,
+                reason=f"Browsing news feed: smooth scroll ({clicks}) to surface next headlines",
+                confidence=0.90,
+                decision_source="tier1_reflex",
+            )
+
+        if self._web_phase == "FEED_PICK":
+            # Choose a visually detected article card not recently clicked
+            chosen = None
+            for card in telemetry.loot_items:
+                if all(math.hypot(card.x - px, card.y - py) >= 95.0 for (px, py) in self._web_clicked_spots[-4:]):
+                    chosen = card
+                    break
+            if chosen is None and telemetry.loot_items:
+                chosen = telemetry.loot_items[self._web_articles_read % len(telemetry.loot_items)]
+
+            if chosen is not None:
+                self._web_clicked_spots.append((chosen.x, chosen.y))
+                self._web_phase = "ARTICLE_WAIT"
+                self._web_scrolls_in_article = 0
+                return AgentAction(
+                    action="move_click",
+                    state=GameState.WEB_FEED.value,
+                    x=chosen.x,
+                    y=chosen.y,
+                    button="left",
+                    hold_ms=75,
+                    reason=f"Opening visually detected article #{self._web_articles_read + 1} at ({chosen.x},{chosen.y})",
+                    confidence=chosen.confidence,
+                    decision_source="tier1_reflex",
+                )
+
+            # No visible article card yet -> scroll further down feed
+            return AgentAction(
+                action="scroll",
+                state=GameState.WEB_FEED.value,
+                x=read_x,
+                y=read_y,
+                scroll_delta=-4,
+                hold_ms=140,
+                reason="Scanning lower news feed for visible article thumbnails",
+                confidence=0.82,
+                decision_source="tier1_reflex",
+            )
+
+        if self._web_phase == "ARTICLE_WAIT":
+            self._web_phase = "READ_ARTICLE"
+            return AgentAction(
+                action="wait",
+                state=GameState.WEB_ARTICLE.value,
+                x=read_x,
+                y=read_y,
+                hold_ms=450,
+                reason="Waiting briefly for opened news article to finish rendering",
+                confidence=0.90,
+                decision_source="tier1_reflex",
+            )
+
+        if self._web_phase == "READ_ARTICLE":
+            max_scrolls = int(self.profile.thresholds.get("article_scroll_steps", 4.0))
+            reached_bottom = self._web_scrolls_in_article >= 1 and telemetry.motion_delta < 1.1
+            if reached_bottom or self._web_scrolls_in_article >= max_scrolls:
+                self._web_articles_read += 1
+                self._web_phase = "BACK_WAIT"
+                return AgentAction(
+                    action="key_combo",
+                    state=GameState.WEB_ARTICLE.value,
+                    x=read_x,
+                    y=read_y,
+                    combo_keys=["alt", "left"],
+                    hold_ms=70,
+                    reason=f"Finished article #{self._web_articles_read} — pressing Alt+Left back to news homepage",
+                    confidence=0.94,
+                    decision_source="tier1_reflex",
+                )
+
+            self._web_scrolls_in_article += 1
+            return AgentAction(
+                action="scroll",
+                state=GameState.WEB_ARTICLE.value,
+                x=read_x,
+                y=read_y,
+                scroll_delta=-4,
+                hold_ms=160,
+                reason=f"Reading article #{self._web_articles_read + 1}: smooth scroll {self._web_scrolls_in_article}/{max_scrolls}",
+                confidence=0.92,
+                decision_source="tier1_reflex",
+            )
+
+        # BACK_WAIT -> pause 1 cycle so homepage settles before scrolling to next article
+        self._web_phase = "FEED_SCROLL"
+        return AgentAction(
+            action="wait",
+            state=GameState.WEB_FEED.value,
+            x=read_x,
+            y=read_y,
+            hold_ms=450,
+            reason="Back on news feed — preparing to browse next article",
+            confidence=0.88,
+            decision_source="tier1_reflex",
+        )
 
     def _tier1_fsm_decision(self, telemetry: HudTelemetry, now: float) -> AgentAction:
         w, h = telemetry.screen_width, telemetry.screen_height

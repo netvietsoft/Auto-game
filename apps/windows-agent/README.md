@@ -36,6 +36,9 @@ python -B -m nextai_agent --mode replay --profile diablo4_livestream_replay `
 
 # 4. Chế độ Auto-Click cổ điển (tương thích ngược, đã nâng cấp chuột mượt Bézier)
 .\run_agent.ps1 -Mode autoclick -Profile classic_autoclick -ShowUI
+
+# 5. Chế độ AI Đọc Báo Tự Động (an toàn để test chuột Bézier + cuộn trang + Alt+Left trên Edge/Chrome)
+.\run_agent.ps1 -Mode live -Profile web_news_reader -Fps 0.65 -ShowUI -NoBackend
 ```
 
 ## 3. Chạy bộ kiểm thử

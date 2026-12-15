@@ -59,6 +59,18 @@ const BUILTIN_GAME_PROFILES = [
     default_hotkeys: {
       kill_switch: 'f8'
     }
+  },
+  {
+    profile_id: 'web_news_reader',
+    name: 'AI Web News Reader (Desktop Vision + Bezier + Wheel Scroll)',
+    genre: 'WEB_NEWS_READER',
+    platform: 'windows',
+    description:
+      'Safe live desktop demo profile: visually detects news article cards on a browser page, clicks with smooth Cubic Bezier trajectories, scrolls naturally with Win32 mouse wheel, and returns with Alt+Left.',
+    default_hotkeys: {
+      kill_switch: 'f8',
+      emergency_stop: 'f9'
+    }
   }
 ];
 

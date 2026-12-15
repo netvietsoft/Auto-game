@@ -32,6 +32,8 @@ class GameState(str, Enum):
     LOADING = "LOADING"
     DEAD = "DEAD"
     CAPTCHA_HOLD = "CAPTCHA_HOLD"
+    WEB_FEED = "WEB_FEED"
+    WEB_ARTICLE = "WEB_ARTICLE"
 
 
 @dataclass(frozen=True)
@@ -120,13 +122,15 @@ class AgentAction:
     Lệnh điều khiển chuột/phím phát ra từ Tầng 1 Phản xạ hoặc Tầng 2 Vision-LLM.
     """
 
-    action: str  # move_click | hold_move | hold_attack | key_tap | aim_and_key | wait | pause_human
+    action: str  # move_click | hold_move | hold_attack | key_tap | aim_and_key | scroll | key_combo | wait | pause_human
     state: str = "NAVIGATION"
     x: Optional[int] = None
     y: Optional[int] = None
     key: Optional[str] = None
     button: Optional[str] = None  # "left" | "right" | None
     hold_ms: int = 80
+    scroll_delta: int = 0
+    combo_keys: List[str] = field(default_factory=list)
     reason: str = ""
     confidence: float = 0.85
     decision_source: str = "tier1_reflex"  # tier1_reflex | backend_tactical | cloud_vlm | safety_guard | autoclick

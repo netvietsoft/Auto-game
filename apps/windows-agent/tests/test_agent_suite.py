@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 AGENT_ROOT = Path(__file__).resolve().parents[1]
@@ -249,6 +250,53 @@ class WindowsHybridAgentTests(unittest.TestCase):
                     if r["action"]["x"] is not None
                 }
                 self.assertGreaterEqual(len(coords), 3, f"Expected dynamic moving target coordinates, got {coords}")
+
+    def test_09_web_news_reader_vision_scroll_and_alt_left_combo(self) -> None:
+        """Verify WEB_NEWS_READER profile detects colorful article cards, scrolls, clicks, and presses Alt+Left."""
+        prof = load_game_profile("web_news_reader")
+        self.assertEqual(prof.genre, "WEB_NEWS_READER")
+
+        # Synthesize a clean white news page with two colorful photographic article thumbnails
+        img = Image.new("RGB", (1280, 720), (248, 249, 250))
+        arr = np.asarray(img, dtype=np.uint8).copy()
+        rng = np.random.default_rng(7)
+        # Card 1 thumbnail inside editorial ROI
+        arr[220:360, 220:440] = rng.integers(10, 245, size=(140, 220, 3), dtype=np.uint8)
+        # Card 2 thumbnail further down
+        arr[420:550, 220:440] = rng.integers(15, 240, size=(130, 220, 3), dtype=np.uint8)
+        page_img = Image.fromarray(arr, mode="RGB")
+
+        perc = Tier1VisionPerception(prof)
+        tel = perc.analyze(page_img, frame_index=0)
+        self.assertEqual(tel.detected_state, GameState.WEB_FEED)
+        self.assertGreaterEqual(len(tel.loot_items), 1, "Should detect at least 1 news article card visually")
+
+        brain = HybridTacticalBrain(prof, backend_url=None, enable_backend_vlm=False)
+        ctrl = Win32InputController(dry_run=True)
+
+        # Cycle 1: feed scroll -> Cycle 2: move_click on detected card -> Cycle 3: wait -> Cycles 4..7: read scrolls -> Cycle 8: Alt+Left back
+        a1 = brain.decide(tel)
+        self.assertEqual(a1.action, "scroll")
+        self.assertLess(a1.scroll_delta, 0)
+        ctrl.scroll_wheel(a1.scroll_delta)
+
+        a2 = brain.decide(tel)
+        self.assertEqual(a2.action, "move_click")
+        self.assertIsNotNone(a2.x)
+        self.assertIsNotNone(a2.y)
+
+        a3 = brain.decide(tel)
+        self.assertEqual(a3.action, "wait")
+
+        # Simulate 4 reading scrolls then expect Alt+Left back
+        for _ in range(4):
+            ar = brain.decide(tel)
+            self.assertEqual(ar.action, "scroll")
+        a_back = brain.decide(tel)
+        self.assertEqual(a_back.action, "key_combo")
+        self.assertEqual(a_back.combo_keys, ["alt", "left"])
+        self.assertTrue(ctrl.key_combo(a_back.combo_keys))
+        self.assertEqual(ctrl.os_events_sent, 0)
 
 
 if __name__ == "__main__":

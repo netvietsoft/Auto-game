@@ -2,6 +2,17 @@
 ======================================================================
 *Tự động cập nhật mỗi khi hoàn thành task hoặc chu kỳ vận hành*
 
+### 🕒 [2026-12-15 08:35] - KIỂM THỬ LIVE THỰC TẾ TRÊN DESKTOP VỚI CHẾ ĐỘ AI ĐỌC BÁO (`web_news_reader`)
+- **Mục tiêu**: Kiểm chứng trực tiếp động cơ Win32 `SendInput` (chuột cong Bézier, cuộn trang `MOUSEEVENTF_WHEEL`, tổ hợp phím `Alt+Left`), `FocusGuard`, DPI 1:1 và bảng `Actions` Cyber Neon trên tác vụ đọc báo thực tế (`VnExpress`) trước khi đưa vào game.
+- **Nâng cấp bổ sung**:
+  - `win32_input.py`: Thêm `MOUSEEVENTF_WHEEL` (`scroll_wheel`), `key_combo` (`Alt+Left` với `KEYEVENTF_EXTENDEDKEY`), chuẩn hóa DPI (`SetProcessDpiAwareness(2)`), `sync_cursor_from_os()`, lọc bỏ popup nhỏ `< 500x350` & chọn cửa sổ lớn nhất trong `FocusGuard` + `activate_target_window()`.
+  - `perception.py` & `tactical_brain.py`: Thêm bộ thị giác thuần ảnh phát hiện thẻ bài báo trong vùng nội dung chính (`WEB_NEWS_READER`) tránh sidebar quảng cáo, cùng vòng lặp tự lướt trang chủ -> chọn bài -> cuộn đọc 4 đoạn -> `Alt+Left` quay lại -> chọn bài kế tiếp.
+  - Tạo profile `apps/windows-agent/profiles/web_news_reader.json` và bổ sung vào `Backend/server/src/controllers/agentController.js`.
+- **Kết quả kiểm thử thực tế (100% GREEN)**:
+  - Live Desktop Test trên Chrome (`VnExpress`): **12 hành động thật, 155 sự kiện Win32 OS thật, 0 lỗi**, tự động mở bài 1 (*"Tổng Bí thư, Chủ tịch nước đề xuất ba định hướng chiến lược với G20 và các đối tác"*), cuộn đọc 4 đoạn (`motion_delta` 33–64), bấm `Alt+Left` quay lại trang chủ, lướt tiếp và bấm mở bài 2 (`tp-hcm-tiep-thu-moi-y-kien-de-hoan-chinh-he-thong-kpi`).
+  - Hồi quy Python Unit Suite: **9/9 PASS** (`3.781s`); Backend Integration Suite: **24/24 PASS** (`0 FAILED`).
+- **Trạng thái**: `DONE` — Đã xác thực bằng ảnh chụp thật (`live_news_reader_actions_proof.png`) và log JSON.
+
 ### 🕒 [2026-12-14 20:15] - HOÀN TẤT NÂNG CẤP HYBRID 2-TIER AI GAME AGENT CHO PC & BACKEND VISION GATEWAY (TASK-046)
 - **Mục tiêu**: Nâng cấp nền tảng Auto-Click cố định tọa độ lên **AI Game Agent lai 2 tầng (Approach A)** điều khiển chuột & bàn phím động theo thị giác màn hình thời gian thực, rút ra từ phân tích video livestream 3 giờ Diablo IV (`Groktimus`).
 - **Hạng mục đã triển khai trên nhánh `feat/ai-game-agent-hybrid`**:

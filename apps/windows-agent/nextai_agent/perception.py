@@ -47,6 +47,9 @@ class Tier1VisionPerception:
         arr = np.asarray(rgb, dtype=np.uint8)
         h, w, _ = arr.shape
 
+        if self.profile.genre == "WEB_NEWS_READER":
+            return self._analyze_web_news_page(rgb, arr, frame_index, t0)
+
         # 1. Global luminance & inter-frame motion delta (loading / anti-stuck)
         # Độ sáng tổng thể và độ lệch chuyển động giữa 2 khung hình (tải cảnh / chống kẹt)
         thumb = np.asarray(rgb.resize((160, 90), Image.Resampling.BILINEAR), dtype=np.float32)
@@ -384,3 +387,93 @@ class Tier1VisionPerception:
             if all(math.hypot(cand.x - k.x, cand.y - k.y) >= min_dist_px for k in kept):
                 kept.append(cand)
         return kept
+
+    def _analyze_web_news_page(
+        self,
+        rgb: Image.Image,
+        arr: np.ndarray,
+        frame_index: int,
+        t0: float,
+    ) -> HudTelemetry:
+        """Pure-vision detector for web news feeds & articles (no DOM/browser extension required).
+        Bộ thị giác thuần ảnh cho trang báo điện tử: phát hiện thẻ bài báo/ảnh đại diện và độ cuộn trang.
+        """
+        h, w, _ = arr.shape
+        cx, cy = w / 2.0, h / 2.0
+
+        thumb = np.asarray(rgb.resize((160, 90), Image.Resampling.BILINEAR), dtype=np.float32)
+        mean_luma = float(thumb.mean())
+        motion_delta = float(np.mean(np.abs(thumb - self._prev_thumb))) if self._prev_thumb is not None else 6.0
+        self._prev_thumb = thumb
+
+        is_loading = mean_luma < 10.0 or (mean_luma > 250.0 and float(thumb.std()) < 4.0)
+        stuck_thresh = self.profile.thresholds.get("stuck_motion_delta", 1.1)
+        stuck_limit = int(self.profile.thresholds.get("stuck_frames_limit", 2.0))
+        if not is_loading and motion_delta < stuck_thresh:
+            self._low_motion_streak += 1
+        else:
+            self._low_motion_streak = 0
+        is_stuck = self._low_motion_streak >= stuck_limit
+
+        # Detect rich photographic article thumbnail cards strictly inside editorial content ROI
+        # Quét các khối ảnh thumbnail bài báo giàu chi tiết trong vùng nội dung chính (tránh thanh tab/quảng cáo)
+        pf, px0, py0 = self._crop_arr(arr, self.profile.playfield_roi)
+        pf_h, pf_w, _ = pf.shape
+        cards: List[DetectedTarget] = []
+
+        if not is_loading and pf_h >= 60 and pf_w >= 80:
+            gy_cells, gx_cells = 8, 10
+            ch = max(1, pf_h // gy_cells)
+            cw = max(1, pf_w // gx_cells)
+            for gy in range(gy_cells):
+                for gx in range(gx_cells):
+                    tile = pf[gy * ch:(gy + 1) * ch, gx * cw:(gx + 1) * cw]
+                    if tile.size == 0:
+                        continue
+                    t_f = tile.astype(np.float32)
+                    std_val = float(t_f.std())
+                    sat = float(np.mean(np.max(t_f, axis=2) - np.min(t_f, axis=2)))
+                    # Photographic article thumbnails have both strong texture variance and color richness
+                    if std_val >= 24.0 and sat >= 14.0:
+                        tx = int(px0 + (gx + 0.5) * cw)
+                        ty = int(py0 + (gy + 0.5) * ch)
+                        conf = round(min(0.96, 0.58 + (std_val / 120.0) + (sat / 180.0)), 2)
+                        cards.append(
+                            DetectedTarget(
+                                kind="article_card",
+                                x=tx,
+                                y=ty,
+                                width=cw,
+                                height=ch,
+                                confidence=conf,
+                                label="news_article_card",
+                                distance_to_center=round(math.hypot(tx - cx, ty - cy), 1),
+                            )
+                        )
+
+        merged = self._dedup_targets(cards, min_dist_px=130.0)
+        # Prefer natural top-to-bottom reading order
+        merged.sort(key=lambda t: (t.y // 90, t.x))
+
+        state = GameState.LOADING if is_loading else GameState.WEB_FEED
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        return HudTelemetry(
+            frame_index=frame_index,
+            screen_width=w,
+            screen_height=h,
+            hp_pct=100.0,
+            resource_pct=100.0,
+            ready_skills=[],
+            enemies=[],
+            loot_items=merged[:6],
+            minimap_heading=None,
+            motion_delta=round(motion_delta, 2),
+            mean_luma=round(mean_luma, 1),
+            is_stuck=is_stuck,
+            is_loading=is_loading,
+            is_modal_open=False,
+            detected_state=state,
+            captcha_detected=False,
+            ocr_text="",
+            perception_ms=round(elapsed_ms, 2),
+        )

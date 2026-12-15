@@ -38,7 +38,7 @@ KEYBOARD_ROWS: List[List[Tuple[str, str]]] = [
     [("tab", "Tab"), ("q", "Q"), ("w", "W"), ("e", "E"), ("r", "R"), ("t", "T"), ("y", "Y"), ("u", "U"), ("i", "I"), ("o", "O"), ("p", "P")],
     [("a", "A"), ("s", "S"), ("d", "D"), ("f", "F"), ("g", "G"), ("h", "H"), ("j", "J"), ("k", "K"), ("l", "L"), ("enter", "Ent")],
     [("shift", "Shf"), ("z", "Z"), ("x", "X"), ("c", "C"), ("v", "V"), ("b", "B"), ("n", "N"), ("m", "M"), ("space", "Space")],
-    [("ctrl", "Ctrl"), ("alt", "Alt"), ("f8", "F8"), ("f9", "F9")],
+    [("ctrl", "Ctrl"), ("alt", "Alt"), ("left", "Left"), ("pagedown", "PgDn"), ("f8", "F8"), ("f9", "F9")],
 ]
 
 
@@ -104,8 +104,11 @@ def render_actions_snapshot_png(
     # Virtual Keyboard
     draw.text((px0 + 16, py0 + 102), "KEYBOARD", fill=TEXT_MUTED)
     active_set = {k.lower() for k in snapshot.active_keys}
-    if snapshot.last_action and snapshot.last_action.key:
-        active_set.add(snapshot.last_action.key.lower())
+    if snapshot.last_action:
+        if snapshot.last_action.key:
+            active_set.add(snapshot.last_action.key.lower())
+        for ck in snapshot.last_action.combo_keys:
+            active_set.add(ck.lower())
 
     ky = py0 + 120
     for row in KEYBOARD_ROWS:
@@ -185,7 +188,7 @@ class ActionsTelemetryWindow:
         self.root = tk.Tk()
         self.root.title(title)
         self.root.configure(bg=BG_DARK)
-        self.root.geometry("400x600")
+        self.root.geometry("400x600+1490+80")
         self.root.resizable(False, False)
         if topmost:
             self.root.attributes("-topmost", True)
@@ -294,8 +297,11 @@ class ActionsTelemetryWindow:
         )
 
         active_set = {k.lower() for k in snap.active_keys}
-        if snap.last_action and snap.last_action.key:
-            active_set.add(snap.last_action.key.lower())
+        if snap.last_action:
+            if snap.last_action.key:
+                active_set.add(snap.last_action.key.lower())
+            for ck in snap.last_action.combo_keys:
+                active_set.add(ck.lower())
         for key_id, widget in self._key_widgets.items():
             if key_id in active_set:
                 widget.config(bg=CYAN, fg=BG_DARK)

@@ -42,16 +42,18 @@ class WindowsGameAgentRunner:
         self.profile = profile
         self.mode = mode.lower()
         self.dry_run = self.mode == "replay"
-        self.target_fps = max(1.0, float(target_fps))
+        self.target_fps = max(0.2, float(target_fps))
 
         self.focus_guard = FocusGuard(
             process_names=profile.target_process_names,
             title_keywords=profile.window_title_keywords,
             allow_any_window=allow_any_window or self.dry_run,
+            require_both=(profile.genre == "WEB_NEWS_READER"),
         )
         self.takeover = HumanTakeoverMonitor(
             toggle_hotkey=profile.hotkeys.get("kill_switch", "f8"),
             emergency_hotkey=profile.hotkeys.get("emergency_stop", "f9"),
+            mouse_override_px=float(profile.thresholds.get("mouse_override_px", 55.0)),
         )
         self.controller = Win32InputController(dry_run=self.dry_run, takeover_monitor=self.takeover)
         self.perception = Tier1VisionPerception(profile)
@@ -82,8 +84,12 @@ class WindowsGameAgentRunner:
             return
         if self.control_mode == ControlMode.AI_CONTROLLING:
             self.controller.release_all()
+            self.takeover.reset_ai_cursor()
             self.control_mode = ControlMode.HUMAN_CONTROL
         else:
+            self.focus_guard.activate_target_window()
+            self.takeover.reset_ai_cursor()
+            self.controller.sync_cursor_from_os()
             self.control_mode = ControlMode.AI_CONTROLLING
 
     def request_stop(self) -> None:
@@ -108,6 +114,16 @@ class WindowsGameAgentRunner:
 
         if action.action == "key_tap" and action.key:
             self.controller.key_press(action.key, hold_ms=action.hold_ms)
+            return
+
+        if action.action == "key_combo" and action.combo_keys:
+            self.controller.key_combo(action.combo_keys, hold_ms=action.hold_ms)
+            return
+
+        if action.action == "scroll" and action.scroll_delta != 0:
+            if action.x is not None and action.y is not None:
+                self.controller.move_smooth(action.x, action.y, jitter_px=12.0)
+            self.controller.scroll_wheel(action.scroll_delta)
             return
 
         if action.action == "aim_and_key" and action.x is not None and action.y is not None and action.key:
@@ -267,15 +283,31 @@ class WindowsGameAgentRunner:
             rp.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         return report
 
-    def run_live(self, start_active: bool = False, max_cycles: Optional[int] = None) -> Dict[str, Any]:
-        """Run real-time PC game automation loop with FocusGuard, F8/F9 Kill-Switch & Human Takeover.
-        Chạy vòng lặp tự động chơi game PC trực tiếp với FocusGuard, phím tắt F8/F9 và tự nhường quyền người dùng.
+    def run_live(
+        self,
+        start_active: bool = False,
+        max_cycles: Optional[int] = None,
+        report_out: Optional[Path] = None,
+        preview_png_out: Optional[Path] = None,
+    ) -> Dict[str, Any]:
+        """Run real-time PC automation loop with FocusGuard, F8/F9 Kill-Switch & Human Takeover.
+        Chạy vòng lặp tự động hóa PC trực tiếp với FocusGuard, phím tắt F8/F9 và tự nhường quyền người dùng.
         """
         capture = LiveWindowCapture(crop_roi=self.profile.viewport_crop)
         self.control_mode = ControlMode.AI_CONTROLLING if start_active else ControlMode.HUMAN_CONTROL
         frame_interval = 1.0 / self.target_fps
         cycles = 0
         t0 = time.monotonic()
+        action_log: List[Dict[str, Any]] = []
+        best_preview: Optional[tuple[Image.Image, ActionTelemetrySnapshot]] = None
+        synced_once = False
+        unfocused_cycles = 0
+        last_fg_title = ""
+
+        if start_active:
+            # Ensure target game/browser window has foreground focus (instead of Tkinter Actions overlay)
+            self.focus_guard.activate_target_window()
+            time.sleep(0.25)
 
         try:
             while not self._stop_requested and self.mission_guard.can_continue():
@@ -293,58 +325,79 @@ class WindowsGameAgentRunner:
                     self.toggle_control_mode()
                 if hk["human_moved_mouse"] and self.control_mode == ControlMode.AI_CONTROLLING:
                     self.controller.release_all()
+                    self.takeover.reset_ai_cursor()
                     self.control_mode = ControlMode.HUMAN_CONTROL
 
-                # 2. Check FocusGuard — only act when target game window is foreground
+                # 2. Check FocusGuard — only act when target window is foreground
                 focused, win_info = self.focus_guard.is_target_foreground()
+                last_fg_title = str(win_info.get("title") or "")
+                if not focused and self.control_mode == ControlMode.AI_CONTROLLING:
+                    unfocused_cycles += 1
                 rect = win_info["rect"]
                 self.controller.set_viewport(rect[0], rect[1], rect[2], rect[3])
+                if focused and self.control_mode == ControlMode.AI_CONTROLLING and not synced_once:
+                    self.controller.sync_cursor_from_os()
+                    synced_once = True
 
                 last_action: Optional[AgentAction] = None
                 hp_pct, res_pct, enemies_n, loot_n = 100.0, 100.0, 0, 0
                 heading = None
                 gstate = GameState.UNKNOWN
                 p_ms = 0.0
+                captured_img: Optional[Image.Image] = None
 
                 if focused and self.control_mode == ControlMode.AI_CONTROLLING:
                     try:
-                        img = capture.grab(rect)
-                        tel = self.perception.analyze(img, frame_index=cycles)
+                        captured_img = capture.grab(rect)
+                        tel = self.perception.analyze(captured_img, frame_index=cycles)
                         hp_pct, res_pct = tel.hp_pct, tel.resource_pct
                         enemies_n, loot_n = len(tel.enemies), len(tel.loot_items)
                         heading, gstate, p_ms = tel.minimap_heading, tel.detected_state, tel.perception_ms
 
-                        last_action = self.brain.decide(tel, frame=img)
+                        last_action = self.brain.decide(tel, frame=captured_img)
                         self.execute_action(last_action)
                         self.mission_guard.record_success()
+                        action_log.append({
+                            "cycle": cycles,
+                            "window_title": str(win_info.get("title") or "")[:90],
+                            "state": gstate.value,
+                            "detected_cards": loot_n,
+                            "motion_delta": tel.motion_delta,
+                            "action": last_action.to_dict(),
+                            "os_events_total": self.controller.os_events_sent,
+                        })
                     except Exception as exc:
                         self.mission_guard.record_error(str(exc))
 
-                # 3. Update live Groktimus-style Actions UI
+                # 3. Build telemetry snapshot & update live Groktimus-style Actions UI
+                c_state = self.controller.get_telemetry_state()
+                snap = ActionTelemetrySnapshot(
+                    timestamp=time.time(),
+                    control_mode=self.control_mode,
+                    game_state=gstate,
+                    hp_pct=hp_pct,
+                    resource_pct=res_pct,
+                    enemies_count=enemies_n,
+                    loot_count=loot_n,
+                    minimap_heading=heading,
+                    mouse_x=int(c_state["mouse_x"]),
+                    mouse_y=int(c_state["mouse_y"]),
+                    mouse_trail=list(c_state["mouse_trail"]),
+                    left_down=bool(c_state["left_down"]),
+                    right_down=bool(c_state["right_down"]),
+                    active_keys=list(c_state["active_keys"]),
+                    last_action=last_action,
+                    fps=round(cycles / max(0.05, time.monotonic() - t0), 1),
+                    perception_ms=p_ms,
+                    actions_executed=self.mission_guard.actions_completed,
+                    screen_width=rect[2],
+                    screen_height=rect[3],
+                )
+                if captured_img is not None and last_action is not None:
+                    if best_preview is None or last_action.action in ("move_click", "scroll", "key_combo"):
+                        best_preview = (captured_img.copy(), snap)
+
                 if self.ui is not None:
-                    c_state = self.controller.get_telemetry_state()
-                    snap = ActionTelemetrySnapshot(
-                        timestamp=time.time(),
-                        control_mode=self.control_mode,
-                        game_state=gstate,
-                        hp_pct=hp_pct,
-                        resource_pct=res_pct,
-                        enemies_count=enemies_n,
-                        loot_count=loot_n,
-                        minimap_heading=heading,
-                        mouse_x=int(c_state["mouse_x"]),
-                        mouse_y=int(c_state["mouse_y"]),
-                        mouse_trail=list(c_state["mouse_trail"]),
-                        left_down=bool(c_state["left_down"]),
-                        right_down=bool(c_state["right_down"]),
-                        active_keys=list(c_state["active_keys"]),
-                        last_action=last_action,
-                        fps=round(cycles / max(0.05, time.monotonic() - t0), 1),
-                        perception_ms=p_ms,
-                        actions_executed=self.mission_guard.actions_completed,
-                        screen_width=rect[2],
-                        screen_height=rect[3],
-                    )
                     self.ui.update_snapshot(snap)
 
                 sleep_s = frame_interval - (time.monotonic() - tick_start)
@@ -355,12 +408,29 @@ class WindowsGameAgentRunner:
             if self.ui is not None:
                 self.ui.close()
 
-        return {
+        preview_saved: Optional[str] = None
+        if preview_png_out is not None and best_preview is not None:
+            saved_p = render_actions_snapshot_png(best_preview[1], preview_png_out, game_frame=best_preview[0])
+            preview_saved = str(saved_p)
+
+        report: Dict[str, Any] = {
             "ok": True,
             "mode": self.mode.upper(),
+            "profile_id": self.profile.profile_id,
             "cycles": cycles,
             "actions_executed": self.mission_guard.actions_completed,
+            "os_events_sent": self.controller.os_events_sent,
+            "unfocused_cycles": unfocused_cycles,
+            "last_foreground_title": last_fg_title,
+            "final_control_mode": self.control_mode.value,
             "errors": self.mission_guard.total_errors,
             "halted_reason": self.mission_guard.halted_reason,
             "duration_s": round(time.monotonic() - t0, 2),
+            "preview_png": preview_saved,
+            "action_log": action_log,
         }
+        if report_out is not None:
+            rp = Path(report_out)
+            rp.parent.mkdir(parents=True, exist_ok=True)
+            rp.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        return report

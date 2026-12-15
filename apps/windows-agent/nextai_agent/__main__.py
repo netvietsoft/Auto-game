@@ -30,7 +30,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--fps", type=float, default=2.0, help="Replay decode FPS or live loop FPS")
     parser.add_argument("--start-sec", type=float, default=0.0, help="Start timestamp in seconds for MP4 replay")
     parser.add_argument("--duration-sec", type=float, default=None, help="Clip duration in seconds for MP4 replay")
-    parser.add_argument("--max-frames", type=int, default=40, help="Maximum frames to evaluate in replay mode")
+    parser.add_argument("--max-frames", type=int, default=None, help="Maximum frames/cycles to run (replay default: 40, live default: unlimited)")
     parser.add_argument("--backend-url", default="http://127.0.0.1:6000/api/v1", help="NextAI Backend Vision Gateway URL")
     parser.add_argument("--no-backend", action="store_true", help="Run 100% offline Tier-1 CV without Backend API")
     parser.add_argument("--backend-mode", choices=("auto", "offline_tactical"), default="auto")
@@ -69,12 +69,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             fps=args.fps,
             start_sec=args.start_sec,
             duration_sec=args.duration_sec,
-            max_frames=args.max_frames,
+            max_frames=args.max_frames if args.max_frames is not None else 40,
             report_out=Path(args.report_out) if args.report_out else None,
             preview_png_out=Path(args.preview_png_out) if args.preview_png_out else None,
         )
     else:
-        res = runner.run_live(start_active=bool(args.start_active))
+        res = runner.run_live(
+            start_active=bool(args.start_active),
+            max_cycles=args.max_frames,
+            report_out=Path(args.report_out) if args.report_out else None,
+            preview_png_out=Path(args.preview_png_out) if args.preview_png_out else None,
+        )
 
     print(json.dumps(res, indent=2, ensure_ascii=False))
     return 0 if res.get("ok") else 1
