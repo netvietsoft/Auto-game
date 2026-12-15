@@ -71,6 +71,34 @@ const BUILTIN_GAME_PROFILES = [
       kill_switch: 'f8',
       emergency_stop: 'f9'
     }
+  },
+  {
+    profile_id: 'macos_arpg_farm',
+    name: 'macOS ARPG / MMORPG Dynamic Farm (Quartz CGEvent + Retina 2x)',
+    genre: 'PC_ARPG',
+    platform: 'macos',
+    description:
+      'Native macOS Hybrid 2-Tier ARPG farming profile using Apple Quartz CoreGraphics CGEvent, Retina 2x logical-point normalization, Q/Space survival, 1-4 skills, and L/R resource-aware attacks.',
+    default_hotkeys: {
+      potion: 'q',
+      evade: 'space',
+      skills: ['1', '2', '3', '4'],
+      kill_switch: 'f8',
+      emergency_stop: 'f9'
+    }
+  },
+  {
+    profile_id: 'macos_web_news_reader',
+    name: 'macOS AI Web News Reader (Safari / Chrome / Arc — Quartz + Cmd+Left)',
+    genre: 'WEB_NEWS_READER',
+    platform: 'macos',
+    description:
+      'Native macOS vision news reader using Quartz Bezier mouse curves, CGEvent smooth wheel scrolling, Retina 2x normalization, and Cmd+Left browser navigation.',
+    default_hotkeys: {
+      back_combo: 'cmd+left',
+      kill_switch: 'f8',
+      emergency_stop: 'f9'
+    }
   }
 ];
 

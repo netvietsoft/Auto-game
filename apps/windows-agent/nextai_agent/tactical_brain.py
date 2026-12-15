@@ -306,14 +306,17 @@ class HybridTacticalBrain:
             if reached_bottom or self._web_scrolls_in_article >= max_scrolls:
                 self._web_articles_read += 1
                 self._web_phase = "BACK_WAIT"
+                back_raw = self.profile.hotkeys.get("back_combo", "alt+left")
+                back_keys = [k.strip().lower() for k in back_raw.split("+") if k.strip()] or ["alt", "left"]
+                back_label = "+".join(k.capitalize() for k in back_keys)
                 return AgentAction(
                     action="key_combo",
                     state=GameState.WEB_ARTICLE.value,
                     x=read_x,
                     y=read_y,
-                    combo_keys=["alt", "left"],
+                    combo_keys=back_keys,
                     hold_ms=70,
-                    reason=f"Finished article #{self._web_articles_read} — pressing Alt+Left back to news homepage",
+                    reason=f"Finished article #{self._web_articles_read} — pressing {back_label} back to news homepage",
                     confidence=0.94,
                     decision_source="tier1_reflex",
                 )

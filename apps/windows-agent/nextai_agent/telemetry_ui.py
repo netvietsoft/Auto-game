@@ -38,7 +38,7 @@ KEYBOARD_ROWS: List[List[Tuple[str, str]]] = [
     [("tab", "Tab"), ("q", "Q"), ("w", "W"), ("e", "E"), ("r", "R"), ("t", "T"), ("y", "Y"), ("u", "U"), ("i", "I"), ("o", "O"), ("p", "P")],
     [("a", "A"), ("s", "S"), ("d", "D"), ("f", "F"), ("g", "G"), ("h", "H"), ("j", "J"), ("k", "K"), ("l", "L"), ("enter", "Ent")],
     [("shift", "Shf"), ("z", "Z"), ("x", "X"), ("c", "C"), ("v", "V"), ("b", "B"), ("n", "N"), ("m", "M"), ("space", "Space")],
-    [("ctrl", "Ctrl"), ("alt", "Alt"), ("left", "Left"), ("pagedown", "PgDn"), ("f8", "F8"), ("f9", "F9")],
+    [("ctrl", "Ctrl"), ("alt", "Alt"), ("cmd", "Cmd"), ("left", "Left"), ("pagedown", "PgDn"), ("f8", "F8"), ("f9", "F9")],
 ]
 
 
@@ -188,7 +188,9 @@ class ActionsTelemetryWindow:
         self.root = tk.Tk()
         self.root.title(title)
         self.root.configure(bg=BG_DARK)
-        self.root.geometry("400x600+1490+80")
+        sw = max(800, int(self.root.winfo_screenwidth() or 1440))
+        x_pos = max(20, sw - 420)
+        self.root.geometry(f"400x600+{x_pos}+64")
         self.root.resizable(False, False)
         if topmost:
             self.root.attributes("-topmost", True)

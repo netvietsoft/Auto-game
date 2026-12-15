@@ -1,0 +1,24 @@
+{
+  "profile_id": "macos_classic_autoclick",
+  "name": "macOS Classic Auto-Click (Multi-Point Quartz Bezier Mode)",
+  "genre": "UTILITY_AUTOCLICK",
+  "target_process_names": [],
+  "window_title_keywords": [],
+  "resource_color": "green",
+  "goal": "Backward-compatible single or multi-point auto-clicker on macOS upgraded with Quartz Cubic Bezier curves and biological jitter.",
+  "rois": {
+    "viewport_crop": [0.0, 0.0, 1.0, 1.0]
+  },
+  "hotkeys": {
+    "kill_switch": "f8",
+    "emergency_stop": "f9"
+  },
+  "thresholds": {
+    "mouse_override_px": 55.0
+  },
+  "autoclick_points": [
+    { "label": "Target 1", "x_norm": 0.45, "y_norm": 0.50, "button": "left", "hold_ms": 50 },
+    { "label": "Target 2", "x_norm": 0.55, "y_norm": 0.48, "button": "left", "hold_ms": 50 },
+    { "label": "Target 3", "x_norm": 0.50, "y_norm": 0.58, "button": "right", "hold_ms": 60 }
+  ]
+}

@@ -2,6 +2,18 @@
 ======================================================================
 *Tự động cập nhật mỗi khi hoàn thành task hoặc chu kỳ vận hành*
 
+### 🕒 [2026-12-15 09:20] - PHÁT TRIỂN PHIÊN BẢN MACOS CHO HYBRID 2-TIER AI GAME & DESKTOP AGENT (TASK-047)
+- **Mục tiêu**: Mở rộng kiến trúc *"Một bộ não — Nhiều cơ thể"* sang **macOS 13–15 (Apple Silicon M1–M4 & Intel x86_64)** dùng Quartz CoreGraphics `CGEvent` thuần.
+- **Hạng mục đã triển khai trên nhánh `feat/ai-game-agent-hybrid`**:
+  - `apps/macos-agent/nextai_macos/`: `macos_permissions.py` (`AXIsProcessTrusted` + `CGPreflightScreenCaptureAccess` + mở System Settings), `macos_input.py` (Apple Carbon ANSI `CGKeyCode`, `CGEvent` chuột cong Bézier / cuộn mượt / `CGEventSetFlags` cho `Cmd+Left`, `MacOSFocusGuard` lọc popup `<500x350`, `MacOSHumanTakeoverMonitor` `F8`/`F9` + di chuột tay), `macos_capture.py` (`screencapture -x -R` + chuẩn hóa Retina `2x -> 1x` logical points), `macos_runner.py`, `core_loader.py`, `__main__.py`.
+  - 4 hồ sơ macOS (`macos_web_news_reader.json`, `macos_arpg_farm.json`, `macos_classic_autoclick.json`, `macos_diablo4_replay.json`), đồng bộ Backend `GET /api/v1/agent/profiles`.
+  - Bộ script cài đặt/chạy/đóng gói chuẩn Unix `LF` (bảo vệ qua `.gitattributes`): `install_macos.sh`, `run_agent.sh`, `build_macos_app.sh` (xuất `NextAI AutoPlay Agent.app` kèm `Info.plist` TCC usage descriptions), `README.md` và đặc tả `Report/14_AI_Game_Agent_macOS_Spec.md`.
+- **Kết quả kiểm thử (41/41 PASS)**:
+  - macOS Suite (`apps/macos-agent/tests/test_macos_agent_suite.py`): **8/8 PASS** (`4.792s`) — xác thực `CGKeyCode`, Mock Quartz `CGEvent` (`Cmd+Left` flags `0x100000`), Retina `2x->1x`, `FocusGuard`, `F8`/`F9`, chuẩn `LF` của `.sh` và Dry-Run Replay.
+  - Windows Regression Suite: **9/9 PASS** (`0.621s`); Backend Integration Suite: **24/24 PASS** (`0 FAILED`).
+  - macOS CLI E2E Dry-Run Replay (`part_009.mp4`, 20 frames kết nối Backend Port 6000): `ok=True`, `avg_perception_ms=18.28ms`, `backend_calls=8/8`, `os_events_sent=0`.
+- **Ghi chú minh bạch**: Chạy thực tế `CGEventPost` & xin quyền TCC thật cần thực hiện trên máy Mac vật lý (host hiện tại là Windows `DEV3`).
+
 ### 🕒 [2026-12-15 08:35] - KIỂM THỬ LIVE THỰC TẾ TRÊN DESKTOP VỚI CHẾ ĐỘ AI ĐỌC BÁO (`web_news_reader`)
 - **Mục tiêu**: Kiểm chứng trực tiếp động cơ Win32 `SendInput` (chuột cong Bézier, cuộn trang `MOUSEEVENTF_WHEEL`, tổ hợp phím `Alt+Left`), `FocusGuard`, DPI 1:1 và bảng `Actions` Cyber Neon trên tác vụ đọc báo thực tế (`VnExpress`) trước khi đưa vào game.
 - **Nâng cấp bổ sung**:

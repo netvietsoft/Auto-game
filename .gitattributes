@@ -1,0 +1,5 @@
+# Enforce Unix LF line endings for macOS/Linux shell scripts & plist manifests
+# Đảm bảo xuống dòng LF cho script macOS/Linux để tránh lỗi /usr/bin/env bash\r trên Mac
+*.sh text eol=lf
+*.plist text eol=lf
+*.command text eol=lf

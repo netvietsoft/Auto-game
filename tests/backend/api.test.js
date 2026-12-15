@@ -370,6 +370,8 @@ async function runTests() {
     assert.ok(Array.isArray(res.body.data));
     assert.ok(res.body.data.some(p => p.profile_id === 'diablo4_arpg_farm'));
     assert.ok(res.body.data.some(p => p.profile_id === 'classic_autoclick'));
+    assert.ok(res.body.data.some(p => p.profile_id === 'macos_arpg_farm' && p.platform === 'macos'));
+    assert.ok(res.body.data.some(p => p.profile_id === 'macos_web_news_reader' && p.platform === 'macos'));
   });
 
   // 20. AI Agent Decide — Low HP triggers Q potion

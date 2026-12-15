@@ -1,0 +1,47 @@
+{
+  "profile_id": "macos_web_news_reader",
+  "name": "macOS AI Web News Reader (Safari / Chrome / Arc — Pure Vision + Quartz Bezier + Cmd+Left)",
+  "genre": "WEB_NEWS_READER",
+  "target_process_names": [
+    "Safari",
+    "Google Chrome",
+    "Arc",
+    "Brave Browser",
+    "Microsoft Edge",
+    "Firefox"
+  ],
+  "window_title_keywords": [
+    "vnexpress",
+    "tuổi trẻ",
+    "tuoitre",
+    "dân trí",
+    "dantri",
+    "thanh niên",
+    "vietnamnet",
+    "báo",
+    "tin tức",
+    "news"
+  ],
+  "rois": {
+    "viewport_crop": [0.0, 0.0, 1.0, 1.0],
+    "hp_orb": [0.0, 0.0, 0.05, 0.05],
+    "resource_orb": [0.95, 0.0, 1.0, 0.05],
+    "boss_bar": [0.3, 0.0, 0.7, 0.05],
+    "playfield": [0.12, 0.22, 0.68, 0.84],
+    "minimap": [0.85, 0.0, 1.0, 0.1]
+  },
+  "resource_color": "green",
+  "skill_slots": {},
+  "hotkeys": {
+    "back_combo": "cmd+left",
+    "kill_switch": "f8",
+    "emergency_stop": "f9"
+  },
+  "thresholds": {
+    "article_scroll_steps": 4,
+    "stuck_motion_delta": 1.1,
+    "stuck_frames_limit": 2,
+    "mouse_override_px": 75
+  },
+  "goal": "Browse Vietnamese news feed naturally on macOS Safari/Chrome/Arc, click visually detected article cards with smooth Quartz Bezier curves, scroll down smoothly, and navigate back with Cmd+Left."
+}
