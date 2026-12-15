@@ -63,6 +63,24 @@ apps/android/
 ./gradlew test
 ```
 
+### C. Chạy nhanh khi kéo repo sang máy Mac (`apps/macos-agent/`)
+Xem ghi chú đầy đủ tại [MACOS_NOTE.md](MACOS_NOTE.md) và [apps/macos-agent/README.md](apps/macos-agent/README.md):
+
+```bash
+cd apps/macos-agent
+chmod +x install_macos.sh run_agent.sh build_macos_app.sh
+./install_macos.sh
+
+# 1. Mở nhanh System Settings để cấp quyền Accessibility & Screen Recording
+./run_agent.sh --mode check-permissions --open-settings
+
+# 2. Chạy thử Live đọc báo trên Safari / Chrome / Arc (F8 bật/tạm dừng, F9 dừng hẳn)
+./run_agent.sh --mode live --profile macos_web_news_reader --fps 0.65 --ui --no-backend
+
+# 3. Đóng gói app bấm chạy trực tiếp (.app)
+./build_macos_app.sh
+```
+
 ---
 
 ## 4. BẢN ĐỒ TÀI LIỆU QUAN TRỌNG (DOCUMENTATION MAP)
