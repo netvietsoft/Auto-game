@@ -54,7 +54,7 @@ class WindowsGameAgentRunner:
             process_names=profile.target_process_names,
             title_keywords=profile.window_title_keywords,
             allow_any_window=allow_any_window or self.dry_run,
-            require_both=(profile.genre == "WEB_NEWS_READER"),
+            require_both=bool(profile.target_process_names and profile.window_title_keywords),
         )
         self.takeover = HumanTakeoverMonitor(
             toggle_hotkey=profile.hotkeys.get("kill_switch", "f8"),

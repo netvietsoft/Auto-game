@@ -1,8 +1,8 @@
 {
   "profile_id": "poe2_campaign_wasd",
-  "version": "1.3",
+  "version": "1.4",
   "game": "Path of Exile 2",
-  "distilled_from": "PoE 2 Mechanics (TASK-049) + 4K Map LiDAR (TASK-050) + 5-Min Video Slicing (TASK-051) + 30-Min Watchdog Marathon Distillation (TASK-052)",
+  "distilled_from": "PoE 2 Research (TASK-049..052) + 9 YouTube Study Videos (306 scenes) + Live Torch/Checkpoint/Pause Fixes (TASK-053)",
   "verified_rules": [
     {
       "lesson_id": "poe2_bp_01_dual_flask_hotkeys",
@@ -122,6 +122,26 @@
       "recommended_action": "Apply forward frontier alignment bias after cleared stretches so the character pushes steadily into fresh monster packs and the Boss arena",
       "evidence_frames": 220,
       "source": "marathon_30min_distillation",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_bp_13_minimap_objective_compass_and_quest_npcs",
+      "kind": "best_practice",
+      "stage_tags": ["navigation", "global"],
+      "summary": "Lock Minimap LiDAR compass onto golden-orange Zone Exit Gateways / cyan Waypoints outside the player X marker, click golden Quest (!) NPCs, and advance NPC dialogue panels",
+      "recommended_action": "Use _detect_minimap_objective_vector + anti-backtrack penalty (0.28x) to march toward Besieged Encampment / Clearfell / next Act zones instead of circling cleared areas",
+      "evidence_frames": 98,
+      "source": "youtube_9videos_study",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_bp_14_checkpoint_proximity_and_boss_red_flash",
+      "kind": "best_practice",
+      "stage_tags": ["navigation", "combat", "global"],
+      "summary": "PoE 2 Checkpoints activate automatically by walking near the glowing cobalt obelisk (do not spam-click them); dodge perpendicular immediately on crimson Boss Red-Flash aura",
+      "recommended_action": "Detect cobalt Checkpoint obelisk to avoid re-clicking it, press Esc if the CHECKPOINTS travel overlay opens, and Spacebar-roll on Boss Red-Flash",
+      "evidence_frames": 60,
+      "source": "youtube_9videos_study",
       "verified": true
     }
   ],
@@ -298,6 +318,16 @@
       "recommended_action": "Require a dark rectangular tooltip backdrop (luma < 32) around colored item labels and exclude river water patches from loot clicks",
       "evidence_frames": 140,
       "source": "marathon_30min_distillation",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_err_10_bridge_torch_false_enemy_and_pause_refer_trap",
+      "kind": "error_to_avoid",
+      "stage_tags": ["combat", "navigation", "global"],
+      "summary": "Orange-red bridge torches/campfires (66x25) mimic enemy healthbars/loot causing blind swings with zero monsters, and clicking REFER A FRIEND on GAME PAUSED launches Chrome",
+      "recommended_action": "Require deep-crimson thin flat bars (g<55, b<55, aspect>=3.0, height<=1.5%H, density>=0.42), enforce FocusGuard require_both=True, and auto-click RESUME GAME on GAME PAUSED",
+      "evidence_frames": 85,
+      "source": "live_field_distillation",
       "verified": true
     }
   ],

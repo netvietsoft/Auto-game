@@ -66,15 +66,25 @@ class KeepAwakeGuard:
 
 
 def write_heartbeat(heartbeat_path: Path, payload: Dict[str, Any]) -> None:
-    """Atomically write worker heartbeat telemetry JSON for Watchdog liveness checks.
-    Ghi tệp nhịp tim JSON nguyên tử để Watchdog kiểm tra tiến trình còn hoạt động hay bị treo.
+    """Atomically write worker heartbeat telemetry JSON with Windows sharing-lock retry.
+    Ghi tệp nhịp tim JSON nguyên tử có cơ chế thử lại an toàn khi Windows khóa đọc đồng thời.
     """
     heartbeat_path.parent.mkdir(parents=True, exist_ok=True)
     enriched = dict(payload)
     enriched["updated_epoch"] = round(time.time(), 3)
+    text = json.dumps(enriched, indent=2, ensure_ascii=False)
     tmp_path = heartbeat_path.with_suffix(".tmp")
-    tmp_path.write_text(json.dumps(enriched, indent=2, ensure_ascii=False), encoding="utf-8")
-    tmp_path.replace(heartbeat_path)
+    for attempt in range(5):
+        try:
+            tmp_path.write_text(text, encoding="utf-8")
+            tmp_path.replace(heartbeat_path)
+            return
+        except OSError:
+            time.sleep(0.025 * (attempt + 1))
+    try:
+        heartbeat_path.write_text(text, encoding="utf-8")
+    except OSError:
+        pass
 
 
 def read_heartbeat(heartbeat_path: Path) -> Optional[Dict[str, Any]]:

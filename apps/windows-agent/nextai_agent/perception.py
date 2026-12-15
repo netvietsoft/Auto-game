@@ -263,13 +263,18 @@ class Tier1VisionPerception:
             pr = pf[:, :, 0].astype(np.int16)
             pg = pf[:, :, 1].astype(np.int16)
             pb = pf[:, :, 2].astype(np.int16)
-            red_mask = ((pr - np.maximum(pg, pb)) > 58) & (pr > 110) & (pg < 85) & (pb < 85)
+            if self.profile.genre == "POE2_ARPG":
+                # Strict deep-crimson mask rejects orange-yellow bridge torches, campfires & fire reflections (TASK-053)
+                red_mask = ((pr - np.maximum(pg, pb)) > 72) & (pr > 115) & (pg < 55) & (pb < 55)
+            else:
+                red_mask = ((pr - np.maximum(pg, pb)) > 58) & (pr > 110) & (pg < 85) & (pb < 85)
 
             # Downsample into a coarse 16x10 cell grid and require true horizontal healthbar geometry
-            # Chia lưới 16x10 và kiểm tra tỷ lệ ngang (width >= 10px, width/height >= 2.0) để loại bỏ biểu tượng HUD tròn/vuông
+            # Chia lưới 16x10 và kiểm tra hình học thanh máu phẳng ngang (loại bỏ ngọn đuốc lửa, biểu tượng HUD)
             gy_cells, gx_cells = 10, 16
             cell_h = max(1, pf_h // gy_cells)
             cell_w = max(1, pf_w // gx_cells)
+            max_bar_h = max(10, int(h * 0.015)) if self.profile.genre == "POE2_ARPG" else cell_h
             for gy in range(gy_cells):
                 for gx in range(gx_cells):
                     sub = red_mask[gy * cell_h:(gy + 1) * cell_h, gx * cell_w:(gx + 1) * cell_w]
@@ -278,9 +283,12 @@ class Tier1VisionPerception:
                         ys, xs = np.where(sub)
                         bw = int(xs.max() - xs.min() + 1)
                         bh = int(ys.max() - ys.min() + 1)
-                        # Reject compact square/circular HUD badges (Helltide icon, event crest, red burning foliage)
-                        min_aspect = 2.1 if self.profile.genre == "POE2_ARPG" else 1.8
-                        if bw < 10 or (bw / max(1.0, float(bh))) < min_aspect:
+                        # Reject square HUD icons, wispy torches, and fat fire splashes
+                        min_aspect = 3.0 if self.profile.genre == "POE2_ARPG" else 1.8
+                        fill_density = cnt / max(1.0, float(bw * bh))
+                        if bw < 10 or bh > max_bar_h or (bw / max(1.0, float(bh))) < min_aspect:
+                            continue
+                        if self.profile.genre == "POE2_ARPG" and fill_density < 0.42:
                             continue
                         raw_x = int(px0 + gx * cell_w + float(xs.mean()))
                         raw_y = int(py0 + gy * cell_h + float(ys.mean()))
@@ -354,13 +362,22 @@ class Tier1VisionPerception:
                     ys, xs = np.where(sub)
                     lx = int(px0 + gx * cw + float(xs.mean()))
                     ly = int(py0 + gy * ch + float(ys.mean()))
+                    bw = int(xs.max() - xs.min() + 1)
+                    bh = int(ys.max() - ys.min() + 1)
+                    if self.profile.genre == "POE2_ARPG":
+                        # PoE 2 item labels are flat horizontal dark-backed boxes (rejects square burning torches/campfires!)
+                        if bw < 22 or (bw / max(1.0, float(bh))) < 1.8:
+                            continue
+                        box = arr[max(0, ly - bh):min(h, ly + bh), max(0, lx - bw // 2):min(w, lx + bw // 2)]
+                        if box.size == 0 or float((box.mean(axis=2) < 34.0).mean()) < 0.22:
+                            continue
                     found.append(
                         DetectedTarget(
                             kind="loot",
                             x=lx,
                             y=ly,
-                            width=int(xs.max() - xs.min() + 1),
-                            height=int(ys.max() - ys.min() + 1),
+                            width=bw,
+                            height=bh,
                             confidence=round(min(0.95, 0.60 + cnt / 160.0), 2),
                             label="valuable_loot",
                             distance_to_center=round(math.hypot(lx - cx, ly - cy), 1),
@@ -510,6 +527,12 @@ class Tier1VisionPerception:
         player_r = max(10, int(min(mw, mh) * 0.055))
         wall_mask[((xx - px) ** 2 + (yy - py) ** 2) <= (player_r ** 2)] = False
 
+        # 2b. Check if a Zone Exit Gateway / Quest Objective (!) or Waypoint icon is visible on the minimap!
+        # Quét biểu tượng Cổng chuyển map (cam-vàng) hoặc Waypoint (xanh sáng) nằm ngoài bán kính dấu X nhân vật
+        obj_vec = self._detect_minimap_objective_vector(r, g, b, px, py, player_r)
+        if obj_vec is not None and preferred_heading is None:
+            preferred_heading = (obj_vec[0], obj_vec[1])
+
         # 3. Cast 24 radial rays (every 15 degrees) to measure obstacle clearance in pixels
         n_rays = 24
         max_dist = max(player_r + 12, int(min(mw, mh) * 0.48))
@@ -531,10 +554,14 @@ class Tier1VisionPerception:
                     break
             raw_clear.append(clear)
 
-        # 4. Score rays by smoothed corridor width + anti-void corridor check + heading momentum + playfield walkability
+        # 4. Score rays by smoothed corridor width + anti-void + strong frontier/anti-backtrack compass + walkability
         h, w, _ = arr.shape
         cx, cy = w * 0.5, h * 0.47
-        bias = preferred_heading or self._last_corridor_heading or (0.85, -0.35)
+        # Default frontier progression vector (East/North-East in Act 1 Riverbank/Clearfell) to stop backward wandering
+        bias = preferred_heading or (0.85, -0.42)
+        b_mag = math.hypot(bias[0], bias[1])
+        if b_mag > 1e-4:
+            bias = (bias[0] / b_mag, bias[1] / b_mag)
         best_score = -1.0
         best_vec: Optional[Tuple[float, float]] = None
 
@@ -556,9 +583,11 @@ class Tier1VisionPerception:
             tx = max(80, min(w - 80, int(round(cx + vx * w * 0.22))))
             ty = max(80, min(int(h * 0.78), int(round(cy + vy * h * 0.22))))
             walkable, _ = self.is_playfield_point_walkable(arr, tx, ty)
-            walk_mult = 1.0 if walkable else 0.30
+            walk_mult = 1.0 if walkable else 0.25
             align = vx * bias[0] + vy * bias[1]
-            score = smooth_c * corridor_mult * walk_mult * (1.0 + 0.35 * align)
+            # Strong anti-backtrack penalty when pointing opposite the frontier/quest objective (TASK-053)
+            backtrack_mult = 0.28 if align < -0.35 else 1.0
+            score = smooth_c * corridor_mult * walk_mult * backtrack_mult * (1.0 + 0.75 * max(-0.5, align))
             if score > best_score:
                 best_score = score
                 best_vec = (round(vx, 3), round(vy, 3))
@@ -566,6 +595,174 @@ class Tier1VisionPerception:
         if best_vec is not None:
             self._last_corridor_heading = best_vec
         return best_vec
+
+    @staticmethod
+    def _detect_minimap_objective_vector(
+        r: np.ndarray,
+        g: np.ndarray,
+        b: np.ndarray,
+        px: int,
+        py: int,
+        player_r: int,
+    ) -> Optional[Tuple[float, float, str]]:
+        """Detect a distinct Zone Exit Gateway (gold-orange) or Waypoint (bright cyan) on minimap outside player X radius.
+        Phát hiện biểu tượng Cổng sang map mới (vàng-cam) hoặc Waypoint (xanh sáng) trên minimap ngoài vòng dấu X nhân vật.
+        """
+        mh, mw = r.shape
+        yy, xx = np.ogrid[:mh, :mw]
+        far_mask = ((xx - px) ** 2 + (yy - py) ** 2) > ((player_r * 1.6) ** 2)
+
+        # 1. Golden-orange Zone Exit doorway / Quest (!) icon on minimap
+        gate_mask = far_mask & (r > 185) & (g > 115) & (b < 65) & ((r - b) > 125)
+        gys, gxs = np.where(gate_mask)
+        if gxs.size >= 10:
+            dx = float(gxs.mean()) - px
+            dy = float(gys.mean()) - py
+            mag = math.hypot(dx, dy)
+            if mag >= player_r * 1.4:
+                return (round(dx / mag, 3), round(dy / mag, 3), "minimap_gate_or_quest")
+
+        # 2. Bright glowing blue Waypoint circle on minimap
+        wp_mask = far_mask & (b > 195) & (g > 145) & (r < 90) & ((b - r) > 115)
+        wys, wxs = np.where(wp_mask)
+        if wxs.size >= 14:
+            dx = float(wxs.mean()) - px
+            dy = float(wys.mean()) - py
+            mag = math.hypot(dx, dy)
+            if mag >= player_r * 1.4:
+                return (round(dx / mag, 3), round(dy / mag, 3), "minimap_waypoint")
+        return None
+
+    @staticmethod
+    def detect_poe2_checkpoints_modal_open(arr: np.ndarray) -> bool:
+        """Detect the PoE 2 full-screen 'CHECKPOINTS' fast-travel overlay (golden banner top-center + red X close button).
+        Nhận diện bảng dịch chuyển 'CHECKPOINTS' đang mở (biểu ngữ vàng giữa-trên + nút X đỏ) để tự bấm Esc đóng lại.
+        """
+        h, w, _ = arr.shape
+        banner = arr[int(h * 0.008):int(h * 0.052), int(w * 0.43):int(w * 0.57)]
+        close_btn = arr[int(h * 0.012):int(h * 0.044), int(w * 0.622):int(w * 0.646)]
+        if banner.size == 0 or close_btn.size == 0:
+            return False
+        br, bg, bb = banner[:, :, 0].astype(np.int16), banner[:, :, 1].astype(np.int16), banner[:, :, 2].astype(np.int16)
+        gold_banner = (br > 125) & (bg > 100) & (bb < 95) & ((br - bb) > 40)
+        cr, cg, cb = close_btn[:, :, 0].astype(np.int16), close_btn[:, :, 1].astype(np.int16), close_btn[:, :, 2].astype(np.int16)
+        red_x = (cr > 95) & ((cr - np.maximum(cg, cb)) > 35)
+        return float(gold_banner.mean()) > 0.08 and float(red_x.mean()) > 0.025
+
+    @staticmethod
+    def detect_poe2_checkpoint_pillar(arr: np.ndarray) -> Optional[Tuple[int, int]]:
+        """Detect glowing cobalt-blue PoE 2 Checkpoint obelisk on the playfield (auto-activates by proximity, do not spam-click).
+        Nhận diện trụ đá Checkpoint phát sáng xanh lam trên màn hình game PoE 2 (tự kích hoạt khi đi ngang qua).
+        """
+        h, w, _ = arr.shape
+        y0, y1 = int(h * 0.22), int(h * 0.72)
+        x0, x1 = int(w * 0.20), int(w * 0.80)
+        pf = arr[y0:y1, x0:x1]
+        if pf.size == 0:
+            return None
+        r, g, b = pf[:, :, 0].astype(np.int16), pf[:, :, 1].astype(np.int16), pf[:, :, 2].astype(np.int16)
+        cobalt = (b > 135) & (g > 75) & (r < 75) & ((b - r) > 75)
+        gy_c, gx_c = 8, 12
+        ch = max(1, pf.shape[0] // gy_c)
+        cw = max(1, pf.shape[1] // gx_c)
+        for gy in range(gy_c):
+            for gx in range(gx_c):
+                sub = cobalt[gy * ch:(gy + 1) * ch, gx * cw:(gx + 1) * cw]
+                cnt = int(sub.sum())
+                if 60 <= cnt <= 2600:
+                    ys, xs = np.where(sub)
+                    bw = int(xs.max() - xs.min() + 1)
+                    bh = int(ys.max() - ys.min() + 1)
+                    # Vertical glowing rune obelisk (taller than wide)
+                    if bh >= 24 and (bh / max(1.0, float(bw))) >= 1.25:
+                        return (int(x0 + gx * cw + float(xs.mean())), int(y0 + gy * ch + float(ys.mean())))
+        return None
+
+    @staticmethod
+    def detect_poe2_pause_menu_open(arr: np.ndarray) -> bool:
+        """Detect the center-screen PoE 2 'GAME PAUSED' menu (so the agent clicks RESUME GAME and NEVER clicks REFER A FRIEND / EXIT).
+        Nhận diện bảng tạm dừng 'GAME PAUSED' giữa màn hình PoE 2 để tự bấm RESUME GAME, tránh click nhầm REFER A FRIEND hay EXIT.
+        """
+        h, w, _ = arr.shape
+        box = arr[int(h * 0.20):int(h * 0.61), int(w * 0.42):int(w * 0.58)]
+        if box.size == 0:
+            return False
+        dark_ratio = float((box.mean(axis=2) < 38.0).mean())
+        # Bottom copper-orange 'REFER A FRIEND' button signature at y=[0.565..0.600], x=[0.43..0.57] (calibrated RGB ~[80,49,25])
+        ref_btn = arr[int(h * 0.565):int(h * 0.600), int(w * 0.43):int(w * 0.57)]
+        r = ref_btn[:, :, 0].astype(np.int16)
+        g = ref_btn[:, :, 1].astype(np.int16)
+        b = ref_btn[:, :, 2].astype(np.int16)
+        orange_btn = (r > 65) & (g > 32) & (b < 48) & ((r - b) > 36)
+        return dark_ratio > 0.58 and float(orange_btn.mean()) > 0.28
+
+    @staticmethod
+    def detect_poe2_red_flash_telegraph(arr: np.ndarray) -> bool:
+        """Detect unblockable Boss Red-Flash crimson aura near playfield center (observed in Spud Warrior Act 1).
+        Nhận diện hào quang chớp đỏ (Red-Flash) của Boss sắp ra đòn không thể đỡ để lăn né Spacebar tức thì.
+        """
+        h, w, _ = arr.shape
+        center = arr[int(h * 0.22):int(h * 0.68), int(w * 0.28):int(w * 0.72)]
+        if center.size == 0:
+            return False
+        r = center[:, :, 0].astype(np.int16)
+        g = center[:, :, 1].astype(np.int16)
+        b = center[:, :, 2].astype(np.int16)
+        # Intense neon crimson aura around boss body (far larger & brighter than a thin healthbar)
+        crimson_aura = (r > 195) & ((r - np.maximum(g, b)) > 120) & (g < 70) & (b < 75)
+        return float(crimson_aura.mean()) >= 0.0045
+
+    @staticmethod
+    def detect_poe2_quest_npc_or_gate(arr: np.ndarray) -> Optional[Tuple[int, int, str]]:
+        """Detect clickable Golden Quest '!' NPCs, Glowing Blue Waypoints, or Dark-Box Zone Exit Gates on playfield.
+        Phát hiện NPC có dấu chấm than vàng (!), vòng tròn Waypoint xanh sáng hoặc cổng chuyển map trên màn hình game.
+        """
+        h, w, _ = arr.shape
+        y0, y1 = int(h * 0.14), int(h * 0.76)
+        x0, x1 = int(w * 0.14), int(w * 0.80)
+        pf = arr[y0:y1, x0:x1]
+        if pf.size == 0:
+            return None
+        r = pf[:, :, 0].astype(np.int16)
+        g = pf[:, :, 1].astype(np.int16)
+        b = pf[:, :, 2].astype(np.int16)
+
+        # 1. Golden Quest Exclamation Mark '!' above Town/Campaign NPCs (e.g. Renly, Una, Finn)
+        quest_gold = (r > 215) & (g > 175) & (b < 80) & ((r - b) > 140)
+        gy_c, gx_c = 10, 14
+        ch = max(1, pf.shape[0] // gy_c)
+        cw = max(1, pf.shape[1] // gx_c)
+        for gy in range(gy_c):
+            for gx in range(gx_c):
+                sub = quest_gold[gy * ch:(gy + 1) * ch, gx * cw:(gx + 1) * cw]
+                cnt = int(sub.sum())
+                if 28 <= cnt <= 900:
+                    ys, xs = np.where(sub)
+                    bw = int(xs.max() - xs.min() + 1)
+                    bh = int(ys.max() - ys.min() + 1)
+                    # Tall narrow '!' marker (height >= width * 1.4)
+                    if bh >= 14 and (bh / max(1.0, float(bw))) >= 1.35:
+                        nx = int(x0 + gx * cw + float(xs.mean()))
+                        # Aim slightly below '!' onto the NPC body
+                        ny = min(int(h * 0.75), int(y0 + gy * ch + float(ys.mean()) + int(h * 0.05)))
+                        if not (nx > w * 0.70 and ny < h * 0.42):
+                            return (nx, ny, "quest_npc_exclamation")
+
+        # 2. Glowing Blue Waypoint / Zone Portal Circle on floor
+        wp_blue = (b > 195) & (g > 155) & (r < 95) & ((b - r) > 110)
+        for gy in range(gy_c):
+            for gx in range(gx_c):
+                sub = wp_blue[gy * ch:(gy + 1) * ch, gx * cw:(gx + 1) * cw]
+                cnt = int(sub.sum())
+                if 120 <= cnt <= 6000:
+                    ys, xs = np.where(sub)
+                    wx = int(x0 + gx * cw + float(xs.mean()))
+                    wy = int(y0 + gy * ch + float(ys.mean()))
+                    # Exclude player's own overhead ES blue bar & right Mana orb
+                    if abs(wx - w * 0.5) < w * 0.06 and abs(wy - h * 0.36) < h * 0.09:
+                        continue
+                    return (wx, wy, "waypoint_or_portal")
+        return None
 
     @staticmethod
     def _dedup_targets(targets: List[DetectedTarget], min_dist_px: float) -> List[DetectedTarget]:

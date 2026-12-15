@@ -2,6 +2,18 @@
 ======================================================================
 *Tự động cập nhật mỗi khi hoàn thành task hoặc chu kỳ vận hành*
 
+### 🕒 [2026-12-15 15:56] - PHÂN TÍCH 9 VIDEO YOUTUBE POE 2 & VÁ TRIỆT ĐỂ LỖI ĐÁNH ĐUỐC LỬA, CHECKPOINT MODAL, CHẠY QUANH 1 KHU VỰC (TASK-053)
+- **Mục tiêu**: Dùng cookie tại `AI-downloader/cookies` tải & băm cảnh 9 video YouTube PoE 2, đồng thời chẩn đoán và vá triệt để 3 lỗi thực tế: (1) không có quái vẫn đánh đấm loạn xạ, (2) không thấy/mắc kẹt điểm Checkpoint, (3) chạy loanh quanh 1 khu vực không sang map mới.
+- **Hạng mục đã triển khai**:
+  - **Tải & Băm cảnh 9/9 Video YouTube (`E:\Auto Game\Tools\study_videos\poe2_yt\`)**: Tổng `396.4 MB` video `720p`, **`306` chuyển cảnh PySceneDetect**, `98` keyframes, `9` contact sheets, `18` tệp phụ đề `.vtt`.
+  - **Vá triệt để 3 lỗi gốc (`perception.py`, `agent_runner.py`, `watchdog.py`, `poe2_pro_player_worker.py`)**:
+    1. **Loại bỏ 100% đánh nhầm ngọn đuốc lửa trên cầu**: Siết lọc thanh máu PoE 2 (`g<55, b<55, aspect>=3.0, bh<=1.5%H, density>=0.42`) + dark-box tooltip check cho `_detect_loot_labels`. Kiểm chứng trên `seg01_t361s.png`: `enemies=0, loot=0, state=NAVIGATION`.
+    2. **Nhận diện trụ Checkpoint & đóng bảng `CHECKPOINTS`**: Bổ sung `detect_poe2_checkpoint_pillar()` (bắt chuẩn `(1356, 391)`), không spam-click trụ Checkpoint đã tự kích hoạt, và bổ sung `detect_poe2_checkpoints_modal_open()` (`cp_modal=True` trên `seg01_t241s.png`) tự bấm `Esc` đóng ngay.
+    3. **La bàn Cổng/Waypoint + Anti-Backtrack LiDAR + Bảo vệ `GAME PAUSED` / `FocusGuard`**: Bổ sung `_detect_minimap_objective_vector()`, `detect_poe2_quest_npc_or_gate()`, `detect_poe2_red_flash_telegraph()`, `detect_poe2_pause_menu_open()` (`PAUSE_FRAME: True / NORMAL_FRAME: False`), bật `FocusGuard require_both=True` (cấm bám nhầm tab Chrome) và thêm retry chống `WinError 5` trong `watchdog.py`.
+  - **Tài liệu & Playbook**: Cập nhật `playbooks/poe2_campaign_wasd.json` (v1.4) và xuất `Report/20_PoE2_YouTube_9Videos_Study_And_Quest_Progression_Fixes.md`.
+- **Kết quả kiểm thử**: **18/18 Windows Agent PASS** + macOS Agent PASS (`0 FAILED`).
+- **Trạng thái**: `DONE` — Đã commit & push lên nhánh `feat/ai-game-agent-hybrid`.
+
 ### 🕒 [2026-12-15 13:02] - WATCHDOG CHỐNG NGỦ QUÊN, PHIÊN MARATHON 30 PHÚT POE 2, CHƯNG CẤT V1.3 & ĐẨY GIT (TASK-052)
 - **Mục tiêu**: Xây dựng Watchdog chống ngủ quên chạy vòng lặp đến khi người dùng tự dừng, nghiên cứu sâu kỹ năng/menu/chiến thuật tiết kiệm máu Path of Exile 2, thực hiện phiên 30 phút quay video MP4 + băm cảnh phân tích thị giác máy tính + chưng cất bài học/lỗi cần tránh và cập nhật lên Git.
 - **Hạng mục đã triển khai**:

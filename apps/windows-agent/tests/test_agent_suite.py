@@ -609,6 +609,74 @@ class WindowsHybridAgentTests(unittest.TestCase):
             stop_path.write_text("user_stop", encoding="utf-8")
             self.assertEqual(wd.should_stop(), "STOP_FLAG_FILE")
 
+    def test_17_poe2_quest_objective_compass_anti_backtrack_and_red_flash(self) -> None:
+        """Verify TASK-053: Minimap Gateway/Waypoint compass, Anti-Backtrack LiDAR, Quest NPC '!', and Boss Red-Flash telegraph."""
+        prof = load_game_profile("poe2_click_to_move")
+        perc = Tier1VisionPerception(prof)
+
+        # 1. Minimap with a bright golden Zone Exit Gateway in the South-East -> compass MUST lock onto SE!
+        arr = np.full((720, 1280, 3), 55, dtype=np.uint8)
+        mx1, my1, mx2, my2 = prof.minimap_roi.to_pixels(1280, 720)
+        arr[my1:my2, mx1:mx2] = (14, 16, 20)
+        pcx, pcy = (mx1 + mx2) // 2, (my1 + my2) // 2
+        # Player orange X at center + surrounding faint walls
+        arr[pcy - 3:pcy + 4, pcx - 3:pcx + 4] = (235, 125, 25)
+        arr[pcy - 28:pcy - 25, pcx - 45:pcx + 45] = (88, 86, 120)
+        arr[pcy + 28:pcy + 31, pcx - 45:pcx + 45] = (88, 86, 120)
+        # Distinct bright golden Zone Exit Gateway icon far East-South-East of player
+        arr[pcy + 8:pcy + 16, pcx + 36:pcx + 44] = (240, 175, 30)
+        arr[610:705, 40:140] = (195, 28, 32)
+        arr[610:705, 1140:1240] = (28, 72, 215)
+
+        tel = perc.analyze(Image.fromarray(arr, mode="RGB"), frame_index=0)
+        self.assertIsNotNone(tel.minimap_heading)
+        self.assertGreater(tel.minimap_heading[0], 0.65, f"Expected East-biased heading toward gateway, got {tel.minimap_heading}")
+
+        # 2. Boss Red-Flash crimson aura near playfield center -> MUST trigger True!
+        arr_rf = np.full((720, 1280, 3), 24, dtype=np.uint8)
+        self.assertFalse(Tier1VisionPerception.detect_poe2_red_flash_telegraph(arr_rf))
+        arr_rf[280:360, 560:640] = (235, 22, 26)
+        self.assertTrue(Tier1VisionPerception.detect_poe2_red_flash_telegraph(arr_rf))
+
+        # 3. Playfield Quest NPC golden '!' exclamation marker -> MUST return coordinates & label!
+        arr_npc = np.full((720, 1280, 3), 26, dtype=np.uint8)
+        arr_npc[260:292, 520:530] = (245, 210, 40)  # tall narrow golden '!'
+        hit = Tier1VisionPerception.detect_poe2_quest_npc_or_gate(arr_npc)
+        self.assertIsNotNone(hit)
+        self.assertEqual(hit[2], "quest_npc_exclamation")
+
+    def test_18_poe2_torch_false_enemy_filter_and_checkpoints_modal(self) -> None:
+        """Verify TASK-053 live fixes: reject orange bridge torch flames as false enemies, detect Checkpoints modal & Checkpoint obelisk."""
+        prof = load_game_profile("poe2_click_to_move")
+        perc = Tier1VisionPerception(prof)
+
+        # 1. Synthesize a PoE 2 scene with a bright orange-red bridge torch blob (66x25) — MUST NOT trigger COMBAT!
+        arr_torch = np.full((720, 1280, 3), 26, dtype=np.uint8)
+        arr_torch[610:705, 40:140] = (195, 28, 32)   # Life globe
+        arr_torch[610:705, 1140:1240] = (28, 72, 215)  # Mana globe
+        arr_torch[420:445, 640:700] = (210, 72, 28)  # Fat orange-red torch flame blob
+        tel_torch = perc.analyze(Image.fromarray(arr_torch, mode="RGB"), frame_index=0)
+        self.assertEqual(len(tel_torch.enemies), 0, f"Torch flame must NOT be flagged as enemy: {tel_torch.enemies}")
+
+        # 2. Thin deep-crimson horizontal enemy healthbar (54x6) — MUST still be detected as COMBAT!
+        arr_mob = arr_torch.copy()
+        arr_mob[300:306, 580:634] = (205, 22, 24)
+        tel_mob = perc.analyze(Image.fromarray(arr_mob, mode="RGB"), frame_index=1)
+        self.assertEqual(len(tel_mob.enemies), 1)
+        self.assertEqual(tel_mob.detected_state, GameState.COMBAT)
+
+        # 3. Checkpoints top-center modal ('CHECKPOINTS' gold banner + red X) -> MUST return True!
+        arr_cp_modal = np.full((720, 1280, 3), 20, dtype=np.uint8)
+        arr_cp_modal[10:34, 560:720] = (205, 165, 58)
+        arr_cp_modal[12:30, 800:822] = (185, 35, 35)
+        self.assertTrue(Tier1VisionPerception.detect_poe2_checkpoints_modal_open(arr_cp_modal))
+
+        # 4. Vertical cobalt-blue Checkpoint obelisk -> MUST be detected!
+        arr_obelisk = np.full((720, 1280, 3), 22, dtype=np.uint8)
+        arr_obelisk[250:320, 760:784] = (40, 115, 195)
+        cp_pt = Tier1VisionPerception.detect_poe2_checkpoint_pillar(arr_obelisk)
+        self.assertIsNotNone(cp_pt)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
