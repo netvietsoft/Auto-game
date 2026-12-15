@@ -2,6 +2,18 @@
 ======================================================================
 *Tự động cập nhật mỗi khi hoàn thành task hoặc chu kỳ vận hành*
 
+### 🕒 [2026-12-15 17:22] - GIẢM ĐỘ TRỄ WINDOWS (`-84.1%` P95 Ở 4K), VÁ OCR THEO PHIÊN & TÁCH LUỒNG ASYNC OCR + CSV 23 CỘT (TASK-056 — 41/41 PASS)
+- **Kết quả đo 3 lượt trên Windows 11 (`0` OS inputs, giữ nguyên độ chính xác 120/120 `LOCKED:hold_move`)**:
+  - `1280×720`: p95 giảm `27.34 ms → 17.78 ms` (**`-35.0%`**)
+  - `1920×1080`: p95 giảm `55.68 ms → 18.01 ms` (**`-67.7%`**)
+  - `3840×2160` (4K): p95 giảm `276.08 ms → 43.88 ms` (**`-84.1%`**, `6.29×` nhanh hơn; riêng `decide+validate` giảm `17.18 ms → 0.28 ms` nhờ dùng chung mảng RGB chỉ đọc).
+- **Hạng mục đã triển khai**:
+  - **P0 OCR (`ocr_reader.py`, `models.py`, `perception.py`, `navigation_engine.py`)**: bổ sung ROI `zone_header`, mã lượt đọc `ocr_read_id` + `session_id`, xóa bộ nhớ đệm OCR ngay khi `is_loading=True` hoặc `reset_temporal_state()`, đòi hỏi `>= 2` mã `ocr_read_id` khác nhau thuộc phiên mới trong `ZoneProgressTracker`, gắn nhãn OCR trước khi phân biệt 2 cổng.
+  - **P1 Bộ nhớ & Stride (`perception.py`, `navigation_engine.py`)**: chia sẻ mảng RGB chỉ đọc không sao chép, giữ nguyên độ nét gốc cho minimap & OCR, dùng lát cắt bước NumPy cho quét nền/quái/bình máu ở `1080p/4K`.
+  - **P2 Tách luồng (`async_pipeline.py`)**: `LatestFrameSlot`, `AsyncOcrWorker` (tự hủy kết quả chậm từ phiên cũ, dừng sạch khi đang chạy), `ObservationSnapshot` JSON, `LatencyCsvLogger` 23 cột + `Report/23`.
+- **Kiểm thử**: **41/41 Windows PASS** + **10/10 macOS PASS (`0 FAILED`)**.
+- **Trạng thái**: `DONE` — Đẩy lên nhánh `feat/ai-game-agent-hybrid`.
+
 ### 🕒 [2026-12-15 16:55] - TRIỂN KHAI KIẾN TRÚC ĐIỀU HƯỚNG AN TOÀN THEO BẰNG CHỨNG P0–P4 & VÁ TRIỆT ĐỂ 7 CA ĐỐI CHIẾU NGOẠI TUYẾN (TASK-055 — 33/33 PASS)
 - **Căn cứ kỹ thuật**: Bám sát hồ sơ đối chiếu mã nguồn (`a529b96`) và bản thiết kế 5 hạng mục **P0 → P4** (chỉ kiểm chứng ngoại tuyến trên ảnh/mô phỏng khép kín, không gửi lệnh OS vào game).
 - **Hạng mục đã triển khai**:

@@ -122,6 +122,13 @@ class HudTelemetry:
     checkpoints_modal_open: bool = False
     pause_menu_open: bool = False
     debug_meta: Dict[str, Any] = field(default_factory=dict)
+    # P0/P1/P2 OCR freshness, monotonic frame-age & zero-copy shared RGB buffer (TASK-056)
+    ocr_read_id: Optional[int] = None
+    ocr_age_ms: Optional[float] = None
+    ocr_status: str = "DISABLED"  # ENABLED | DISABLED | UNAVAILABLE
+    frame_captured_monotonic_s: Optional[float] = None
+    frame_age_ms: Optional[float] = None
+    _shared_rgb_arr: Optional[Any] = field(default=None, repr=False, compare=False)
 
     def to_api_dict(self) -> Dict[str, Any]:
         """Serialize compact payload for Backend `/api/v1/agent/decide` / Chuẩn hóa JSON gửi Backend."""
@@ -156,6 +163,10 @@ class HudTelemetry:
             "tab_overlay_open": self.tab_overlay_open,
             "checkpoints_modal_open": self.checkpoints_modal_open,
             "pause_menu_open": self.pause_menu_open,
+            "ocr_read_id": self.ocr_read_id,
+            "ocr_age_ms": round(self.ocr_age_ms, 1) if self.ocr_age_ms is not None else None,
+            "ocr_status": self.ocr_status,
+            "frame_age_ms": round(self.frame_age_ms, 1) if self.frame_age_ms is not None else None,
         }
 
 

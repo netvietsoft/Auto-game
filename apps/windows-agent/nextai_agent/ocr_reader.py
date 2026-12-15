@@ -24,8 +24,8 @@ from PIL import Image
 
 @dataclass
 class OcrHudReading:
-    """Structured OCR reading extracted from dedicated HUD regions (P2).
-    Kết quả đọc OCR có cấu trúc từ các vùng HUD riêng biệt (tên khu, bước nhiệm vụ, tên Boss, nhãn minimap).
+    """Structured OCR reading extracted from dedicated HUD regions (P0/P2).
+    Kết quả đọc OCR có cấu trúc từ các vùng HUD riêng biệt (kèm mã lượt đọc ocr_read_id, mã phiên session_id & tuổi dữ liệu).
     """
 
     zone_name: str = ""
@@ -39,6 +39,10 @@ class OcrHudReading:
     raw_text: str = ""
     latency_ms: float = 0.0
     available: bool = True
+    ocr_read_id: Optional[int] = None
+    source_frame_id: Optional[int] = None
+    session_id: str = ""
+    captured_monotonic_s: float = 0.0
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -66,9 +70,17 @@ def ocr_label_similarity(observed: str, expected: str) -> float:
     return round(SequenceMatcher(None, a, b).ratio(), 3)
 
 
-def parse_poe2_ocr_regions(raw_regions: Dict[str, str], latency_ms: float = 0.0) -> OcrHudReading:
+def parse_poe2_ocr_regions(
+    raw_regions: Dict[str, str],
+    latency_ms: float = 0.0,
+    ocr_read_id: Optional[int] = None,
+    source_frame_id: Optional[int] = None,
+    session_id: str = "",
+    captured_monotonic_s: Optional[float] = None,
+) -> OcrHudReading:
     """Parse raw OCR text from dedicated PoE 2 HUD ROIs into structured zone/quest/boss/minimap fields.
-    Phân tích chuỗi OCR thô từ 3 vùng HUD PoE 2 thành tên khu, bước nhiệm vụ, tên Boss và nhãn cổng trên minimap.
+    Phân tích chuỗi OCR thô từ 4 vùng HUD PoE 2 (zone_header, quest_tracker, boss_header, minimap_labels).
+    Không bao giờ lấy tên cổng thay cho tên khu khi zone_header trống/bị che (TASK-056 P0).
     """
     quest_raw = (raw_regions.get("quest_tracker") or "").strip()
     boss_raw = (raw_regions.get("boss_header") or "").strip()
@@ -97,7 +109,7 @@ def parse_poe2_ocr_regions(raw_regions: Dict[str, str], latency_ms: float = 0.0)
             if len(clean) >= 4:
                 mm_labels.append(clean)
 
-    # Zone name comes from dedicated zone_header (Tab/area header) or fallback first known minimap area label
+    # Zone name comes STRICTLY from dedicated zone_header (NEVER substitute gate/minimap label when obscured!)
     zone_name = ""
     zone_conf = 0.0
     if zone_raw:
@@ -105,9 +117,6 @@ def parse_poe2_ocr_regions(raw_regions: Dict[str, str], latency_ms: float = 0.0)
         if z_lines:
             zone_name = z_lines[0]
             zone_conf = 0.90
-    elif mm_labels:
-        # Only expose minimap text as label candidate, not confirmed current zone unless explicitly in zone_header!
-        pass
 
     combined_parts = [p for p in (zone_name, quest_raw, boss_raw, mm_raw) if p]
     return OcrHudReading(
@@ -122,6 +131,10 @@ def parse_poe2_ocr_regions(raw_regions: Dict[str, str], latency_ms: float = 0.0)
         raw_text=" | ".join(combined_parts)[:400],
         latency_ms=round(latency_ms, 1),
         available=True,
+        ocr_read_id=ocr_read_id,
+        source_frame_id=source_frame_id,
+        session_id=session_id,
+        captured_monotonic_s=time.monotonic() if captured_monotonic_s is None else float(captured_monotonic_s),
     )
 
 
@@ -172,8 +185,9 @@ class WindowsNativeOcrReader:
     Supports custom `backend_fn` injection for fast deterministic unit tests (<1ms).
     """
 
-    # Dedicated normalized [x1, y1, x2, y2] ROIs for 16:9 PoE 2 HUD
+    # Dedicated normalized [x1, y1, x2, y2] ROIs for 16:9 PoE 2 HUD (now includes explicit zone_header! TASK-056 P0)
     POE2_ROIS: Dict[str, Tuple[float, float, float, float]] = {
+        "zone_header": (0.800, 0.012, 0.995, 0.075),
         "quest_tracker": (0.730, 0.245, 0.995, 0.440),
         "boss_header": (0.340, 0.010, 0.660, 0.062),
         "minimap_labels": (0.785, 0.015, 0.995, 0.255),
@@ -188,21 +202,46 @@ class WindowsNativeOcrReader:
         self.enabled = bool(enabled)
         self._backend_fn = backend_fn
         self.timeout_s = float(timeout_s)
+        self._read_counter: int = 0
 
-    def read_hud(self, rgb_image: Image.Image) -> OcrHudReading:
-        """Crop dedicated HUD ROIs, upscale cleanly for OCR legibility, and return parsed OcrHudReading.
-        Cắt các vùng HUD riêng biệt, phóng to nét chữ và trả về kết quả OcrHudReading có cấu trúc.
+    @property
+    def status_label(self) -> str:
+        """Explicit OCR availability status (ENABLED | DISABLED | UNAVAILABLE)."""
+        if not self.enabled:
+            return "DISABLED"
+        if self._backend_fn is not None or os.name == "nt":
+            return "ENABLED"
+        return "UNAVAILABLE"
+
+    def read_hud(
+        self,
+        rgb_image: Image.Image,
+        source_frame_id: Optional[int] = None,
+        session_id: str = "",
+        captured_monotonic_s: Optional[float] = None,
+    ) -> OcrHudReading:
+        """Crop dedicated HUD ROIs, upscale cleanly for OCR legibility, and return parsed OcrHudReading with unique ocr_read_id.
+        Cắt 4 vùng HUD riêng biệt (gồm zone_header), gắn mã lượt đọc ocr_read_id duy nhất & mã phiên session_id.
         """
         t0 = time.perf_counter()
+        cap_ts = time.monotonic() if captured_monotonic_s is None else float(captured_monotonic_s)
         if not self.enabled:
-            return OcrHudReading(available=False)
+            return OcrHudReading(available=False, session_id=session_id, source_frame_id=source_frame_id)
 
         if self._backend_fn is not None:
+            self._read_counter += 1
             raw_regions = self._backend_fn(rgb_image)
-            return parse_poe2_ocr_regions(raw_regions, latency_ms=(time.perf_counter() - t0) * 1000.0)
+            return parse_poe2_ocr_regions(
+                raw_regions,
+                latency_ms=(time.perf_counter() - t0) * 1000.0,
+                ocr_read_id=self._read_counter,
+                source_frame_id=source_frame_id,
+                session_id=session_id,
+                captured_monotonic_s=cap_ts,
+            )
 
         if os.name != "nt":
-            return OcrHudReading(available=False)
+            return OcrHudReading(available=False, session_id=session_id, source_frame_id=source_frame_id)
 
         w, h = rgb_image.size
         with tempfile.TemporaryDirectory() as td:
@@ -235,9 +274,14 @@ class WindowsNativeOcrReader:
                 raw_regions = json.loads(proc.stdout.strip())
                 if not isinstance(raw_regions, dict):
                     raw_regions = {}
+                self._read_counter += 1
                 return parse_poe2_ocr_regions(
                     {str(k): str(v or "") for k, v in raw_regions.items()},
                     latency_ms=(time.perf_counter() - t0) * 1000.0,
+                    ocr_read_id=self._read_counter,
+                    source_frame_id=source_frame_id,
+                    session_id=session_id,
+                    captured_monotonic_s=cap_ts,
                 )
             except Exception:
                 return OcrHudReading(available=False, latency_ms=(time.perf_counter() - t0) * 1000.0)
