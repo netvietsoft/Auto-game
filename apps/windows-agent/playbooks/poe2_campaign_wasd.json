@@ -1,0 +1,195 @@
+{
+  "profile_id": "poe2_campaign_wasd",
+  "version": "1.0",
+  "game": "Path of Exile 2",
+  "distilled_from": "Path of Exile 2 Full Mechanics, Campaign Acts 1-6, Endgame Atlas & Classes Research (TASK-049)",
+  "verified_rules": [
+    {
+      "lesson_id": "poe2_bp_01_dual_flask_hotkeys",
+      "kind": "best_practice",
+      "stage_tags": ["combat", "global"],
+      "summary": "Path of Exile 2 uses exactly 2 manual flasks: Key '1' for Life Flask and Key '2' for Mana Flask; Charms trigger automatically",
+      "recommended_action": "Press '1' when Life Globe <= 58%, press '2' when Mana Globe <= 25%; never spam keys 3-5 for utility flasks",
+      "evidence_frames": 12,
+      "source": "video_analysis",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_bp_02_wasd_aim_separation",
+      "kind": "best_practice",
+      "stage_tags": ["combat", "navigation", "global"],
+      "summary": "Use WASD movement independently from mouse cursor aiming to kite backwards/sideways while keeping damage locked on targets",
+      "recommended_action": "Backpedal with W/A/S/D away from closing enemies while keeping cursor on enemy healthbars and weaving LMB/RMB + Q/E/R/T",
+      "evidence_frames": 12,
+      "source": "video_analysis",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_bp_03_dodge_roll_physics",
+      "kind": "best_practice",
+      "stage_tags": ["combat", "global"],
+      "summary": "Spacebar Dodge Roll has 0 cooldown and cancels long skill animations, avoiding direct strikes/projectiles initially but NOT ground AoEs/DoTs",
+      "recommended_action": "Press directional WASD + Spacebar perpendicular/away to physically exit boss AoE slam radii; hold Spacebar to Sprint on clear corridors",
+      "evidence_frames": 12,
+      "source": "video_analysis",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_bp_04_town_loop_well_hooded_salvage",
+      "kind": "best_practice",
+      "stage_tags": ["inventory", "blacksmith", "global"],
+      "summary": "Town loop order: Click The Well (refill flasks/HP/Mana) -> Ctrl+Left-Click The Hooded One (free bulk identify) -> Salvage Bench (Superior & Socketed items) -> Stash",
+      "recommended_action": "Always click The Well before leaving town; Ctrl+Click Hooded One for free ID; salvage quality/socketed gear for Whetstones/Scraps/Artificer Shards",
+      "evidence_frames": 10,
+      "source": "video_analysis",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_bp_05_loot_priority_colors",
+      "kind": "best_practice",
+      "stage_tags": ["loot", "global"],
+      "summary": "Prioritize Gold/Tan Currency Orbs, Uncut Gems, Waystones and Orange-Brown Uniques first, then Yellow Rares and Superior/Socketed salvage bases",
+      "recommended_action": "Clear hostile packs before looting; press Alt/Z to highlight labels; skip plain white items to keep inventory clean",
+      "evidence_frames": 10,
+      "source": "video_analysis",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_bp_06_checkpoint_before_boss",
+      "kind": "best_practice",
+      "stage_tags": ["navigation", "combat"],
+      "summary": "Activate Checkpoints before entering boss arenas to anchor respawn location and enable zone fast-travel",
+      "recommended_action": "Step near glowing Checkpoints along zone edges before initiating boss fights; on death click Resurrect at Checkpoint and refill flasks",
+      "evidence_frames": 10,
+      "source": "video_analysis",
+      "verified": true
+    }
+  ],
+  "stage_tactics": [
+    {
+      "lesson_id": "poe2_act1_ogham",
+      "kind": "stage_tactic",
+      "stage_tags": ["act1", "combat", "navigation"],
+      "summary": "Act 1 (Ogham & Count Geonor): Clear Beira (+10% Cold Res), Crowbell (+2 Skill Points), Candlemass (+20 Max Life), Finding the Forge (Salvage Bench) before Count Geonor",
+      "recommended_action": "During Count Geonor wolf mist phase, stay centered inside mist circle and Spacebar-roll perpendicular on audio/red-flash pounce cues",
+      "evidence_frames": 10,
+      "source": "video_analysis",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_act2_vastiri",
+      "kind": "stage_tactic",
+      "stage_tags": ["act2", "combat", "navigation"],
+      "summary": "Act 2 (Vastiri Desert & Jamanra): Defeat Balbala in Traitor's Passage to unlock 1st Ascendancy (Trial of the Sekhemas), then clear Zalmarath & Jamanra",
+      "recommended_action": "During Jamanra sandstorm phase stay inside Asala's protective shield; roll out of lightning pylon lines and red-flash slams",
+      "evidence_frames": 10,
+      "source": "video_analysis",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_act3_vaal_utzaal",
+      "kind": "stage_tactic",
+      "stage_tags": ["act3", "combat", "navigation"],
+      "summary": "Act 3 (Vaal Jungle & Utzaal): Defeat Mighty Silverfist (+2 Weapon Set Points), Xyclucian (Trial of Chaos 2nd Ascendancy), Viper Napuatzi and Doryani",
+      "recommended_action": "Time Spacebar rolls through Viper Napuatzi spear wall waves; rotate around Doryani laser beams and unload Q/E/R/T during Heavy Stun windows",
+      "evidence_frames": 10,
+      "source": "video_analysis",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_act4_karui_and_endgame_atlas",
+      "kind": "stage_tactic",
+      "stage_tags": ["act4", "endgame", "combat", "navigation"],
+      "summary": "Act 4 (Karui Islands — Krutog, Diamora, Torvian, Tavakai) & Endgame Atlas Waystones: Death resets boss/map progress, so survival overrides greedy DPS",
+      "recommended_action": "Insert Waystones cleanly at Map Device, keep Life Flask (1) above 58%, build Heavy Stun/Freeze on Map Bosses and dump burst during stagger",
+      "evidence_frames": 10,
+      "source": "video_analysis",
+      "verified": true
+    }
+  ],
+  "class_playstyles": {
+    "ranger": {
+      "ascendancies": ["Deadeye", "Pathfinder"],
+      "archetype": "ranged_kiter",
+      "tactic": "WASD continuous backpedal kiting, high projectile barrage (LMB/RMB), Q/E/R AoE arrows, Spacebar out of gap-closers."
+    },
+    "mercenary": {
+      "ascendancies": ["Witchhunter", "Gemling Legionnaire", "Tactician"],
+      "archetype": "ranged_kiter",
+      "tactic": "Twin-stick WASD crossbow strafing, switch ammo/grenades via Q/E/R, reload cleanly between rolls."
+    },
+    "sorceress": {
+      "ascendancies": ["Stormweaver", "Chronomancer", "Disciple of Varashta"],
+      "archetype": "ranged_kiter",
+      "tactic": "Maintain mid-long range, stack Freeze/Shock ailments with Q/E/R elemental combos, prioritize Mana Flask (2) <= 30%."
+    },
+    "witch": {
+      "ascendancies": ["Necromancer", "Infernalist", "Lich"],
+      "archetype": "ranged_kiter",
+      "tactic": "Keep Spirit minion reservations active on frontline, stay outer ring applying curses/DoTs (Q/E/R), avoid boss slams."
+    },
+    "warrior": {
+      "ascendancies": ["Titan", "Warbringer", "Smith of Kitava"],
+      "archetype": "melee_bruiser",
+      "tactic": "Close in with warcries & slams to fill Boss Heavy Stun bar, animation-cancel slow slams with Spacebar on Red Flash."
+    },
+    "monk": {
+      "ascendancies": ["Invoker", "Acolyte of Chayula", "Martial Artist"],
+      "archetype": "melee_bruiser",
+      "tactic": "Weave fast quarterstaff strikes to generate elemental charges, dash-in burst and Spacebar-out before cleave."
+    },
+    "huntress": {
+      "ascendancies": ["Amazon", "Ritualist"],
+      "archetype": "melee_bruiser",
+      "tactic": "Agile spear hit-and-run mid-range skirmishing, dodge-cancel red telegraphs and re-engage cleanly."
+    },
+    "druid": {
+      "ascendancies": ["Shapeshifter", "Nature"],
+      "archetype": "melee_bruiser",
+      "tactic": "Layer nature ground spells then shapeshift burst; cancel long casts with Spacebar when bosses glow red."
+    }
+  },
+  "errors_to_avoid": [
+    {
+      "lesson_id": "poe2_err_01_red_flash_unblockable",
+      "kind": "error_to_avoid",
+      "stage_tags": ["combat", "global"],
+      "summary": "NEVER attempt to block or facetank Boss Red-Flash telegraph attacks — they are unblockable and often lethal",
+      "recommended_action": "Immediately cancel current animation with directional WASD + Spacebar Dodge Roll outside the slam radius",
+      "evidence_frames": 12,
+      "source": "video_analysis",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_err_02_well_no_auto_refill",
+      "kind": "error_to_avoid",
+      "stage_tags": ["navigation", "inventory", "global"],
+      "summary": "Unlike PoE 1, returning to town does NOT auto-refill Life/Mana Flasks",
+      "recommended_action": "Always walk to and click The Well in town to refill flasks and HP/Mana/ES before entering the next stage",
+      "evidence_frames": 10,
+      "source": "video_analysis",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_err_03_wrong_potion_hotkey",
+      "kind": "error_to_avoid",
+      "stage_tags": ["combat", "global"],
+      "summary": "Do NOT press 'Q' for Life Potion (Diablo IV habit) or '3-5' for utility flasks (PoE 1 habit)",
+      "recommended_action": "Use '1' for Life Flask, '2' for Mana Flask, and Q/W/E/R/T strictly for active combat skills",
+      "evidence_frames": 12,
+      "source": "video_analysis",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_err_04_vendor_superior_gear",
+      "kind": "error_to_avoid",
+      "stage_tags": ["inventory", "blacksmith"],
+      "summary": "Do NOT vendor Superior (quality) or Socketed items for gold when Salvage Bench is unlocked",
+      "recommended_action": "Break down Superior/Socketed items at the Salvage Bench for Whetstones, Scraps, and Artificer Shards",
+      "evidence_frames": 10,
+      "source": "video_analysis",
+      "verified": true
+    }
+  ],
+  "candidates": []
+}

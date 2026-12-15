@@ -317,6 +317,26 @@ class MacOSHybridAgentTests(unittest.TestCase):
             self.assertTrue(rep2["ok"])
             self.assertGreaterEqual(rep2["student_hits"], 1)
 
+    def test_10_macos_poe2_profile_and_quartz_wasd_flask_execution(self) -> None:
+        """Verify macos_poe2_farm profile loads PoE 2 playbook and emits Quartz CGEvent for Flasks 1/2 & WASD+Space."""
+        from nextai_macos.core_loader import StagePlaybookStore
+
+        prof = load_macos_profile("macos_poe2_farm")
+        self.assertEqual(prof.genre, "POE2_ARPG")
+        self.assertEqual(prof.hotkeys["potion"], "1")
+        self.assertEqual(prof.hotkeys["mana_flask"], "2")
+
+        ctx = StagePlaybookStore().retrieve_stage_context("macos_poe2_farm", "COMBAT")
+        self.assertGreaterEqual(len(ctx["best_practices"]), 2)
+
+        mock = MockQuartzBackend()
+        ctrl = MacOSInputController(dry_run=False, backend=mock)
+        self.assertTrue(ctrl.key_press("1", hold_ms=5))
+        self.assertTrue(ctrl.key_press("2", hold_ms=5))
+        self.assertTrue(ctrl.key_combo(["a", "space"], hold_ms=5))
+        posted_keycodes = {e["keycode"] for e in mock.events if e["op"] == "key" and e["down"]}
+        self.assertTrue({MACOS_KEYCODE_MAP["1"], MACOS_KEYCODE_MAP["2"], MACOS_KEYCODE_MAP["a"], MACOS_KEYCODE_MAP["space"]}.issubset(posted_keycodes))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

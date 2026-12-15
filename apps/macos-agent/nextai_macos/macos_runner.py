@@ -157,6 +157,8 @@ class MacOSGameAgentRunner:
             return
 
         if action.action == "key_combo" and action.combo_keys:
+            if action.state == GameState.COMBAT.value and action.x is not None and action.y is not None:
+                self.controller.move_smooth(action.x, action.y, jitter_px=5.0)
             self.controller.key_combo(action.combo_keys, hold_ms=action.hold_ms)
             return
 

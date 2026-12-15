@@ -89,8 +89,10 @@ class HybridTacticalBrain:
         self.playbook_store = playbook_store or StagePlaybookStore()
 
         self._last_potion_ts = 0.0
+        self._last_mana_flask_ts = 0.0
         self._last_evade_ts = 0.0
         self._last_skill_ts = 0.0
+        self._last_kite_ts = 0.0
         self._last_vlm_ts = 0.0
         self._last_state: Optional[GameState] = None
         self._recent_actions: List[Dict[str, Any]] = []
@@ -164,17 +166,37 @@ class HybridTacticalBrain:
         hp_potion = th.get("hp_potion_pct", 55.0)
         potion_cd = th.get("potion_cooldown_s", 2.5)
         evade_cd = th.get("evade_cooldown_s", 3.5)
+        is_wasd = self.profile.hotkeys.get("movement_mode", "click") == "wasd"
 
         if not telemetry.is_loading and not telemetry.is_modal_open:
             if telemetry.hp_pct <= hp_evade and (now - self._last_evade_ts) >= evade_cd:
                 self._last_evade_ts = now
+                evade_key = self.profile.hotkeys.get("evade", "space")
+                if is_wasd and telemetry.enemies:
+                    # PoE 2 tactical rule: Dodge Roll physically AWAY/perpendicular from enemy/boss AoE!
+                    e0 = telemetry.enemies[0]
+                    away_keys = self._vector_to_wasd(cx - e0.x, cy - e0.y)
+                    combo = (away_keys[:2] + [evade_key]) if away_keys else [evade_key]
+                    return self._remember(
+                        AgentAction(
+                            action="key_combo",
+                            state=GameState.COMBAT.value,
+                            x=e0.x,
+                            y=e0.y,
+                            combo_keys=combo,
+                            hold_ms=95,
+                            reason=f"PoE2 Reflex: Critical HP ({telemetry.hp_pct:.1f}%) — Dodge Roll {'+'.join(combo)} out of AoE",
+                            confidence=0.97,
+                            decision_source="tier1_reflex",
+                        )
+                    )
                 return self._remember(
                     AgentAction(
                         action="key_tap",
                         state=GameState.COMBAT.value,
                         x=cx,
                         y=cy,
-                        key=self.profile.hotkeys.get("evade", "space"),
+                        key=evade_key,
                         hold_ms=70,
                         reason=f"Tier-1 Reflex: Critical HP ({telemetry.hp_pct:.1f}%) — Evade",
                         confidence=0.97,
@@ -183,16 +205,36 @@ class HybridTacticalBrain:
                 )
             if telemetry.hp_pct <= hp_potion and (now - self._last_potion_ts) >= potion_cd:
                 self._last_potion_ts = now
+                pot_key = self.profile.hotkeys.get("potion", "q")
                 return self._remember(
                     AgentAction(
                         action="key_tap",
                         state=GameState.COMBAT.value,
                         x=cx,
                         y=cy,
-                        key=self.profile.hotkeys.get("potion", "q"),
+                        key=pot_key,
                         hold_ms=60,
-                        reason=f"Tier-1 Reflex: Low HP ({telemetry.hp_pct:.1f}%) — Health Potion",
+                        reason=f"Tier-1 Reflex: Low HP ({telemetry.hp_pct:.1f}%) — Life Flask/Potion ({pot_key.upper()})",
                         confidence=0.96,
+                        decision_source="tier1_reflex",
+                    )
+                )
+            # PoE 2 Dual-Flask Sustain: Mana Flask ('2') when blue Mana globe runs low
+            mana_key = self.profile.hotkeys.get("mana_flask")
+            mana_thresh = th.get("mana_flask_pct", 25.0)
+            mana_cd = th.get("mana_flask_cooldown_s", 2.8)
+            if mana_key and telemetry.resource_pct <= mana_thresh and (now - self._last_mana_flask_ts) >= mana_cd:
+                self._last_mana_flask_ts = now
+                return self._remember(
+                    AgentAction(
+                        action="key_tap",
+                        state=GameState.COMBAT.value,
+                        x=cx,
+                        y=cy,
+                        key=mana_key,
+                        hold_ms=60,
+                        reason=f"PoE2 Reflex: Low Mana ({telemetry.resource_pct:.1f}%) — Mana Flask ({mana_key})",
+                        confidence=0.95,
                         decision_source="tier1_reflex",
                     )
                 )
@@ -425,10 +467,36 @@ class HybridTacticalBrain:
                 decision_source="tier1_reflex",
             )
 
-        # Active Combat: dynamic enemy tracking + cooldown skill cast + Resource-aware R/L rotation
+        # Active Combat: PoE 2 WASD Ranged Kiting + dynamic enemy tracking + cooldown skill cast + R/L rotation
+        is_wasd = self.profile.hotkeys.get("movement_mode", "click") == "wasd"
         if telemetry.enemies:
             target = telemetry.enemies[0]
+            kite_norm = th.get("kite_distance_norm", 0.0)
+            if (
+                is_wasd
+                and kite_norm > 0.0
+                and target.distance_to_center > 0.0
+                and target.distance_to_center < (kite_norm * w)
+                and (now - self._last_kite_ts) >= 1.1
+            ):
+                self._last_kite_ts = now
+                away = self._vector_to_wasd(cx - target.x, cy - target.y)
+                if away:
+                    return AgentAction(
+                        action="key_combo",
+                        state=GameState.COMBAT.value,
+                        x=target.x,
+                        y=target.y,
+                        combo_keys=away,
+                        hold_ms=190,
+                        reason=f"PoE2 WASD Kiting: backpedaling {'+'.join(away)} while aiming at {target.label} ({target.x},{target.y})",
+                        confidence=0.91,
+                        decision_source="tier1_reflex",
+                    )
+
             skill_cd = th.get("skill_cooldown_s", 1.8)
+            if target.kind == "boss":
+                skill_cd = max(0.8, skill_cd * 0.75)
             if telemetry.ready_skills and (now - self._last_skill_ts) >= skill_cd:
                 self._last_skill_ts = now
                 chosen = telemetry.ready_skills[self._skill_cursor % len(telemetry.ready_skills)]
@@ -485,9 +553,22 @@ class HybridTacticalBrain:
                 decision_source="tier1_reflex",
             )
 
-        # Anti-stuck recovery
+        # Anti-stuck recovery (WASD directional dodge on PoE 2, curved click + Space on click-to-move)
         if telemetry.is_stuck:
             ang = (telemetry.frame_index * 1.1) % (2.0 * math.pi)
+            if is_wasd:
+                esc_keys = self._vector_to_wasd(math.cos(ang), math.sin(ang)) + [self.profile.hotkeys.get("evade", "space")]
+                return AgentAction(
+                    action="key_combo",
+                    state=GameState.NAVIGATION.value,
+                    x=cx,
+                    y=cy,
+                    combo_keys=esc_keys,
+                    hold_ms=180,
+                    reason=f"PoE2 WASD Anti-stuck: dodging {'+'.join(esc_keys)} around terrain obstacle",
+                    confidence=0.85,
+                    decision_source="tier1_reflex",
+                )
             ux = max(40, min(w - 40, int(cx + math.cos(ang) * w * 0.24)))
             uy = max(40, min(h - 40, int(cy + math.sin(ang) * h * 0.24)))
             return AgentAction(
@@ -503,11 +584,25 @@ class HybridTacticalBrain:
                 decision_source="tier1_reflex",
             )
 
-        # Minimap heading vector navigation (Groktimus path-following pattern)
+        # Minimap heading vector navigation (WASD 8-direction in PoE 2, or click-to-move vector in Diablo IV)
         if telemetry.minimap_heading is not None:
             vx, vy = telemetry.minimap_heading
             nx = max(40, min(w - 40, int(round(cx + vx * w * 0.28))))
             ny = max(40, min(h - 40, int(round(cy + vy * h * 0.28))))
+            if is_wasd:
+                wasd_keys = self._vector_to_wasd(vx, vy)
+                if wasd_keys:
+                    return AgentAction(
+                        action="key_combo",
+                        state=GameState.NAVIGATION.value,
+                        x=nx,
+                        y=ny,
+                        combo_keys=wasd_keys,
+                        hold_ms=260,
+                        reason=f"PoE2 WASD Navigation along minimap ({vx:+.2f},{vy:+.2f}) -> {'+'.join(wasd_keys)}",
+                        confidence=0.88,
+                        decision_source="tier1_reflex",
+                    )
             return AgentAction(
                 action="hold_move",
                 state=GameState.NAVIGATION.value,
@@ -520,10 +615,24 @@ class HybridTacticalBrain:
                 decision_source="tier1_reflex",
             )
 
-        # Gentle open-field patrol sweep (avoids static fixed coordinate!)
+        # Gentle open-field patrol sweep (WASD in PoE 2 or curved mouse sweep in click-to-move)
         ang = (telemetry.frame_index * 0.35) % (2.0 * math.pi)
         px = max(50, min(w - 50, int(cx + math.cos(ang) * w * 0.20)))
         py = max(50, min(h - 50, int(cy + math.sin(ang) * h * 0.16)))
+        if is_wasd:
+            patrol_keys = self._vector_to_wasd(math.cos(ang), math.sin(ang))
+            if patrol_keys:
+                return AgentAction(
+                    action="key_combo",
+                    state=GameState.NAVIGATION.value,
+                    x=px,
+                    y=py,
+                    combo_keys=patrol_keys,
+                    hold_ms=220,
+                    reason=f"PoE2 WASD sweep patrol -> {'+'.join(patrol_keys)}",
+                    confidence=0.76,
+                    decision_source="tier1_reflex",
+                )
         return AgentAction(
             action="hold_move",
             state=GameState.NAVIGATION.value,
@@ -631,6 +740,26 @@ class HybridTacticalBrain:
         if len(self._recent_actions) > 20:
             self._recent_actions.pop(0)
         return action
+
+    @staticmethod
+    def _vector_to_wasd(dx: float, dy: float, deadzone: float = 0.22) -> List[str]:
+        """Convert a 2D screen direction vector (dx, dy) into 8-directional WASD keys for PoE 2.
+        Chuyển vector hướng 2D (dx, dy) thành tổ hợp phím WASD 8 hướng chuẩn cho Path of Exile 2.
+        """
+        mag = math.hypot(dx, dy)
+        if mag < 1e-4:
+            return []
+        nx, ny = dx / mag, dy / mag
+        keys: List[str] = []
+        if ny < -deadzone:
+            keys.append("w")
+        elif ny > deadzone:
+            keys.append("s")
+        if nx < -deadzone:
+            keys.append("a")
+        elif nx > deadzone:
+            keys.append("d")
+        return keys
 
     @staticmethod
     def _contains_captcha_keywords(text: str) -> bool:

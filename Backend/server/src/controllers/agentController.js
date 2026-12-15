@@ -89,6 +89,60 @@ const PLAYBOOK_STORE = {
       }
     ],
     candidates: []
+  },
+  poe2_campaign_wasd: {
+    profile_id: 'poe2_campaign_wasd',
+    version: '1.0',
+    verified_rules: [
+      {
+        lesson_id: 'poe2_bp_01_dual_flask_hotkeys',
+        kind: 'best_practice',
+        stage_tags: ['combat', 'global'],
+        summary: 'PoE 2 uses 2 manual flasks: Key 1 (Life Flask) & Key 2 (Mana Flask); Charms trigger automatically',
+        recommended_action: 'Press 1 when Life <= 58%, press 2 when Mana <= 25%; use Q/E/R/T for active skills',
+        evidence_frames: 12,
+        verified: true
+      },
+      {
+        lesson_id: 'poe2_bp_02_wasd_aim_separation',
+        kind: 'best_practice',
+        stage_tags: ['combat', 'navigation', 'global'],
+        summary: 'Move/kite with WASD independently while keeping mouse aimed on enemies/bosses',
+        recommended_action: 'Backpedal with WASD when mobs close in; Spacebar Dodge Roll physically out of Red-Flash AoEs',
+        evidence_frames: 12,
+        verified: true
+      },
+      {
+        lesson_id: 'poe2_bp_04_town_loop_well_hooded_salvage',
+        kind: 'best_practice',
+        stage_tags: ['inventory', 'blacksmith', 'global'],
+        summary: 'Town loop: Click The Well (refill flasks) -> Ctrl+Click Hooded One (free ID) -> Salvage Bench (Superior/Socketed)',
+        recommended_action: 'Never leave town without clicking The Well because flasks do not auto-refill in PoE 2',
+        evidence_frames: 10,
+        verified: true
+      }
+    ],
+    errors_to_avoid: [
+      {
+        lesson_id: 'poe2_err_01_red_flash_unblockable',
+        kind: 'error_to_avoid',
+        stage_tags: ['combat', 'global'],
+        summary: 'Boss Red-Flash telegraphs are unblockable — never stand and block them',
+        recommended_action: 'Animation-cancel with directional WASD + Spacebar Dodge Roll outside the slam radius',
+        evidence_frames: 12,
+        verified: true
+      },
+      {
+        lesson_id: 'poe2_err_02_well_no_auto_refill',
+        kind: 'error_to_avoid',
+        stage_tags: ['navigation', 'inventory', 'global'],
+        summary: 'Returning to town does NOT auto-refill flasks in PoE 2',
+        recommended_action: 'Click The Well in camp/town before entering boss zones or Atlas Waystones',
+        evidence_frames: 10,
+        verified: true
+      }
+    ],
+    candidates: []
   }
 };
 
@@ -174,6 +228,57 @@ const BUILTIN_GAME_PROFILES = [
       'Native macOS vision news reader using Quartz Bezier mouse curves, CGEvent smooth wheel scrolling, Retina 2x normalization, and Cmd+Left browser navigation.',
     default_hotkeys: {
       back_combo: 'cmd+left',
+      kill_switch: 'f8',
+      emergency_stop: 'f9'
+    }
+  },
+  {
+    profile_id: 'poe2_campaign_wasd',
+    name: 'Path of Exile 2 — Campaign & Atlas WASD Kiter (Ranger / Mercenary / Sorceress / Witch)',
+    genre: 'POE2_ARPG',
+    platform: 'windows',
+    description:
+      'Distilled Path of Exile 2 profile: WASD + independent mouse aiming, Life Flask (1), Mana Flask (2), Spacebar Dodge Roll out of Red-Flash AoEs, Q/E/R/T skills, Acts 1-6 & Atlas Waystones playbook.',
+    default_hotkeys: {
+      potion: '1',
+      mana_flask: '2',
+      evade: 'space',
+      movement_mode: 'wasd',
+      skills: ['q', 'e', 'r', 't'],
+      kill_switch: 'f8',
+      emergency_stop: 'f9'
+    }
+  },
+  {
+    profile_id: 'poe2_melee_slam',
+    name: 'Path of Exile 2 — Melee Slam & Heavy Stun Bruiser (Warrior / Monk / Huntress)',
+    genre: 'POE2_ARPG',
+    platform: 'windows',
+    description:
+      'Close-quarters Path of Exile 2 profile tuned for Heavy Stun buildup, Spacebar animation-canceling against Boss Red-Flash telegraphs, and Q/E/R/T burst windows.',
+    default_hotkeys: {
+      potion: '1',
+      mana_flask: '2',
+      evade: 'space',
+      movement_mode: 'wasd',
+      skills: ['q', 'e', 'r', 't'],
+      kill_switch: 'f8',
+      emergency_stop: 'f9'
+    }
+  },
+  {
+    profile_id: 'macos_poe2_farm',
+    name: 'macOS Path of Exile 2 — WASD Campaign & Atlas Farm (CrossOver / GeForce NOW)',
+    genre: 'POE2_ARPG',
+    platform: 'macos',
+    description:
+      'Retina 2x normalized macOS Quartz CGEvent profile for Path of Exile 2 with WASD movement, Life/Mana flasks (1/2), Spacebar Dodge Roll, and Q/E/R/T skills.',
+    default_hotkeys: {
+      potion: '1',
+      mana_flask: '2',
+      evade: 'space',
+      movement_mode: 'wasd',
+      skills: ['q', 'e', 'r', 't'],
       kill_switch: 'f8',
       emergency_stop: 'f9'
     }
@@ -333,8 +438,13 @@ function computeTacticalDecision(payload) {
   }
 
   // 3. Critical Survival — Drink Health Potion / Evade (only when HUD orbs are visible)
-  // Ưu tiên 3: Sinh tồn — Uống bình máu hoặc né khẩn cấp (chỉ chạy khi không bị modal che HUD)
-  if (hpPct <= 35) {
+  // Ưu tiên 3: Sinh tồn — Uống bình máu/mana hoặc né khẩn cấp (chỉ chạy khi không bị modal che HUD)
+  const isPoe2 = String(payload.game_profile || '').toLowerCase().includes('poe2');
+  const lifeKey = isPoe2 ? '1' : 'q';
+  const hpEvadeThresh = isPoe2 ? 38 : 35;
+  const hpPotionThresh = isPoe2 ? 58 : 55;
+
+  if (hpPct <= hpEvadeThresh) {
     return {
       state: 'COMBAT',
       action: 'key_tap',
@@ -343,22 +453,36 @@ function computeTacticalDecision(payload) {
       y: cy,
       button: null,
       hold_ms: 80,
-      reason: `Critical HP (${hpPct.toFixed(1)}%) — evading away from danger`,
+      reason: `Critical HP (${hpPct.toFixed(1)}%) — ${isPoe2 ? 'PoE 2 Spacebar Dodge Roll out of danger' : 'evading away from danger'}`,
       confidence: 0.96,
       safety_hold: false
     };
   }
-  if (hpPct <= 55) {
+  if (hpPct <= hpPotionThresh) {
     return {
       state: 'COMBAT',
       action: 'key_tap',
-      key: 'q',
+      key: lifeKey,
       x: cx,
       y: cy,
       button: null,
       hold_ms: 60,
-      reason: `Low HP (${hpPct.toFixed(1)}%) — triggering health potion (Q)`,
+      reason: `Low HP (${hpPct.toFixed(1)}%) — triggering ${isPoe2 ? 'PoE 2 Life Flask (1)' : 'health potion (Q)'}`,
       confidence: 0.95,
+      safety_hold: false
+    };
+  }
+  if (isPoe2 && resourcePct <= 25) {
+    return {
+      state: 'COMBAT',
+      action: 'key_tap',
+      key: '2',
+      x: cx,
+      y: cy,
+      button: null,
+      hold_ms: 60,
+      reason: `Low Mana (${resourcePct.toFixed(1)}%) — triggering PoE 2 Mana Flask (2)`,
+      confidence: 0.94,
       safety_hold: false
     };
   }
@@ -508,7 +632,10 @@ async function callCloudVisionProvider(keyInfo, payload) {
     `hold_ms (50..800), reason (short string), confidence (0..1), safety_hold (boolean).`;
 
   const profileKey = String(payload.game_profile || 'diablo4_arpg_farm');
-  const pb = PLAYBOOK_STORE[profileKey] || (profileKey.includes('diablo4') ? PLAYBOOK_STORE.diablo4_arpg_farm : null);
+  const pb =
+    PLAYBOOK_STORE[profileKey] ||
+    (profileKey.includes('poe2') ? PLAYBOOK_STORE.poe2_campaign_wasd : null) ||
+    (profileKey.includes('diablo4') ? PLAYBOOK_STORE.diablo4_arpg_farm : null);
   const stagePlaybook = payload.stage_playbook || (pb ? {
     best_practices: pb.verified_rules.slice(0, 4).map(r => `${r.summary} -> ${r.recommended_action}`),
     errors_to_avoid: pb.errors_to_avoid.slice(0, 3).map(e => `${e.summary} -> ${e.recommended_action}`)
@@ -775,13 +902,15 @@ export function listAgentPlaybooks(req, res) {
  */
 export function getAgentPlaybook(req, res) {
   const pid = String(req.params.profileId || 'diablo4_arpg_farm');
-  const pb = PLAYBOOK_STORE[pid] || {
-    profile_id: pid,
-    version: '1.0',
-    verified_rules: [],
-    errors_to_avoid: [],
-    candidates: []
-  };
+  const pb =
+    PLAYBOOK_STORE[pid] ||
+    (pid.toLowerCase().includes('poe2') ? PLAYBOOK_STORE.poe2_campaign_wasd : null) || {
+      profile_id: pid,
+      version: '1.0',
+      verified_rules: [],
+      errors_to_avoid: [],
+      candidates: []
+    };
   return res.json({
     success: true,
     data: pb,

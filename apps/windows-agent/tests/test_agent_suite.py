@@ -422,6 +422,73 @@ class WindowsHybridAgentTests(unittest.TestCase):
             self.assertEqual(act_hp.decision_source, "tier1_reflex")
             self.assertEqual(act_hp.key, "space")
 
+    def test_13_poe2_hud_wasd_dual_flask_kiting_and_playbook(self) -> None:
+        """Verify PoE 2 16:9 HUD CV (Red Life + Blue Mana + Boss + Q/E), Dual Flasks (1/2), WASD kiting & playbook."""
+        p_wasd = load_game_profile("poe2_campaign_wasd")
+        p_melee = load_game_profile("poe2_melee_slam")
+        self.assertEqual(p_wasd.genre, "POE2_ARPG")
+        self.assertEqual(p_wasd.hotkeys["potion"], "1")
+        self.assertEqual(p_wasd.hotkeys["mana_flask"], "2")
+        self.assertEqual(p_wasd.hotkeys["movement_mode"], "wasd")
+        self.assertEqual(p_melee.hotkeys["archetype"], "melee_bruiser")
+
+        # 1. Verify distilled PoE 2 playbook loads & retrieves combat/town/act tactics
+        store = StagePlaybookStore()
+        pb = store.load_playbook("poe2_campaign_wasd")
+        self.assertGreaterEqual(len(pb.get("verified_rules", [])), 5)
+        self.assertGreaterEqual(len(pb.get("stage_tactics", [])), 4)
+        self.assertGreaterEqual(len(pb.get("errors_to_avoid", [])), 4)
+        self.assertIn("ranger", pb.get("class_playstyles", {}))
+        ctx = store.retrieve_stage_context("poe2_melee_slam", "COMBAT")
+        self.assertGreaterEqual(len(ctx["best_practices"]), 2)
+        self.assertGreaterEqual(len(ctx["errors_to_avoid"]), 1)
+
+        # 2. Synthesize 1280x720 PoE 2 HUD frame (bottom-left Red Life, bottom-right Blue Mana, top-center Boss bar, Q skill)
+        arr = np.full((720, 1280, 3), 26, dtype=np.uint8)
+        # Bottom-left Red Life Globe ~75% filled
+        arr[610:708, 42:156] = (195, 28, 32)
+        # Bottom-right Blue Mana Globe ~65% filled
+        arr[625:708, 1125:1240] = (28, 72, 215)
+        # Top-center Boss Healthbar
+        arr[30:44, 460:780] = (205, 32, 32)
+        # Bright Q skill slot ready
+        arr[640:685, 700:746] = (230, 175, 45)
+        # Golden minimap heading vector toward upper-right
+        arr[30:55, 1170:1240] = (220, 195, 45)
+
+        perc = Tier1VisionPerception(p_wasd)
+        tel = perc.analyze(Image.fromarray(arr, mode="RGB"), frame_index=0)
+        self.assertGreater(tel.hp_pct, 55.0)
+        self.assertGreater(tel.resource_pct, 40.0)
+        self.assertEqual(tel.detected_state, GameState.COMBAT)
+        self.assertIn("q", tel.ready_skills)
+        self.assertTrue(any(e.kind == "boss" for e in tel.enemies))
+
+        # 3. Verify PoE 2 Reflexes: Life Flask (1), Mana Flask (2), Directional Dodge Roll (WASD+Space), WASD Kiting & Nav
+        brain = HybridTacticalBrain(p_wasd, backend_url=None, enable_backend_vlm=False)
+        close_mob = DetectedTarget("enemy", x=710, y=360, label="rare_mob", distance_to_center=70.0)
+
+        a_life = brain.decide(HudTelemetry(1, 1280, 720, hp_pct=50.0, resource_pct=80.0, enemies=[close_mob], detected_state=GameState.COMBAT), now_s=10.0)
+        self.assertEqual(a_life.action, "key_tap")
+        self.assertEqual(a_life.key, "1")
+
+        a_mana = brain.decide(HudTelemetry(2, 1280, 720, hp_pct=90.0, resource_pct=18.0, enemies=[close_mob], detected_state=GameState.COMBAT), now_s=12.0)
+        self.assertEqual(a_mana.action, "key_tap")
+        self.assertEqual(a_mana.key, "2")
+
+        a_roll = brain.decide(HudTelemetry(3, 1280, 720, hp_pct=30.0, resource_pct=80.0, enemies=[close_mob], detected_state=GameState.COMBAT), now_s=15.0)
+        self.assertEqual(a_roll.action, "key_combo")
+        self.assertIn("space", a_roll.combo_keys)
+        self.assertIn("a", a_roll.combo_keys)  # Mob is to the right (x=710>640) -> Dodge Roll left ('a'+space)!
+
+        a_kite = brain.decide(HudTelemetry(4, 1280, 720, hp_pct=92.0, resource_pct=80.0, enemies=[close_mob], detected_state=GameState.COMBAT), now_s=18.0)
+        self.assertEqual(a_kite.action, "key_combo")
+        self.assertEqual(a_kite.combo_keys, ["a"])
+
+        a_nav = brain.decide(HudTelemetry(5, 1280, 720, hp_pct=95.0, resource_pct=80.0, minimap_heading=(0.85, -0.52), detected_state=GameState.NAVIGATION), now_s=20.0)
+        self.assertEqual(a_nav.action, "key_combo")
+        self.assertEqual(a_nav.combo_keys, ["w", "d"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

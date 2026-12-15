@@ -1,0 +1,62 @@
+{
+  "profile_id": "macos_poe2_farm",
+  "name": "macOS Path of Exile 2 — WASD Campaign & Atlas Farm (CrossOver / Whisky / GeForce NOW)",
+  "genre": "POE2_ARPG",
+  "target_process_names": [
+    "Path of Exile 2",
+    "Path of Exile",
+    "CrossOver",
+    "Whisky",
+    "GeForceNOW"
+  ],
+  "window_title_keywords": [
+    "Path of Exile 2",
+    "Path of Exile",
+    "GeForce NOW"
+  ],
+  "resource_color": "blue",
+  "goal": "Clear Path of Exile 2 Acts 1-6 & Endgame Waystones on macOS via Quartz CGEvent (Retina 2x normalized): WASD kiting + independent mouse aim, Life Flask (1), Mana Flask (2), Spacebar Dodge Roll, and Q/E/R/T combat skills.",
+  "rois": {
+    "viewport_crop": [0.0, 0.0, 1.0, 1.0],
+    "hp_orb": [0.025, 0.805, 0.130, 0.985],
+    "resource_orb": [0.870, 0.805, 0.975, 0.985],
+    "boss_bar": [0.330, 0.025, 0.670, 0.095],
+    "playfield": [0.100, 0.100, 0.880, 0.790],
+    "minimap": [0.800, 0.020, 0.985, 0.250]
+  },
+  "skill_slots": {
+    "q": [0.545, 0.885, 0.585, 0.955],
+    "e": [0.600, 0.885, 0.640, 0.955],
+    "r": [0.655, 0.885, 0.695, 0.955],
+    "t": [0.710, 0.885, 0.750, 0.955]
+  },
+  "hotkeys": {
+    "potion": "1",
+    "mana_flask": "2",
+    "evade": "space",
+    "movement_mode": "wasd",
+    "archetype": "ranged_kiter",
+    "highlight_loot": "alt",
+    "inventory": "i",
+    "map": "tab",
+    "kill_switch": "f8",
+    "emergency_stop": "f9"
+  },
+  "thresholds": {
+    "hp_potion_pct": 58.0,
+    "hp_evade_pct": 38.0,
+    "mana_flask_pct": 25.0,
+    "resource_spender_min_pct": 28.0,
+    "kite_distance_norm": 0.17,
+    "skill_ready_min_luma": 56.0,
+    "stuck_motion_delta": 1.5,
+    "stuck_frames_limit": 7.0,
+    "loading_luma_max": 12.0,
+    "potion_cooldown_s": 2.2,
+    "mana_flask_cooldown_s": 2.8,
+    "evade_cooldown_s": 1.6,
+    "skill_cooldown_s": 1.4,
+    "vlm_interval_s": 2.0,
+    "mouse_override_px": 55.0
+  }
+}

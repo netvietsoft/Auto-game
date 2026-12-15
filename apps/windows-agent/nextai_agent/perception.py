@@ -209,11 +209,12 @@ class Tier1VisionPerception:
             return True, GameState.BLACKSMITH
 
         # 2. Fullscreen World Map / Season / Collections overlay: solid dark top & bottom nav ribbons
+        #    covering the HP orb (requires hp_pct < 36% so dark PoE 2 dungeons with visible Life Globe never false-trigger!)
         top_nav_bar = arr[0:int(h * 0.065), int(w * 0.05):int(w * 0.95)]
         bottom_bar = arr[int(h * 0.93):, int(w * 0.15):int(w * 0.85)]
         top_dark = float(np.mean(top_nav_bar.mean(axis=2) < 42.0))
         bottom_dark = float(np.mean(bottom_bar.mean(axis=2) < 42.0))
-        if top_dark > 0.65 and bottom_dark > 0.62:
+        if hp_pct < 36.0 and top_dark > 0.65 and bottom_dark > 0.62:
             return True, GameState.INVENTORY
 
         # 3. Single right-side Character/Inventory panel

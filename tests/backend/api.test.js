@@ -568,6 +568,56 @@ async function runTests() {
     assert.strictEqual(res.body.error.code, 'LESSON_REJECTED_COMPLIANCE');
   });
 
+  // 28. Path of Exile 2 Profiles & Distilled Playbook Catalog (TASK-049)
+  await test('GET /api/v1/agent/profiles & playbooks/poe2_campaign_wasd return PoE 2 data', async () => {
+    const profRes = await makeRequest({ hostname: 'localhost', port: 6000, path: '/api/v1/agent/profiles', method: 'GET' });
+    assert.strictEqual(profRes.statusCode, 200);
+    assert.ok(profRes.body.data.some(p => p.profile_id === 'poe2_campaign_wasd'));
+    assert.ok(profRes.body.data.some(p => p.profile_id === 'macos_poe2_farm' && p.platform === 'macos'));
+
+    const pbRes = await makeRequest({ hostname: 'localhost', port: 6000, path: '/api/v1/agent/playbooks/poe2_campaign_wasd', method: 'GET' });
+    assert.strictEqual(pbRes.statusCode, 200);
+    assert.ok(pbRes.body.data.verified_rules.some(r => r.lesson_id === 'poe2_bp_01_dual_flask_hotkeys'));
+    assert.ok(pbRes.body.data.errors_to_avoid.some(e => e.lesson_id === 'poe2_err_01_red_flash_unblockable'));
+  });
+
+  // 29. Path of Exile 2 Decide — Life Flask (1) & Mana Flask (2) instead of Diablo IV Q
+  await test('POST /api/v1/agent/decide triggers PoE 2 Life Flask (1) and Mana Flask (2)', async () => {
+    const resHp = await makeRequest({
+      hostname: 'localhost',
+      port: 6000,
+      path: '/api/v1/agent/decide',
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    }, {
+      game_profile: 'poe2_campaign_wasd',
+      screen_width: 1280,
+      screen_height: 720,
+      mode: 'offline_tactical',
+      hud_state: { hp_pct: 48, resource_pct: 70 }
+    });
+    assert.strictEqual(resHp.statusCode, 200);
+    assert.strictEqual(resHp.body.data.action, 'key_tap');
+    assert.strictEqual(resHp.body.data.key, '1');
+
+    const resMana = await makeRequest({
+      hostname: 'localhost',
+      port: 6000,
+      path: '/api/v1/agent/decide',
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    }, {
+      game_profile: 'poe2_campaign_wasd',
+      screen_width: 1280,
+      screen_height: 720,
+      mode: 'offline_tactical',
+      hud_state: { hp_pct: 92, resource_pct: 18 }
+    });
+    assert.strictEqual(resMana.statusCode, 200);
+    assert.strictEqual(resMana.body.data.action, 'key_tap');
+    assert.strictEqual(resMana.body.data.key, '2');
+  });
+
   console.log('======================================================================');
   console.log(`--- [TEST SUMMARY] TOTAL: ${passedCount + failedCount} | PASSED: ${passedCount} | FAILED: ${failedCount} ---`);
   console.log('======================================================================');

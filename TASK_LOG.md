@@ -2,6 +2,21 @@
 ======================================================================
 *Tự động cập nhật mỗi khi hoàn thành task hoặc chu kỳ vận hành*
 
+### 🕒 [2026-12-15 11:38] - NGHIÊN CỨU & CHƯNG CẤT TOÀN DIỆN PATH OF EXILE 2 VÀO SOURCE CODE (TASK-049)
+- **Mục tiêu**: Nghiên cứu đầy đủ cấu trúc ải/Acts, Endgame Atlas, hệ nhân vật & Ascendancy, bố cục màn hình HUD 16:9, điều khiển WASD/Flasks/Dodge Roll, cơ chế Boss & Town NPC của **Path of Exile 2**, sau đó chưng cất trực tiếp thành Playbook, Profile Windows/macOS và Logic vận hành cho AI Agent.
+- **Hạng mục đã triển khai**:
+  - **Tài liệu nghiên cứu & chưng cất**: `Report/16_Path_Of_Exile_2_Distilled_Knowledge_And_Agent_Blueprint.md`.
+  - **Sổ tay Tri thức PoE 2 đã kiểm định**: `apps/windows-agent/playbooks/poe2_campaign_wasd.json` (Acts 1–4 + Endgame Atlas Waystones, 8 lớp nhân vật + Ascendancy, 6 quy tắc vàng, 4 lỗi cần tránh: Red Flash không thể đỡ, Well không tự nạp bình ở thành, phím `1`/`2` thay vì `Q`/`3–5`, Salvage Bench đồ Superior/Socketed).
+  - **3 Hồ sơ chuẩn HUD 16:9 PoE 2**: `poe2_campaign_wasd.json` (Ranger/Mercenary/Sorceress/Witch), `poe2_melee_slam.json` (Warrior/Monk/Huntress), `apps/macos-agent/profiles/macos_poe2_farm.json` (macOS Retina 2x).
+  - **Động cơ chiến đấu & đi ải PoE 2 (`tactical_brain.py`, `perception.py`, `agent_runner.py`, `macos_runner.py`, `agentController.js`)**:
+    - Quản lý 2 bình Flask: Life Flask (`1`, `HP <= 58%`) & Mana Flask (`2`, `Mana <= 25%`).
+    - Di chuyển 8 hướng bằng **WASD** theo vector minimap + thả diều lùi/né ngang (`WASD Kiting`) trong khi giữ tâm chuột ghim mục tiêu.
+    - Lăn né vuông góc `WASD + Space` thoát khỏi bán kính AoE/Red Flash khi máu nguy hiểm, tăng tần suất xả `Q/E/R/T` khi phát hiện Boss bar.
+    - Khắc phục triệt để báo nhầm `INVENTORY` trong hầm ngục tối PoE 2 (`perception.py`: chỉ nhận modal toàn màn hình khi `hp_pct < 36%`).
+- **Kết quả kiểm thử (52/52 PASS)**:
+  - Windows Agent: **13/13 PASS** (`0.659s`); macOS Agent: **10/10 PASS** (`4.372s`); Backend Integration: **29/29 PASS** (`0 FAILED`).
+- **Trạng thái**: `DONE` — Đã đẩy lên `https://github.com/netvietsoft/Auto-game`.
+
 ### 🕒 [2026-12-15 10:58] - HOÀN THIỆN CHƯNG CẤT TRI THỨC 3 TẦNG, MÔ HÌNH STUDENT CỤC BỘ & HÀNH VI TỰ NHIÊN (TASK-048)
 - **Mục tiêu**: Hoàn thiện toàn bộ vòng đời tự ghi nhận → chưng cất có kiểm định → huấn luyện Student cục bộ `< 1ms` → định tuyến DAgger với Teacher VLM, nâng cấp hành vi chuột/phím tự nhiên và đẩy mã nguồn sạch lên `https://github.com/netvietsoft/Auto-game`.
 - **Hạng mục đã triển khai**:

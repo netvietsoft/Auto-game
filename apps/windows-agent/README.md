@@ -33,6 +33,8 @@ python -B -m nextai_agent --mode replay --profile diablo4_livestream_replay `
 
 # 3. Chạy Live trên game PC với bảng Actions UI (mặc định mở ở Human Control — nhấn F8 khi sẵn sàng giao quyền cho AI)
 .\run_agent.ps1 -Mode live -Profile diablo4_arpg_farm -ShowUI
+.\run_agent.ps1 -Mode live -Profile poe2_campaign_wasd -ShowUI      # Path of Exile 2 (WASD Kiter: Ranger/Merc/Sorc/Witch)
+.\run_agent.ps1 -Mode live -Profile poe2_melee_slam -ShowUI         # Path of Exile 2 (Melee Slam: Warrior/Monk/Huntress)
 
 # 4. Chế độ Auto-Click cổ điển (tương thích ngược, đã nâng cấp chuột mượt Bézier)
 .\run_agent.ps1 -Mode autoclick -Profile classic_autoclick -ShowUI

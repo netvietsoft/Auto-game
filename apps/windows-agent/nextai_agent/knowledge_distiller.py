@@ -95,6 +95,8 @@ class StagePlaybookStore:
         candidates = [profile_id]
         if "diablo4" in profile_id.lower() and profile_id != "diablo4_arpg_farm":
             candidates.append("diablo4_arpg_farm")
+        if "poe2" in profile_id.lower() and profile_id != "poe2_campaign_wasd":
+            candidates.append("poe2_campaign_wasd")
         if "news_reader" in profile_id.lower() and profile_id != "web_news_reader":
             candidates.append("web_news_reader")
 
