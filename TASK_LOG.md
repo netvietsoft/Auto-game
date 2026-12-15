@@ -2,6 +2,20 @@
 ======================================================================
 *Tự động cập nhật mỗi khi hoàn thành task hoặc chu kỳ vận hành*
 
+### 🕒 [2026-12-15 10:58] - HOÀN THIỆN CHƯNG CẤT TRI THỨC 3 TẦNG, MÔ HÌNH STUDENT CỤC BỘ & HÀNH VI TỰ NHIÊN (TASK-048)
+- **Mục tiêu**: Hoàn thiện toàn bộ vòng đời tự ghi nhận → chưng cất có kiểm định → huấn luyện Student cục bộ `< 1ms` → định tuyến DAgger với Teacher VLM, nâng cấp hành vi chuột/phím tự nhiên và đẩy mã nguồn sạch lên `https://github.com/netvietsoft/Auto-game`.
+- **Hạng mục đã triển khai**:
+  - **Hành vi tự nhiên (`humanizer.py`)**: Bổ sung phân phối độ trễ log-normal (`humanize_delay_ms`, `humanize_reaction_ms`), chỉnh cổ tay micro-overshoot có kiểm soát (`cubic_bezier_path`), và điều tiết nhịp độ phiên chơi (`SessionPacingMonitor`).
+  - **Sổ tay Ải & Cổng Kiểm định (`knowledge_distiller.py`, `playbooks/diablo4_arpg_farm.json`, `playbooks/web_news_reader.json`)**: Triển khai `SafetyCriticGate` chặn tuyệt đối bài học vượt CAPTCHA/anti-cheat, giữ mẫu ít bằng chứng ở `candidates`, thăng hạng bài học đủ bằng chứng và truy xuất Top-K tiết kiệm token cho Tier-2 VLM.
+  - **Recorder & Distilled Local Student (`recorder.py`, `student_policy.py`, `models/diablo4_student_mlp.json`)**: Ghi quỹ đạo JSONL 16 chiều, huấn luyện MLP 2 tầng thuần NumPy (`train_student_from_jsonl`), ánh xạ quyết định trực tiếp lên mục tiêu sống trên màn hình và tích hợp định tuyến DAgger trên cả Windows (`apps/windows-agent/`) lẫn macOS (`apps/macos-agent/`).
+  - **Backend Playbooks API (`agentController.js`, `routes/api.js`, `swagger.json`)**: Thêm `GET /api/v1/agent/playbooks`, `GET /api/v1/agent/playbooks/:profileId`, `POST /api/v1/agent/playbooks/:profileId/lessons` (có Safety Critic server-side) và tự động bơm `stage_playbook` vào ngữ cảnh Cloud VLM.
+  - **Đặc tả**: `Report/15_Knowledge_Distillation_And_Believable_AI_Spec.md`.
+- **Kết quả kiểm thử & Thực nghiệm chưng cất thật (48/48 PASS)**:
+  - Windows Agent: **12/12 PASS** (`3.888s`); macOS Agent: **9/9 PASS** (`7.314s`); Backend Integration: **27/27 PASS** (`0 FAILED`).
+  - Thực nghiệm chưng cất trên video Diablo IV (`part_009.mp4` + `part_000.mp4`, `110` mẫu thật / `6` lớp chiến thuật): `train_accuracy = 89.77%`, **`val_accuracy = 90.91%`**, suy luận CPU **`0.0211ms`**, thời gian huấn luyện `0.038s`.
+  - Replay E2E với Student + DAgger trên cả Windows (`19.18ms`) & macOS (`20.13ms`): **20/30 frame (`67%`)** xử lý cục bộ bằng `distilled_student`, **10/30 frame** phân vân được chuyển lên Backend Teacher thành công (`10/10`), `os_events_sent = 0`.
+- **Trạng thái**: `DONE` — Đã xác thực toàn diện và đẩy lên `https://github.com/netvietsoft/Auto-game`.
+
 ### 🕒 [2026-12-15 09:20] - PHÁT TRIỂN PHIÊN BẢN MACOS CHO HYBRID 2-TIER AI GAME & DESKTOP AGENT (TASK-047)
 - **Mục tiêu**: Mở rộng kiến trúc *"Một bộ não — Nhiều cơ thể"* sang **macOS 13–15 (Apple Silicon M1–M4 & Intel x86_64)** dùng Quartz CoreGraphics `CGEvent` thuần.
 - **Hạng mục đã triển khai trên nhánh `feat/ai-game-agent-hybrid`**:

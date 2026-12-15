@@ -1,0 +1,283 @@
+"""
+Stage Playbook Store & Safety-Gated Knowledge Distiller (Tier-1 Declarative Distillation).
+Kho Sổ tay Chiến thuật theo Ải & Bộ Chưng cất Tri thức có Cổng Kiểm định An toàn (TASK-048).
+
+Design Principles / Nguyên tắc thiết kế:
+- Stores structured per-profile/per-stage playbooks (`verified_rules`, `errors_to_avoid`, `stage_tactics`, `candidates`).
+- New lessons extracted from gameplay episodes or reflection enter `candidates` first and MUST pass
+  `SafetyCriticGate` (rejecting any CAPTCHA/anti-cheat bypass or conflicting unsafe rule) + evidence threshold
+  before being promoted to `verified_rules` / `errors_to_avoid`.
+- Selective Top-K retrieval keeps Tier-2 Vision-LLM context compact and token-efficient.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+PLAYBOOKS_DIR = Path(__file__).resolve().parent.parent / "playbooks"
+
+# Hard compliance filter — NEVER allow distilled lessons that attempt to bypass CAPTCHA or anti-cheat
+# Bộ lọc tuân thủ tuyệt đối — không bao giờ chấp nhận bài học liên quan vượt CAPTCHA hoặc anti-cheat
+UNSAFE_LESSON_PATTERNS = re.compile(
+    r"(?:bypass\s+captcha|solve\s+captcha|anti[- ]?cheat\s+bypass|memory\s+inject|"
+    r"hook\s+kernel|spoof\s+hwid|disable\s+defender|crack\s+license|vượt\s+captcha|phá\s+anti[- ]?cheat)",
+    re.IGNORECASE,
+)
+
+
+@dataclass
+class DistilledLesson:
+    """One structured lesson distilled from gameplay experience or human video analysis.
+    Một bài học có cấu trúc được chưng cất từ kinh nghiệm chơi game hoặc phân tích video.
+    """
+
+    lesson_id: str
+    kind: str  # "best_practice" | "error_to_avoid" | "stage_tactic"
+    stage_tags: List[str]
+    summary: str
+    recommended_action: str
+    evidence_frames: int = 1
+    source: str = "episode_reflection"  # "video_analysis" | "episode_reflection" | "human_demo" | "teacher_vlm"
+    verified: bool = False
+    created_at: str = field(default_factory=lambda: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+class SafetyCriticGate:
+    """Independent verification gate preventing unverified or non-compliant lessons from polluting knowledge.
+    Cổng phản biện & kiểm định độc lập: ngăn bài học chưa kiểm chứng hoặc vi phạm an toàn lọt vào kho chuẩn.
+    """
+
+    def __init__(self, min_evidence_frames: int = 3):
+        self.min_evidence_frames = max(1, int(min_evidence_frames))
+
+    def review(self, lesson: DistilledLesson) -> Tuple[bool, str]:
+        """Return (approved_for_promotion, reason) / Trả về (đạt chuẩn thăng hạng hay không, lý do)."""
+        blob = f"{lesson.summary} {lesson.recommended_action}"
+        if UNSAFE_LESSON_PATTERNS.search(blob):
+            return False, "REJECTED_COMPLIANCE: Unsafe anti-cheat or CAPTCHA bypass instruction detected"
+        if len(lesson.summary.strip()) < 10:
+            return False, "REJECTED_QUALITY: Lesson summary too short to be actionable"
+        if lesson.kind not in ("best_practice", "error_to_avoid", "stage_tactic"):
+            return False, f"REJECTED_SCHEMA: Unsupported lesson kind '{lesson.kind}'"
+        if lesson.evidence_frames < self.min_evidence_frames:
+            return (
+                False,
+                f"HELD_CANDIDATE: Needs >= {self.min_evidence_frames} evidence frames (has {lesson.evidence_frames})",
+            )
+        return True, "APPROVED: Passed compliance, quality, and evidence thresholds"
+
+
+class StagePlaybookStore:
+    """Loads, queries, reflects, and updates verified per-game/per-stage playbooks on disk.
+    Quản lý nạp, truy xuất chọn lọc Top-K và cập nhật Sổ tay chiến thuật cho từng game/ải.
+    """
+
+    def __init__(self, playbooks_dir: Optional[Path] = None, min_evidence_frames: int = 3):
+        self.playbooks_dir = Path(playbooks_dir) if playbooks_dir else PLAYBOOKS_DIR
+        self.critic = SafetyCriticGate(min_evidence_frames=min_evidence_frames)
+
+    def _playbook_path(self, profile_id: str) -> Path:
+        safe_id = re.sub(r"[^a-zA-Z0-9_-]+", "_", profile_id).strip("_") or "default"
+        return self.playbooks_dir / f"{safe_id}.json"
+
+    def load_playbook(self, profile_id: str) -> Dict[str, Any]:
+        """Load playbook JSON for profile_id (falling back to alias or empty structured shell).
+        Nạp sổ tay chiến thuật cho hồ sơ (hỗ trợ ánh xạ tên replay -> hồ sơ gốc).
+        """
+        candidates = [profile_id]
+        if "diablo4" in profile_id.lower() and profile_id != "diablo4_arpg_farm":
+            candidates.append("diablo4_arpg_farm")
+        if "news_reader" in profile_id.lower() and profile_id != "web_news_reader":
+            candidates.append("web_news_reader")
+
+        for pid in candidates:
+            fp = self._playbook_path(pid)
+            if fp.is_file():
+                return json.loads(fp.read_text(encoding="utf-8-sig"))
+
+        return {
+            "profile_id": profile_id,
+            "version": "1.0",
+            "verified_rules": [],
+            "errors_to_avoid": [],
+            "stage_tactics": [],
+            "candidates": [],
+        }
+
+    def save_playbook(self, profile_id: str, data: Dict[str, Any]) -> Path:
+        """Persist playbook atomically in UTF-8 JSON / Lưu sổ tay chiến thuật dưới dạng JSON chuẩn."""
+        self.playbooks_dir.mkdir(parents=True, exist_ok=True)
+        fp = self._playbook_path(profile_id)
+        fp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        return fp
+
+    def propose_lesson(
+        self,
+        profile_id: str,
+        lesson: DistilledLesson,
+        auto_promote: bool = True,
+        persist: bool = True,
+    ) -> Dict[str, Any]:
+        """Submit a newly distilled lesson through SafetyCriticGate; promote only if verified.
+        Đưa bài học mới chưng cất qua Cổng kiểm định an toàn; chỉ đưa vào kho chuẩn khi đạt đủ bằng chứng.
+        """
+        pb = self.load_playbook(profile_id)
+        approved, verdict = self.critic.review(lesson)
+
+        if verdict.startswith("REJECTED_"):
+            return {"accepted": False, "promoted": False, "verdict": verdict, "lesson_id": lesson.lesson_id}
+
+        target_bucket = "candidates"
+        if approved and auto_promote:
+            lesson.verified = True
+            target_bucket = (
+                "errors_to_avoid" if lesson.kind == "error_to_avoid"
+                else "stage_tactics" if lesson.kind == "stage_tactic"
+                else "verified_rules"
+            )
+        else:
+            lesson.verified = False
+
+        bucket = pb.setdefault(target_bucket, [])
+        # Deduplicate by lesson_id or identical summary
+        if not any(
+            (item.get("lesson_id") == lesson.lesson_id or item.get("summary") == lesson.summary)
+            for item in bucket
+        ):
+            bucket.append(lesson.to_dict())
+
+        if persist:
+            self.save_playbook(profile_id, pb)
+
+        return {
+            "accepted": True,
+            "promoted": lesson.verified,
+            "bucket": target_bucket,
+            "verdict": verdict,
+            "lesson_id": lesson.lesson_id,
+        }
+
+    def retrieve_stage_context(
+        self,
+        profile_id: str,
+        state_name: str,
+        max_rules: int = 4,
+        max_errors: int = 3,
+    ) -> Dict[str, List[str]]:
+        """Selectively retrieve top-K verified rules & errors_to_avoid relevant to the current game state.
+        Truy xuất chọn lọc Top-K quy tắc và lỗi cần tránh phù hợp trạng thái hiện tại để tiết kiệm token VLM.
+        """
+        pb = self.load_playbook(profile_id)
+        tag = state_name.strip().lower()
+
+        def _score_and_pick(items: Sequence[Dict[str, Any]], limit: int) -> List[str]:
+            scored: List[Tuple[int, str]] = []
+            for it in items:
+                tags = [str(t).lower() for t in (it.get("stage_tags") or [])]
+                score = 2 if tag in tags else (1 if ("global" in tags or not tags) else 0)
+                if score > 0:
+                    text = f"{it.get('summary', '')} -> {it.get('recommended_action', '')}".strip(" ->")
+                    if text:
+                        scored.append((score, text))
+            scored.sort(key=lambda x: -x[0])
+            return [text for _, text in scored[:limit]]
+
+        rules = _score_and_pick(pb.get("verified_rules") or [], max_rules)
+        tactics = _score_and_pick(pb.get("stage_tactics") or [], max(1, max_rules - len(rules)))
+        errors = _score_and_pick(pb.get("errors_to_avoid") or [], max_errors)
+        return {
+            "best_practices": (rules + tactics)[:max_rules],
+            "errors_to_avoid": errors[:max_errors],
+        }
+
+    def distill_episode_reflection(
+        self,
+        profile_id: str,
+        episode_records: Sequence[Dict[str, Any]],
+        persist: bool = False,
+    ) -> List[Dict[str, Any]]:
+        """Analyze a completed episode's timeline records and propose evidence-backed lessons.
+        Phân tích nhật ký một chặng chơi vừa xong để tự động rút ra bài học có bằng chứng.
+        """
+        if not episode_records:
+            return []
+
+        low_hp_hits = sum(1 for r in episode_records if float(r.get("hp_pct", 100.0)) <= 45.0)
+        stuck_hits = sum(1 for r in episode_records if bool(r.get("is_stuck", False)))
+        modal_hits = sum(1 for r in episode_records if str(r.get("state", "")).upper() in ("INVENTORY", "BLACKSMITH"))
+        combat_hits = sum(1 for r in episode_records if str(r.get("state", "")).upper() == "COMBAT")
+
+        proposed: List[Dict[str, Any]] = []
+        if low_hp_hits >= 3:
+            res = self.propose_lesson(
+                profile_id,
+                DistilledLesson(
+                    lesson_id=f"reflect_low_hp_{low_hp_hits}",
+                    kind="error_to_avoid",
+                    stage_tags=["combat", "global"],
+                    summary=f"Observed {low_hp_hits} frames below 45% HP during combat wave",
+                    recommended_action="Trigger Q potion earlier at <=55% HP and Space evade before taking burst damage",
+                    evidence_frames=low_hp_hits,
+                    source="episode_reflection",
+                ),
+                persist=persist,
+            )
+            proposed.append(res)
+
+        if stuck_hits >= 3:
+            res = self.propose_lesson(
+                profile_id,
+                DistilledLesson(
+                    lesson_id=f"reflect_stuck_{stuck_hits}",
+                    kind="stage_tactic",
+                    stage_tags=["navigation"],
+                    summary=f"Detected {stuck_hits} low-motion obstacle frames during navigation",
+                    recommended_action="Pivot 60-90 degrees off minimap heading with Space dash to clear terrain corner",
+                    evidence_frames=stuck_hits,
+                    source="episode_reflection",
+                ),
+                persist=persist,
+            )
+            proposed.append(res)
+
+        if modal_hits >= 3:
+            res = self.propose_lesson(
+                profile_id,
+                DistilledLesson(
+                    lesson_id=f"reflect_modal_{modal_hits}",
+                    kind="error_to_avoid",
+                    stage_tags=["inventory", "blacksmith", "global"],
+                    summary=f"Fullscreen map or inventory modal occluded HP orb for {modal_hits} frames",
+                    recommended_action="Check modal state before HP orb thresholds; tap ESC to close map/bag cleanly",
+                    evidence_frames=modal_hits,
+                    source="episode_reflection",
+                ),
+                persist=persist,
+            )
+            proposed.append(res)
+
+        if combat_hits >= 5 and low_hp_hits == 0:
+            res = self.propose_lesson(
+                profile_id,
+                DistilledLesson(
+                    lesson_id=f"reflect_clean_clear_{combat_hits}",
+                    kind="best_practice",
+                    stage_tags=["combat"],
+                    summary=f"Cleared {combat_hits} combat frames with healthy HP discipline",
+                    recommended_action="Maintain resource-gated R core spender (>=30%) and L basic generator (<30%) rotation",
+                    evidence_frames=combat_hits,
+                    source="episode_reflection",
+                ),
+                persist=persist,
+            )
+            proposed.append(res)
+
+        return proposed

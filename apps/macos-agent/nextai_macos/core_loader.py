@@ -18,7 +18,8 @@ if WINDOWS_AGENT_ROOT.is_dir() and str(WINDOWS_AGENT_ROOT) not in sys.path:
     sys.path.insert(0, str(WINDOWS_AGENT_ROOT))
 
 from nextai_agent.capture import FrameFolderCapture, VideoReplayCapture, apply_viewport_crop
-from nextai_agent.humanizer import MouseHumanizer
+from nextai_agent.humanizer import MouseHumanizer, SessionPacingMonitor
+from nextai_agent.knowledge_distiller import DistilledLesson, SafetyCriticGate, StagePlaybookStore
 from nextai_agent.models import (
     ActionTelemetrySnapshot,
     AgentAction,
@@ -32,6 +33,8 @@ from nextai_agent.models import (
 from nextai_agent.perception import Tier1VisionPerception
 from nextai_agent.profiles import list_available_profiles as _list_shared_profiles
 from nextai_agent.profiles import load_game_profile as _load_shared_profile
+from nextai_agent.recorder import DemonstrationRecorder
+from nextai_agent.student_policy import DistilledStudentPolicy, train_student_from_jsonl
 from nextai_agent.tactical_brain import HybridTacticalBrain, MissionGuard
 from nextai_agent.telemetry_ui import ActionsTelemetryWindow, render_actions_snapshot_png
 
@@ -88,7 +91,10 @@ __all__ = [
     "ActionsTelemetryWindow",
     "AgentAction",
     "ControlMode",
+    "DemonstrationRecorder",
     "DetectedTarget",
+    "DistilledLesson",
+    "DistilledStudentPolicy",
     "FrameFolderCapture",
     "GameProfile",
     "GameState",
@@ -97,10 +103,14 @@ __all__ = [
     "MissionGuard",
     "MouseHumanizer",
     "ROIBox",
+    "SafetyCriticGate",
+    "SessionPacingMonitor",
+    "StagePlaybookStore",
     "Tier1VisionPerception",
     "VideoReplayCapture",
     "apply_viewport_crop",
     "list_macos_profiles",
     "load_macos_profile",
     "render_actions_snapshot_png",
+    "train_student_from_jsonl",
 ]

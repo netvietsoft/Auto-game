@@ -231,6 +231,27 @@
         "summary": "Publish live AI Game Agent Actions telemetry snapshot",
         "responses": { "201": { "description": "Telemetry recorded" } }
       }
+    },
+    "/agent/playbooks": {
+      "get": {
+        "summary": "List distilled stage playbooks across game profiles (TASK-048)",
+        "responses": { "200": { "description": "Distilled playbook summary list" } }
+      }
+    },
+    "/agent/playbooks/{profileId}": {
+      "get": {
+        "summary": "Get verified rules, errors_to_avoid, and candidate lessons for a profile",
+        "responses": { "200": { "description": "Profile playbook details" } }
+      }
+    },
+    "/agent/playbooks/{profileId}/lessons": {
+      "post": {
+        "summary": "Submit a newly distilled lesson through the Safety Critic verification gate",
+        "responses": {
+          "201": { "description": "Lesson accepted into verified or candidates bucket" },
+          "400": { "description": "Rejected by Safety Critic or quality gate" }
+        }
+      }
     }
   }
 }

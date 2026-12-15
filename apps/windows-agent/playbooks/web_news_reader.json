@@ -1,0 +1,52 @@
+{
+  "profile_id": "web_news_reader",
+  "version": "1.0",
+  "distilled_from": "Live Chrome VnExpress Desktop Test (TASK-046/TASK-048)",
+  "verified_rules": [
+    {
+      "lesson_id": "news_bp_01_editorial_roi",
+      "kind": "best_practice",
+      "stage_tags": ["web_feed", "global"],
+      "summary": "Restrict visual article card detection strictly to editorial center-left ROI (12%-68% width)",
+      "recommended_action": "Avoid clicking right-hand display ad banners and top browser chrome/tab bar",
+      "evidence_frames": 16,
+      "source": "human_demo",
+      "verified": true
+    },
+    {
+      "lesson_id": "news_bp_02_os_back_shortcut",
+      "kind": "best_practice",
+      "stage_tags": ["web_article", "global"],
+      "summary": "Use OS-native back shortcut after finishing article scroll (Alt+Left on Windows, Cmd+Left on macOS)",
+      "recommended_action": "Read back_combo from profile hotkeys and pause 1 cycle for homepage to settle",
+      "evidence_frames": 12,
+      "source": "human_demo",
+      "verified": true
+    }
+  ],
+  "stage_tactics": [
+    {
+      "lesson_id": "news_st_01_scroll_dedup",
+      "kind": "stage_tactic",
+      "stage_tags": ["web_feed"],
+      "summary": "Remember recently clicked coordinates and scroll further down feed before selecting the next article",
+      "recommended_action": "Skip detected cards within 95px of recent clicks so agent reads distinct articles",
+      "evidence_frames": 12,
+      "source": "human_demo",
+      "verified": true
+    }
+  ],
+  "errors_to_avoid": [
+    {
+      "lesson_id": "news_err_01_notification_bubble",
+      "kind": "error_to_avoid",
+      "stage_tags": ["web_feed", "global"],
+      "summary": "Small browser notification popups ('wants to Show notifications', <500x350) steal foreground focus",
+      "recommended_action": "Reject windows smaller than 500x350 in FocusGuard and launch demo browser with --disable-notifications",
+      "evidence_frames": 18,
+      "source": "human_demo",
+      "verified": true
+    }
+  ],
+  "candidates": []
+}

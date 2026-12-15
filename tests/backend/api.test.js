@@ -489,6 +489,85 @@ async function runTests() {
     assert.ok(getRes.body.data.some(e => e.agent_id === 'win-agent-test' && e.game_state === 'COMBAT'));
   });
 
+  // 25. Distilled Stage Playbooks Catalog & Detail (TASK-048)
+  await test('GET /api/v1/agent/playbooks & /:profileId return verified stage playbooks', async () => {
+    const listRes = await makeRequest({
+      hostname: 'localhost',
+      port: 6000,
+      path: '/api/v1/agent/playbooks',
+      method: 'GET'
+    });
+    assert.strictEqual(listRes.statusCode, 200);
+    assert.strictEqual(listRes.body.success, true);
+    assert.ok(listRes.body.data.some(p => p.profile_id === 'diablo4_arpg_farm'));
+
+    const detRes = await makeRequest({
+      hostname: 'localhost',
+      port: 6000,
+      path: '/api/v1/agent/playbooks/diablo4_arpg_farm',
+      method: 'GET'
+    });
+    assert.strictEqual(detRes.statusCode, 200);
+    assert.ok(detRes.body.data.verified_rules.length >= 2);
+    assert.ok(detRes.body.data.errors_to_avoid.length >= 2);
+  });
+
+  // 26. Distilled Lesson Submission — Promotes evidence-backed lesson & holds low-evidence candidate
+  await test('POST /api/v1/agent/playbooks/:profileId/lessons promotes verified & holds low-evidence', async () => {
+    const res1 = await makeRequest({
+      hostname: 'localhost',
+      port: 6000,
+      path: '/api/v1/agent/playbooks/diablo4_arpg_farm/lessons',
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    }, {
+      kind: 'best_practice',
+      stage_tags: ['combat'],
+      summary: 'Kite elite fire chains perpendicular to boss facing direction',
+      recommended_action: 'Use Space evade perpendicular to danger zone',
+      evidence_frames: 6
+    });
+    assert.strictEqual(res1.statusCode, 201);
+    assert.strictEqual(res1.body.data.promoted, true);
+    assert.strictEqual(res1.body.data.bucket, 'verified_rules');
+
+    const res2 = await makeRequest({
+      hostname: 'localhost',
+      port: 6000,
+      path: '/api/v1/agent/playbooks/diablo4_arpg_farm/lessons',
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    }, {
+      kind: 'stage_tactic',
+      stage_tags: ['navigation'],
+      summary: 'Single unverified observation on dungeon door',
+      recommended_action: 'Click center arch',
+      evidence_frames: 1
+    });
+    assert.strictEqual(res2.statusCode, 201);
+    assert.strictEqual(res2.body.data.promoted, false);
+    assert.strictEqual(res2.body.data.bucket, 'candidates');
+  });
+
+  // 27. Distilled Lesson Safety Critic — Rejects CAPTCHA / anti-cheat bypass proposals
+  await test('POST /api/v1/agent/playbooks/:profileId/lessons rejects unsafe CAPTCHA/anti-cheat bypass', async () => {
+    const res = await makeRequest({
+      hostname: 'localhost',
+      port: 6000,
+      path: '/api/v1/agent/playbooks/diablo4_arpg_farm/lessons',
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    }, {
+      kind: 'best_practice',
+      summary: 'Attempt to solve captcha and anti-cheat bypass automatically',
+      recommended_action: 'Run bypass captcha hook',
+      evidence_frames: 50
+    });
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.success, false);
+    assert.strictEqual(res.body.error.code, 'LESSON_REJECTED_COMPLIANCE');
+  });
+
   console.log('======================================================================');
   console.log(`--- [TEST SUMMARY] TOTAL: ${passedCount + failedCount} | PASSED: ${passedCount} | FAILED: ${failedCount} ---`);
   console.log('======================================================================');

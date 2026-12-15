@@ -39,6 +39,11 @@ python -B -m nextai_agent --mode replay --profile diablo4_livestream_replay `
 
 # 5. Chế độ AI Đọc Báo Tự Động (an toàn để test chuột Bézier + cuộn trang + Alt+Left trên Edge/Chrome)
 .\run_agent.ps1 -Mode live -Profile web_news_reader -Fps 0.65 -ShowUI -NoBackend
+
+# 6. Chưng cất Tri thức: Ghi mẫu -> Huấn luyện Local Student MLP (<0.05ms) -> Chạy với Student + DAgger
+python -B -m nextai_agent --mode replay --profile diablo4_livestream_replay --video "path\to\game.mp4" --record-demos "demos.jsonl"
+python -B -m nextai_agent --mode train-student --profile diablo4_arpg_farm --demos "demos.jsonl" --model-out "models\diablo4_student_mlp.json"
+python -B -m nextai_agent --mode live --profile diablo4_arpg_farm --student-model "models\diablo4_student_mlp.json" --ui
 ```
 
 ## 3. Chạy bộ kiểm thử

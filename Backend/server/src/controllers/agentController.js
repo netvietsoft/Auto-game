@@ -14,6 +14,84 @@ import { db } from '../database/db.js';
 const TELEMETRY_RING_MAX = 200;
 const telemetryEvents = [];
 
+// Distilled Stage Playbooks & Safety Critic (TASK-048)
+// Sổ tay tri thức theo ải đã chưng cất và bộ lọc an toàn chống lưu quy tắc vượt CAPTCHA/anti-cheat
+const UNSAFE_LESSON_RE = /(?:bypass\s+captcha|solve\s+captcha|anti[- ]?cheat\s+bypass|memory\s+inject|hook\s+kernel|spoof\s+hwid|vượt\s+captcha|phá\s+anti[- ]?cheat)/i;
+const PLAYBOOK_STORE = {
+  diablo4_arpg_farm: {
+    profile_id: 'diablo4_arpg_farm',
+    version: '1.0',
+    verified_rules: [
+      {
+        lesson_id: 'd4_bp_01_resource_rotation',
+        kind: 'best_practice',
+        stage_tags: ['combat', 'global'],
+        summary: 'Cycle Right-Click core spender (>=30% Spirit) and Left-Click basic generator (<30% Spirit)',
+        recommended_action: 'Use R spender on high resource, L generator on low resource',
+        evidence_frames: 91,
+        verified: true
+      },
+      {
+        lesson_id: 'd4_bp_02_minimap_vector',
+        kind: 'best_practice',
+        stage_tags: ['navigation', 'global'],
+        summary: 'Navigate along top-right minimap golden GPS vector instead of static fixed clicks',
+        recommended_action: 'Move along projected minimap heading vector',
+        evidence_frames: 60,
+        verified: true
+      }
+    ],
+    errors_to_avoid: [
+      {
+        lesson_id: 'd4_err_01_hud_icon_false_enemy',
+        kind: 'error_to_avoid',
+        stage_tags: ['combat', 'navigation', 'global'],
+        summary: 'Ignore red square Helltide cinder / event icons near top-right minimap',
+        recommended_action: 'Require horizontal bar aspect ratio >= 1.8',
+        evidence_frames: 40,
+        verified: true
+      },
+      {
+        lesson_id: 'd4_err_02_map_occludes_hp',
+        kind: 'error_to_avoid',
+        stage_tags: ['inventory', 'global'],
+        summary: 'Fullscreen World Map (Tab) covers bottom-left HP orb and reads false low HP',
+        recommended_action: 'Check modal state before HP survival and tap ESC to close',
+        evidence_frames: 15,
+        verified: true
+      }
+    ],
+    candidates: []
+  },
+  web_news_reader: {
+    profile_id: 'web_news_reader',
+    version: '1.0',
+    verified_rules: [
+      {
+        lesson_id: 'news_bp_01_editorial_roi',
+        kind: 'best_practice',
+        stage_tags: ['web_feed', 'global'],
+        summary: 'Detect article thumbnails inside editorial 12%-68% width ROI to avoid right sidebar ads',
+        recommended_action: 'Click center-left editorial article cards and skip right sidebar',
+        evidence_frames: 16,
+        verified: true
+      }
+    ],
+    errors_to_avoid: [
+      {
+        lesson_id: 'news_err_01_notification_bubble',
+        kind: 'error_to_avoid',
+        stage_tags: ['web_feed', 'global'],
+        summary: 'Ignore small notification permission popups (<500x350) in FocusGuard',
+        recommended_action: 'Lock onto main browser window >= 500x350',
+        evidence_frames: 18,
+        verified: true
+      }
+    ],
+    candidates: []
+  }
+};
+
 // Built-in game automation profiles / Các hồ sơ tự động hóa game tích hợp sẵn
 const BUILTIN_GAME_PROFILES = [
   {
@@ -429,10 +507,18 @@ async function callCloudVisionProvider(keyInfo, payload) {
     `x (0..${screenW - 1}), y (0..${screenH - 1}), key (string|null), button ("left"|"right"|null), ` +
     `hold_ms (50..800), reason (short string), confidence (0..1), safety_hold (boolean).`;
 
+  const profileKey = String(payload.game_profile || 'diablo4_arpg_farm');
+  const pb = PLAYBOOK_STORE[profileKey] || (profileKey.includes('diablo4') ? PLAYBOOK_STORE.diablo4_arpg_farm : null);
+  const stagePlaybook = payload.stage_playbook || (pb ? {
+    best_practices: pb.verified_rules.slice(0, 4).map(r => `${r.summary} -> ${r.recommended_action}`),
+    errors_to_avoid: pb.errors_to_avoid.slice(0, 3).map(e => `${e.summary} -> ${e.recommended_action}`)
+  } : null);
+
   const userContext = JSON.stringify({
-    game_profile: payload.game_profile || 'diablo4_arpg_farm',
+    game_profile: profileKey,
     goal: payload.goal || 'Farm enemies, keep HP safe, pick up loot, follow minimap objective',
     hud_state: payload.hud_state || {},
+    stage_playbook: stagePlaybook,
     recent_actions: (payload.recent_actions || []).slice(-5)
   });
 
@@ -660,5 +746,119 @@ export function getAgentTelemetry(req, res) {
     data: latest,
     count: latest.length,
     timestamp: new Date().toISOString()
+  });
+}
+
+/**
+ * GET /api/v1/agent/playbooks — List distilled stage playbooks across game profiles
+ * Trả về danh sách sổ tay tri thức theo ải đã kiểm định của các hồ sơ game.
+ */
+export function listAgentPlaybooks(req, res) {
+  const items = Object.values(PLAYBOOK_STORE).map(pb => ({
+    profile_id: pb.profile_id,
+    version: pb.version,
+    verified_rules_count: pb.verified_rules.length,
+    errors_to_avoid_count: pb.errors_to_avoid.length,
+    candidates_count: pb.candidates.length
+  }));
+  return res.json({
+    success: true,
+    data: items,
+    count: items.length,
+    timestamp: new Date().toISOString()
+  });
+}
+
+/**
+ * GET /api/v1/agent/playbooks/:profileId — Fetch verified rules & errors_to_avoid for a profile
+ * Lấy chi tiết quy tắc chuẩn và lỗi cần tránh đã kiểm định cho một hồ sơ game cụ thể.
+ */
+export function getAgentPlaybook(req, res) {
+  const pid = String(req.params.profileId || 'diablo4_arpg_farm');
+  const pb = PLAYBOOK_STORE[pid] || {
+    profile_id: pid,
+    version: '1.0',
+    verified_rules: [],
+    errors_to_avoid: [],
+    candidates: []
+  };
+  return res.json({
+    success: true,
+    data: pb,
+    timestamp: new Date().toISOString()
+  });
+}
+
+/**
+ * POST /api/v1/agent/playbooks/:profileId/lessons — Submit a distilled lesson through Safety Critic Gate
+ * Tiếp nhận bài học chưng cất mới, kiểm định tuân thủ an toàn (chặn vượt CAPTCHA/anti-cheat) & ngưỡng bằng chứng.
+ */
+export function submitAgentLesson(req, res) {
+  const pid = String(req.params.profileId || 'diablo4_arpg_farm');
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const summary = String(body.summary || '').trim();
+  const recommendedAction = String(body.recommended_action || '').trim();
+  const kind = String(body.kind || 'best_practice');
+  const evidenceFrames = Math.max(0, Number(body.evidence_frames) || 0);
+  const stageTags = Array.isArray(body.stage_tags) ? body.stage_tags.map(String) : ['global'];
+
+  if (UNSAFE_LESSON_RE.test(`${summary} ${recommendedAction}`)) {
+    return res.status(400).json({
+      success: false,
+      error: {
+        code: 'LESSON_REJECTED_COMPLIANCE',
+        message: 'Rejected by Safety Critic: anti-cheat or CAPTCHA bypass lessons are strictly prohibited'
+      },
+      timestamp: new Date().toISOString()
+    });
+  }
+
+  if (summary.length < 10) {
+    return res.status(400).json({
+      success: false,
+      error: {
+        code: 'LESSON_REJECTED_QUALITY',
+        message: 'Lesson summary must be at least 10 characters'
+      },
+      timestamp: new Date().toISOString()
+    });
+  }
+
+  if (!PLAYBOOK_STORE[pid]) {
+    PLAYBOOK_STORE[pid] = {
+      profile_id: pid,
+      version: '1.0',
+      verified_rules: [],
+      errors_to_avoid: [],
+      candidates: []
+    };
+  }
+
+  const promoted = evidenceFrames >= 3 && Boolean(body.verified !== false);
+  const entry = {
+    lesson_id: String(body.lesson_id || `lesson_${Date.now()}`),
+    kind,
+    stage_tags: stageTags,
+    summary,
+    recommended_action: recommendedAction,
+    evidence_frames: evidenceFrames,
+    verified: promoted,
+    created_at: new Date().toISOString()
+  };
+
+  const bucketName = promoted
+    ? (kind === 'error_to_avoid' ? 'errors_to_avoid' : 'verified_rules')
+    : 'candidates';
+  PLAYBOOK_STORE[pid][bucketName].push(entry);
+
+  return res.status(201).json({
+    success: true,
+    data: {
+      accepted: true,
+      promoted,
+      bucket: bucketName,
+      lesson: entry
+    },
+    timestamp: entry.created_at
   });
 }

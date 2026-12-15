@@ -1,0 +1,82 @@
+{
+  "profile_id": "diablo4_arpg_farm",
+  "version": "1.0",
+  "distilled_from": "Groktimus Diablo IV 3-hour Livestream Analysis (TASK-046/TASK-048)",
+  "verified_rules": [
+    {
+      "lesson_id": "d4_bp_01_resource_rotation",
+      "kind": "best_practice",
+      "stage_tags": ["combat", "global"],
+      "summary": "Switch dynamically between Right-Click core spender and Left-Click basic generator based on Spirit/Resource orb fill",
+      "recommended_action": "Cast Right-Click spender when resource >= 30%; weave Left-Click generator when resource < 30%",
+      "evidence_frames": 91,
+      "source": "video_analysis",
+      "verified": true
+    },
+    {
+      "lesson_id": "d4_bp_02_minimap_vector",
+      "kind": "best_practice",
+      "stage_tags": ["navigation", "global"],
+      "summary": "Follow the golden GPS trail vector inside the top-right minimap instead of clicking fixed coordinates",
+      "recommended_action": "Project normalized minimap yellow-line vector (vx, vy) onto playfield radius for smooth Bezier pathing",
+      "evidence_frames": 60,
+      "source": "video_analysis",
+      "verified": true
+    },
+    {
+      "lesson_id": "d4_bp_03_skill_burst_on_pack",
+      "kind": "stage_tactic",
+      "stage_tags": ["combat"],
+      "summary": "Aim cursor onto nearest enemy healthbar cluster before tapping ready skills 1-4",
+      "recommended_action": "Use aim_and_key onto active enemy cluster when 1-4 cooldown slots are lit",
+      "evidence_frames": 40,
+      "source": "video_analysis",
+      "verified": true
+    }
+  ],
+  "stage_tactics": [
+    {
+      "lesson_id": "d4_st_01_blacksmith_salvage",
+      "kind": "stage_tactic",
+      "stage_tags": ["blacksmith"],
+      "summary": "When Blacksmith dual dark side panels open in town, salvage unwanted gear via ALL JUNK button",
+      "recommended_action": "Move cursor cleanly to (~19%, 47%) ALL JUNK button instead of attacking",
+      "evidence_frames": 15,
+      "source": "video_analysis",
+      "verified": true
+    },
+    {
+      "lesson_id": "d4_st_02_loot_after_clear",
+      "kind": "stage_tactic",
+      "stage_tags": ["loot", "combat"],
+      "summary": "Prioritize clearing nearby hostile healthbars before picking up legendary/rare ground loot",
+      "recommended_action": "Only enter LOOT click pickup when enemies_count == 0 and HP > 60%",
+      "evidence_frames": 25,
+      "source": "video_analysis",
+      "verified": true
+    }
+  ],
+  "errors_to_avoid": [
+    {
+      "lesson_id": "d4_err_01_hud_icon_false_enemy",
+      "kind": "error_to_avoid",
+      "stage_tags": ["combat", "navigation", "global"],
+      "summary": "Do NOT target red square Helltide cinder icon or event diamond near top-right minimap as enemies",
+      "recommended_action": "Require horizontal aspect ratio (w/h >= 1.8) and exclude top-right HUD widget corner",
+      "evidence_frames": 40,
+      "source": "video_analysis",
+      "verified": true
+    },
+    {
+      "lesson_id": "d4_err_02_map_occludes_hp",
+      "kind": "error_to_avoid",
+      "stage_tags": ["inventory", "global"],
+      "summary": "Fullscreen World Map (Tab) covers bottom-left HP orb and reads false low HP",
+      "recommended_action": "Detect modal/map state BEFORE survival potion/evade checks and tap ESC to resume",
+      "evidence_frames": 15,
+      "source": "video_analysis",
+      "verified": true
+    }
+  ],
+  "candidates": []
+}

@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 from typing import Optional, Sequence
 
-from .core_loader import list_macos_profiles, load_macos_profile
+from .core_loader import list_macos_profiles, load_macos_profile, train_student_from_jsonl
 from .macos_permissions import check_macos_permissions, open_privacy_settings
 from .macos_runner import MacOSGameAgentRunner
 
@@ -23,7 +23,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
     parser.add_argument(
         "--mode",
-        choices=("live", "replay", "autoclick", "list-profiles", "check-permissions"),
+        choices=("live", "replay", "autoclick", "list-profiles", "check-permissions", "train-student"),
         default="check-permissions",
     )
     parser.add_argument("--profile", default="macos_web_news_reader", help="Profile ID or path to JSON profile")
@@ -37,6 +37,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--no-backend", action="store_true", help="Run 100% offline Tier-1 CV without Backend API")
     parser.add_argument("--backend-mode", choices=("auto", "offline_tactical"), default="auto")
     parser.add_argument("--provider", default=None, help="Optional preferred VLM provider (gemini|openai|xai)")
+    parser.add_argument("--student-model", default=None, help="Path to trained DistilledStudentPolicy JSON model")
+    parser.add_argument("--record-demos", default=None, help="Path to JSONL output file to record demos")
+    parser.add_argument("--demos", nargs="+", default=None, help="Input JSONL file(s) for --mode train-student")
+    parser.add_argument("--model-out", default=None, help="Output path for trained Student model JSON")
+    parser.add_argument("--epochs", type=int, default=220, help="Training epochs for --mode train-student")
     parser.add_argument("--ui", action="store_true", help="Open live Cyber Neon Actions telemetry window")
     parser.add_argument("--start-active", action="store_true", help="Start live mode in AI_CONTROLLING (default: HUMAN_CONTROL)")
     parser.add_argument("--allow-any-window", action="store_true", help="Bypass app/title filter in FocusGuard")
@@ -60,6 +65,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(json.dumps(list_macos_profiles(), indent=2, ensure_ascii=False))
         return 0
 
+    if args.mode == "train-student":
+        if not args.demos or not args.model_out:
+            parser.error("--mode train-student requires --demos <file.jsonl...> and --model-out <model.json>")
+        metrics = train_student_from_jsonl(
+            jsonl_paths=[Path(p) for p in args.demos],
+            out_model_path=Path(args.model_out),
+            profile_id=args.profile,
+            epochs=args.epochs,
+        )
+        print(json.dumps(metrics, indent=2, ensure_ascii=False))
+        return 0
+
     profile_id = "macos_classic_autoclick" if (args.mode == "autoclick" and args.profile == "macos_web_news_reader") else args.profile
     profile = load_macos_profile(profile_id)
 
@@ -73,6 +90,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         show_ui=bool(args.ui),
         target_fps=args.fps if args.mode != "replay" else 10.0,
         allow_any_window=bool(args.allow_any_window),
+        student_model_path=Path(args.student_model) if args.student_model else None,
+        record_demos_path=Path(args.record_demos) if args.record_demos else None,
     )
 
     if args.mode == "replay":

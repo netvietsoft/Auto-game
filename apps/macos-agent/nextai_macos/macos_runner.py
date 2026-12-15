@@ -18,11 +18,15 @@ from .core_loader import (
     ActionsTelemetryWindow,
     AgentAction,
     ControlMode,
+    DemonstrationRecorder,
+    DistilledStudentPolicy,
     FrameFolderCapture,
     GameProfile,
     GameState,
     HybridTacticalBrain,
     MissionGuard,
+    SessionPacingMonitor,
+    StagePlaybookStore,
     Tier1VisionPerception,
     VideoReplayCapture,
     render_actions_snapshot_png,
@@ -57,6 +61,8 @@ class MacOSGameAgentRunner:
         max_duration_minutes: float = 240.0,
         quartz_backend: Optional[QuartzBackendProtocol] = None,
         window_inspector: Optional[Any] = None,
+        student_model_path: Optional[Path] = None,
+        record_demos_path: Optional[Path] = None,
     ):
         self.profile = profile
         self.mode = mode.lower()
@@ -83,12 +89,24 @@ class MacOSGameAgentRunner:
             takeover_monitor=self.takeover,
         )
         self.perception = Tier1VisionPerception(profile)
+        self.playbook_store = StagePlaybookStore()
+        self.student_policy: Optional[DistilledStudentPolicy] = (
+            DistilledStudentPolicy.load(Path(student_model_path)) if student_model_path else None
+        )
+        self.recorder: Optional[DemonstrationRecorder] = (
+            DemonstrationRecorder(Path(record_demos_path), profile_id=profile.profile_id, teacher_source=f"mac_{self.mode}")
+            if record_demos_path
+            else None
+        )
+        self.pacing = SessionPacingMonitor()
         self.brain = HybridTacticalBrain(
             profile=profile,
             backend_url=backend_url,
             enable_backend_vlm=enable_backend,
             backend_mode=backend_mode,
             provider=provider,
+            student_policy=self.student_policy,
+            playbook_store=self.playbook_store,
         )
         self.mission_guard = MissionGuard(max_duration_minutes=max_duration_minutes)
 
@@ -206,6 +224,8 @@ class MacOSGameAgentRunner:
                 perception_times.append(tel.perception_ms)
                 action = self.brain.decide(tel, frame=img, now_s=idx / max(0.5, fps))
                 self.execute_action(action)
+                if self.recorder is not None:
+                    self.recorder.record(tel, action)
                 self.mission_guard.record_success()
 
                 state_counts[tel.detected_state.value] += 1
@@ -275,6 +295,12 @@ class MacOSGameAgentRunner:
             "os_events_sent": self.controller.os_events_sent,
             "backend_calls": self.brain.backend_calls,
             "backend_successes": self.brain.backend_successes,
+            "student_hits": self.brain.student_hits,
+            "dagger_escalations": self.brain.dagger_escalations,
+            "recorder_summary": self.recorder.summary() if self.recorder else None,
+            "distilled_reflections": self.playbook_store.distill_episode_reflection(
+                self.profile.profile_id, timeline_records, persist=False
+            ),
             "states_distribution": dict(state_counts),
             "actions_distribution": dict(action_counts),
             "decision_sources": dict(source_counts),
@@ -370,6 +396,8 @@ class MacOSGameAgentRunner:
 
                         last_action = self.brain.decide(tel, frame=captured_img)
                         self.execute_action(last_action)
+                        if self.recorder is not None:
+                            self.recorder.record(tel, last_action)
                         self.mission_guard.record_success()
                         action_log.append({
                             "cycle": cycles,
@@ -438,6 +466,10 @@ class MacOSGameAgentRunner:
             "final_control_mode": self.control_mode.value,
             "errors": self.mission_guard.total_errors,
             "halted_reason": self.mission_guard.halted_reason,
+            "student_hits": self.brain.student_hits,
+            "dagger_escalations": self.brain.dagger_escalations,
+            "recorder_summary": self.recorder.summary() if self.recorder else None,
+            "pacing_status": self.pacing.get_status(),
             "duration_s": round(time.monotonic() - t0, 2),
             "preview_png": preview_saved,
             "action_log": action_log,

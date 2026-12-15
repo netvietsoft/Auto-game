@@ -121,5 +121,6 @@ Trạng thái phát hành: **v2.5.0 Cyber Neon Edition (100% Production Ready & 
 | **Production UI Clean-up & Security Hardening** | `100% GREEN` | Exported=false, clean text, AdMob/Firebase verified, Settings Policy/TOS added |
 | **Google Play Store Creative Assets** | `100% GREEN` | Đầy đủ Icon 512x512, Feature Graphic 1024x500, 6 Screenshots 9:16 |
 | **Hybrid 2-Tier AI Game Agent (TASK-046)** | `100% GREEN` | `apps/windows-agent/` (9/9 Python PASS + Live VnExpress Desktop Verified) + Backend Vision Gateway `/api/v1/agent/*` (24/24 PASS) + `GeminiVlmClient.kt` |
-| **macOS Hybrid AI Game Agent (TASK-047)** | `100% GREEN` | `apps/macos-agent/` (Quartz `CGEvent`, Retina 2x, TCC check, `.app` packager, 8/8 macOS PASS + E2E Replay `18.28ms`; live Quartz cần test trên Mac thật) |
+| **macOS Hybrid AI Game Agent (TASK-047)** | `100% GREEN` | `apps/macos-agent/` (Quartz `CGEvent`, Retina 2x, TCC check, `.app` packager, 9/9 macOS PASS + E2E Student Parity `20.13ms`) |
+| **3-Tier Knowledge Distillation & Believable AI (TASK-048)** | `100% GREEN` | Stage Playbooks + `SafetyCriticGate` + JSONL Recorder + Local Student MLP (`val_acc=90.91%`, `0.021ms`, giảm 67% gọi VLM) + Log-normal/Overshoot/Pacing (48/48 Tests PASS) |
 

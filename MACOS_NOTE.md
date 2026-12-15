@@ -5,9 +5,9 @@ Hỗ trợ macOS 13 Ventura / 14 Sonoma / 15 Sequoia (**Apple Silicon M1–M4 & 
 ## 3. Chạy nhanh khi kéo repo sang máy Mac
 
 ```bash
-# Kéo repo và chuyển đúng nhánh có bản macOS
-git clone https://github.com/netvietsoft/Auto-Click.git
-cd Auto-Click
+# Kéo repo Auto-game về máy Mac
+git clone https://github.com/netvietsoft/Auto-game.git
+cd Auto-game
 git checkout feat/ai-game-agent-hybrid
 
 # Cài đặt môi trường Python (.venv + Pillow + NumPy)

@@ -23,7 +23,9 @@ from urllib.request import Request, urlopen
 
 from PIL import Image
 
+from .knowledge_distiller import StagePlaybookStore
 from .models import AgentAction, GameProfile, GameState, HudTelemetry
+from .student_policy import DistilledStudentPolicy
 
 
 class MissionGuard:
@@ -72,6 +74,9 @@ class HybridTacticalBrain:
         backend_mode: str = "auto",  # "auto" | "offline_tactical"
         provider: Optional[str] = None,
         timeout_s: float = 4.0,
+        student_policy: Optional[DistilledStudentPolicy] = None,
+        student_min_confidence: float = 0.78,
+        playbook_store: Optional[StagePlaybookStore] = None,
     ):
         self.profile = profile
         self.backend_url = backend_url.rstrip("/") if backend_url else None
@@ -79,6 +84,9 @@ class HybridTacticalBrain:
         self.backend_mode = backend_mode
         self.provider = provider
         self.timeout_s = float(timeout_s)
+        self.student_policy = student_policy
+        self.student_min_confidence = float(student_min_confidence)
+        self.playbook_store = playbook_store or StagePlaybookStore()
 
         self._last_potion_ts = 0.0
         self._last_evade_ts = 0.0
@@ -94,6 +102,8 @@ class HybridTacticalBrain:
         self._web_clicked_spots: List[tuple[int, int]] = []
         self.backend_calls = 0
         self.backend_successes = 0
+        self.student_hits = 0
+        self.dagger_escalations = 0
 
     def decide(
         self,
@@ -187,15 +197,38 @@ class HybridTacticalBrain:
                     )
                 )
 
-        # 2. Tier-2 Tactical Backend VLM Consultation (event-triggered or periodic interval)
-        # Hỏi Bộ não Chiến thuật Tầng 2 khi đổi trạng thái, mở bảng thành, bị kẹt, hoặc đủ chu kỳ
+        # 2. Distilled Local Student Policy (<0.5ms CPU) with DAgger uncertainty escalation
+        # Mô hình Student đã chưng cất (<0.5ms trên CPU); khi độ tự tin thấp sẽ chuyển lên Teacher VLM (DAgger)
+        student_uncertain = False
+        if (
+            self.student_policy is not None
+            and self.student_policy.is_trained
+            and not telemetry.is_loading
+        ):
+            pred_cls, pred_conf, _ = self.student_policy.predict(telemetry)
+            if pred_conf >= self.student_min_confidence:
+                grounded = self.student_policy.ground_action(
+                    pred_cls, pred_conf, telemetry, self.profile, skill_cursor=self._skill_cursor
+                )
+                if grounded is not None:
+                    if pred_cls == "combat_skill":
+                        self._skill_cursor += 1
+                    self.student_hits += 1
+                    self._last_state = telemetry.detected_state
+                    return self._remember(grounded)
+            student_uncertain = True
+            self.dagger_escalations += 1
+
+        # 3. Tier-2 Tactical Backend VLM Consultation (DAgger escalation, modal/stuck, state shift, or interval)
+        # Hỏi Bộ não Chiến thuật Tầng 2 khi Student phân vân, đổi trạng thái, mở bảng thành, bị kẹt, hoặc đủ chu kỳ
         vlm_interval = th.get("vlm_interval_s", 2.0)
         state_changed = self._last_state is not None and telemetry.detected_state != self._last_state
         should_query_tier2 = (
             self.enable_backend_vlm
             and not telemetry.is_loading
             and (
-                telemetry.is_modal_open
+                student_uncertain
+                or telemetry.is_modal_open
                 or telemetry.is_stuck
                 or state_changed
                 or (now - self._last_vlm_ts) >= vlm_interval
@@ -520,11 +553,15 @@ class HybridTacticalBrain:
             small.save(buf, format="JPEG", quality=68)
             frame_b64 = base64.b64encode(buf.getvalue()).decode("ascii")
 
+        stage_ctx = self.playbook_store.retrieve_stage_context(
+            self.profile.profile_id, telemetry.detected_state.value
+        )
         body: Dict[str, Any] = {
             "game_profile": self.profile.profile_id,
             "screen_width": telemetry.screen_width,
             "screen_height": telemetry.screen_height,
             "hud_state": telemetry.to_api_dict(),
+            "stage_playbook": stage_ctx,
             "recent_actions": self._recent_actions[-5:],
             "goal": self.profile.goal,
             "mode": self.backend_mode,

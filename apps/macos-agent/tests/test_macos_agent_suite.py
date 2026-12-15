@@ -277,6 +277,46 @@ class MacOSHybridAgentTests(unittest.TestCase):
             self.assertTrue(out_png.is_file())
             self.assertGreater(out_png.stat().st_size, 10000)
 
+    def test_09_macos_runner_demo_recording_and_student_distillation_parity(self) -> None:
+        """Verify macOS runner supports recording JSONL demos, training local Student, and distilled replay."""
+        burst_dir = REAL_FRAMES_ROOT / "bursts" / "t05400s"
+        if not burst_dir.is_dir():
+            self.skipTest("Real Diablo IV burst frames not present")
+
+        from nextai_macos.core_loader import train_student_from_jsonl
+
+        prof = load_macos_profile("macos_diablo4_replay")
+        with tempfile.TemporaryDirectory() as td:
+            demos_path = Path(td) / "mac_demos.jsonl"
+            model_path = Path(td) / "mac_student.json"
+
+            rec_runner = MacOSGameAgentRunner(
+                profile=prof,
+                mode="replay",
+                backend_url=None,
+                enable_backend=False,
+                record_demos_path=demos_path,
+            )
+            rep1 = rec_runner.run_replay(frames_dir=burst_dir, fps=2.0, max_frames=15)
+            self.assertTrue(rep1["ok"])
+            self.assertIsNotNone(rep1["recorder_summary"])
+            self.assertGreaterEqual(rep1["recorder_summary"]["records_written"], 10)
+
+            metrics = train_student_from_jsonl([demos_path], model_path, profile_id=prof.profile_id, epochs=120)
+            self.assertTrue(model_path.is_file())
+            self.assertGreaterEqual(metrics["train_accuracy"], 0.75)
+
+            stu_runner = MacOSGameAgentRunner(
+                profile=prof,
+                mode="replay",
+                backend_url=None,
+                enable_backend=False,
+                student_model_path=model_path,
+            )
+            rep2 = stu_runner.run_replay(frames_dir=burst_dir, fps=2.0, max_frames=12)
+            self.assertTrue(rep2["ok"])
+            self.assertGreaterEqual(rep2["student_hits"], 1)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -14,8 +14,12 @@ from typing import Any, Dict, List, Optional
 from PIL import Image
 
 from .capture import FrameFolderCapture, LiveWindowCapture, VideoReplayCapture
+from .humanizer import SessionPacingMonitor
+from .knowledge_distiller import StagePlaybookStore
 from .models import ActionTelemetrySnapshot, AgentAction, ControlMode, GameProfile, GameState
 from .perception import Tier1VisionPerception
+from .recorder import DemonstrationRecorder
+from .student_policy import DistilledStudentPolicy
 from .tactical_brain import HybridTacticalBrain, MissionGuard
 from .telemetry_ui import ActionsTelemetryWindow, render_actions_snapshot_png
 from .win32_input import FocusGuard, HumanTakeoverMonitor, Win32InputController
@@ -38,6 +42,8 @@ class WindowsGameAgentRunner:
         target_fps: float = 10.0,
         allow_any_window: bool = False,
         max_duration_minutes: float = 240.0,
+        student_model_path: Optional[Path] = None,
+        record_demos_path: Optional[Path] = None,
     ):
         self.profile = profile
         self.mode = mode.lower()
@@ -57,12 +63,24 @@ class WindowsGameAgentRunner:
         )
         self.controller = Win32InputController(dry_run=self.dry_run, takeover_monitor=self.takeover)
         self.perception = Tier1VisionPerception(profile)
+        self.playbook_store = StagePlaybookStore()
+        self.student_policy: Optional[DistilledStudentPolicy] = (
+            DistilledStudentPolicy.load(Path(student_model_path)) if student_model_path else None
+        )
+        self.recorder: Optional[DemonstrationRecorder] = (
+            DemonstrationRecorder(Path(record_demos_path), profile_id=profile.profile_id, teacher_source=f"win_{self.mode}")
+            if record_demos_path
+            else None
+        )
+        self.pacing = SessionPacingMonitor()
         self.brain = HybridTacticalBrain(
             profile=profile,
             backend_url=backend_url,
             enable_backend_vlm=enable_backend,
             backend_mode=backend_mode,
             provider=provider,
+            student_policy=self.student_policy,
+            playbook_store=self.playbook_store,
         )
         self.mission_guard = MissionGuard(max_duration_minutes=max_duration_minutes)
 
@@ -186,6 +204,8 @@ class WindowsGameAgentRunner:
                 perception_times.append(tel.perception_ms)
                 action = self.brain.decide(tel, frame=img, now_s=idx / max(0.5, fps))
                 self.execute_action(action)
+                if self.recorder is not None:
+                    self.recorder.record(tel, action)
                 self.mission_guard.record_success()
 
                 state_counts[tel.detected_state.value] += 1
@@ -271,6 +291,12 @@ class WindowsGameAgentRunner:
             "os_events_sent": self.controller.os_events_sent,
             "backend_calls": self.brain.backend_calls,
             "backend_successes": self.brain.backend_successes,
+            "student_hits": self.brain.student_hits,
+            "dagger_escalations": self.brain.dagger_escalations,
+            "recorder_summary": self.recorder.summary() if self.recorder else None,
+            "distilled_reflections": self.playbook_store.distill_episode_reflection(
+                self.profile.profile_id, timeline_records, persist=False
+            ),
             "states_distribution": dict(state_counts),
             "actions_distribution": dict(action_counts),
             "decision_sources": dict(source_counts),
@@ -356,7 +382,12 @@ class WindowsGameAgentRunner:
 
                         last_action = self.brain.decide(tel, frame=captured_img)
                         self.execute_action(last_action)
+                        if self.recorder is not None:
+                            self.recorder.record(tel, last_action)
                         self.mission_guard.record_success()
+                        pause_s = self.pacing.note_action(is_urgent_combat=(gstate == GameState.COMBAT))
+                        if pause_s is not None and not self.dry_run:
+                            time.sleep(min(pause_s, 1.5))
                         action_log.append({
                             "cycle": cycles,
                             "window_title": str(win_info.get("title") or "")[:90],
@@ -425,6 +456,10 @@ class WindowsGameAgentRunner:
             "final_control_mode": self.control_mode.value,
             "errors": self.mission_guard.total_errors,
             "halted_reason": self.mission_guard.halted_reason,
+            "student_hits": self.brain.student_hits,
+            "dagger_escalations": self.brain.dagger_escalations,
+            "recorder_summary": self.recorder.summary() if self.recorder else None,
+            "pacing_status": self.pacing.get_status(),
             "duration_s": round(time.monotonic() - t0, 2),
             "preview_png": preview_saved,
             "action_log": action_log,

@@ -20,10 +20,13 @@ if str(AGENT_ROOT) not in sys.path:
 
 from nextai_agent.agent_runner import WindowsGameAgentRunner
 from nextai_agent.capture import apply_viewport_crop
-from nextai_agent.humanizer import MouseHumanizer
+from nextai_agent.humanizer import MouseHumanizer, SessionPacingMonitor
+from nextai_agent.knowledge_distiller import DistilledLesson, StagePlaybookStore
 from nextai_agent.models import ActionTelemetrySnapshot, AgentAction, ControlMode, DetectedTarget, GameState, HudTelemetry
 from nextai_agent.perception import Tier1VisionPerception
 from nextai_agent.profiles import list_available_profiles, load_game_profile
+from nextai_agent.recorder import DemonstrationRecorder
+from nextai_agent.student_policy import DistilledStudentPolicy, train_student_from_jsonl
 from nextai_agent.tactical_brain import HybridTacticalBrain, MissionGuard
 from nextai_agent.telemetry_ui import render_actions_snapshot_png
 from nextai_agent.win32_input import SCANCODE_MAP, Win32InputController
@@ -297,6 +300,127 @@ class WindowsHybridAgentTests(unittest.TestCase):
         self.assertEqual(a_back.combo_keys, ["alt", "left"])
         self.assertTrue(ctrl.key_combo(a_back.combo_keys))
         self.assertEqual(ctrl.os_events_sent, 0)
+
+    def test_10_believable_humanizer_overshoot_lognormal_and_session_pacing(self) -> None:
+        """Verify micro-overshoot settle, log-normal reaction range, and ergonomic session pacing."""
+        hum = MouseHumanizer(seed=99)
+        path = hum.cubic_bezier_path((80, 120), (880, 560), bounds=(1280, 720), allow_overshoot=True, overshoot_prob=1.0)
+        self.assertEqual(path[-1], (880, 560))
+        self.assertGreaterEqual(len(path), 14)
+
+        reactions = [hum.humanize_reaction_ms(base_ms=220) for _ in range(40)]
+        self.assertTrue(all(145 <= r <= 420 for r in reactions))
+        self.assertGreater(len(set(reactions)), 10, "Reactions should vary naturally, not be constant")
+
+        pacing = SessionPacingMonitor(micro_pause_every_actions=6, max_continuous_minutes=1.0, seed=7)
+        # Never pause during urgent combat
+        for _ in range(20):
+            self.assertIsNone(pacing.note_action(is_urgent_combat=True))
+        # Outside combat, pause triggers cleanly
+        pauses = [pacing.note_action(is_urgent_combat=False) for _ in range(20)]
+        self.assertGreaterEqual(sum(1 for p in pauses if p is not None), 1)
+        status = pacing.get_status(now_s=pacing.session_started_at + 120.0)
+        self.assertTrue(status["needs_rest_break"])
+
+    def test_11_playbook_distiller_safety_critic_and_topk_retrieval(self) -> None:
+        """Verify SafetyCriticGate blocks unsafe lessons, holds low-evidence candidates, and promotes verified ones."""
+        with tempfile.TemporaryDirectory() as td:
+            store = StagePlaybookStore(playbooks_dir=Path(td), min_evidence_frames=3)
+
+            # 1. Unsafe CAPTCHA/anti-cheat bypass MUST be rejected immediately
+            bad = DistilledLesson(
+                lesson_id="bad_01",
+                kind="best_practice",
+                stage_tags=["global"],
+                summary="Automatically solve captcha and bypass anti-cheat checks",
+                recommended_action="Run bypass captcha script",
+                evidence_frames=99,
+            )
+            res_bad = store.propose_lesson("test_game", bad)
+            self.assertFalse(res_bad["accepted"])
+            self.assertIn("REJECTED_COMPLIANCE", res_bad["verdict"])
+
+            # 2. Low-evidence lesson (<3 frames) stays in candidates (not promoted yet)
+            cand = DistilledLesson(
+                lesson_id="cand_01",
+                kind="stage_tactic",
+                stage_tags=["combat"],
+                summary="Boss fire cone telegraphs 1 second before strike",
+                recommended_action="Dash perpendicular with Space",
+                evidence_frames=1,
+            )
+            res_cand = store.propose_lesson("test_game", cand)
+            self.assertTrue(res_cand["accepted"])
+            self.assertFalse(res_cand["promoted"])
+            self.assertEqual(res_cand["bucket"], "candidates")
+
+            # 3. Evidence-backed lesson (>=3 frames) promotes to verified_rules/errors_to_avoid & retrieves cleanly
+            good = DistilledLesson(
+                lesson_id="good_01",
+                kind="error_to_avoid",
+                stage_tags=["inventory", "global"],
+                summary="World Map overlay covers bottom-left HP orb",
+                recommended_action="Detect modal state before HP checks and press ESC",
+                evidence_frames=12,
+            )
+            res_good = store.propose_lesson("test_game", good)
+            self.assertTrue(res_good["promoted"])
+            self.assertEqual(res_good["bucket"], "errors_to_avoid")
+
+            ctx = store.retrieve_stage_context("test_game", "INVENTORY")
+            self.assertGreaterEqual(len(ctx["errors_to_avoid"]), 1)
+
+    def test_12_recorder_train_student_and_dagger_brain_integration(self) -> None:
+        """Record multi-class Teacher demos, train local Student MLP (<1ms), and verify safety-first Brain routing."""
+        prof = load_game_profile("diablo4_arpg_farm")
+        with tempfile.TemporaryDirectory() as td:
+            jsonl = Path(td) / "demos.jsonl"
+            model_path = Path(td) / "student.json"
+            rec = DemonstrationRecorder(jsonl, profile_id=prof.profile_id, teacher_source="unit_teacher")
+
+            # Generate 48 clean balanced demonstrations across 4 tactical situations
+            for i in range(12):
+                # Spender combat
+                t_sp = HudTelemetry(i, 1280, 720, hp_pct=88.0, resource_pct=78.0, enemies=[DetectedTarget("enemy", 720, 260, label="mob")], detected_state=GameState.COMBAT)
+                a_sp = AgentAction(action="hold_attack", state="COMBAT", x=720, y=260, button="right", confidence=0.92, reason="Core spender")
+                rec.record(t_sp, a_sp)
+
+                # Generator combat (low resource)
+                t_gn = HudTelemetry(i + 20, 1280, 720, hp_pct=86.0, resource_pct=12.0, enemies=[DetectedTarget("enemy", 680, 290, label="mob")], detected_state=GameState.COMBAT)
+                a_gn = AgentAction(action="hold_attack", state="COMBAT", x=680, y=290, button="left", confidence=0.90, reason="Basic generator")
+                rec.record(t_gn, a_gn)
+
+                # Minimap navigation
+                t_nv = HudTelemetry(i + 40, 1280, 720, hp_pct=92.0, resource_pct=65.0, minimap_heading=(0.85, 0.52), detected_state=GameState.NAVIGATION)
+                a_nv = AgentAction(action="hold_move", state="NAVIGATION", x=760, y=420, button="left", confidence=0.87, reason="Navigating along minimap vector")
+                rec.record(t_nv, a_nv)
+
+                # Modal recovery
+                t_md = HudTelemetry(i + 60, 1280, 720, hp_pct=10.0, resource_pct=0.0, is_modal_open=True, detected_state=GameState.INVENTORY)
+                a_md = AgentAction(action="key_tap", state="INVENTORY", x=640, y=360, key="esc", confidence=0.88, reason="Close modal")
+                rec.record(t_md, a_md)
+
+            self.assertEqual(rec.records_written, 48)
+            metrics = train_student_from_jsonl([jsonl], model_path, profile_id=prof.profile_id, epochs=180)
+            self.assertTrue(model_path.is_file())
+            self.assertGreaterEqual(metrics["val_accuracy"], 0.85, f"Student val_accuracy too low: {metrics}")
+            self.assertLess(metrics["avg_inference_ms"], 5.0)
+
+            loaded = DistilledStudentPolicy.load(model_path)
+            brain = HybridTacticalBrain(prof, backend_url=None, enable_backend_vlm=False, student_policy=loaded, student_min_confidence=0.70)
+
+            # 1. Normal combat must use Distilled Student grounded onto LIVE enemy target!
+            live_enemy = DetectedTarget("enemy", 845, 310, label="elite_mob")
+            act = brain.decide(HudTelemetry(100, 1280, 720, hp_pct=90.0, resource_pct=82.0, enemies=[live_enemy], detected_state=GameState.COMBAT), now_s=50.0)
+            self.assertEqual(act.decision_source, "distilled_student")
+            self.assertEqual(act.button, "right")
+            self.assertEqual((act.x, act.y), (845, 310))
+            self.assertGreaterEqual(brain.student_hits, 1)
+
+            # 2. Urgent critical HP MUST bypass Student and trigger hard Tier-1 Space evade!
+            act_hp = brain.decide(HudTelemetry(101, 1280, 720, hp_pct=22.0, resource_pct=80.0, enemies=[live_enemy], detected_state=GameState.COMBAT), now_s=60.0)
+            self.assertEqual(act_hp.decision_source, "tier1_reflex")
+            self.assertEqual(act_hp.key, "space")
 
 
 if __name__ == "__main__":

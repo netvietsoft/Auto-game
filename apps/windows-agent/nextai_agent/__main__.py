@@ -13,6 +13,7 @@ from typing import Optional, Sequence
 
 from .agent_runner import WindowsGameAgentRunner
 from .profiles import list_available_profiles, load_game_profile
+from .student_policy import train_student_from_jsonl
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -23,7 +24,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         prog="nextai_agent",
         description="NextAI AutoPlay — Hybrid 2-Tier Windows AI Game Agent (Vision + Bezier Mouse + Scancode Keyboard)",
     )
-    parser.add_argument("--mode", choices=("live", "replay", "autoclick", "list-profiles"), default="replay")
+    parser.add_argument(
+        "--mode",
+        choices=("live", "replay", "autoclick", "list-profiles", "train-student"),
+        default="replay",
+    )
     parser.add_argument("--profile", default="diablo4_arpg_farm", help="Profile ID or path to JSON profile")
     parser.add_argument("--video", default=None, help="Path to MP4 gameplay video for Dry-Run replay")
     parser.add_argument("--frames-dir", default=None, help="Path to folder of JPG/PNG frames for Dry-Run replay")
@@ -35,6 +40,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--no-backend", action="store_true", help="Run 100% offline Tier-1 CV without Backend API")
     parser.add_argument("--backend-mode", choices=("auto", "offline_tactical"), default="auto")
     parser.add_argument("--provider", default=None, help="Optional preferred VLM provider (gemini|openai|xai)")
+    parser.add_argument("--student-model", default=None, help="Path to trained DistilledStudentPolicy JSON model")
+    parser.add_argument("--record-demos", default=None, help="Path to JSONL output file to record Teacher/Human demos")
+    parser.add_argument("--demos", nargs="+", default=None, help="Input JSONL file(s) for --mode train-student")
+    parser.add_argument("--model-out", default=None, help="Output path for trained Student model JSON")
+    parser.add_argument("--epochs", type=int, default=220, help="Training epochs for --mode train-student")
     parser.add_argument("--ui", action="store_true", help="Open live Groktimus-style Cyber Neon Actions panel")
     parser.add_argument("--start-active", action="store_true", help="Start live mode in AI_CONTROLLING (default: HUMAN_CONTROL)")
     parser.add_argument("--allow-any-window", action="store_true", help="Bypass process-name filter in FocusGuard (for testing)")
@@ -45,6 +55,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     if args.mode == "list-profiles":
         print(json.dumps(list_available_profiles(), indent=2, ensure_ascii=False))
+        return 0
+
+    if args.mode == "train-student":
+        if not args.demos or not args.model_out:
+            parser.error("--mode train-student requires --demos <file.jsonl...> and --model-out <model.json>")
+        metrics = train_student_from_jsonl(
+            jsonl_paths=[Path(p) for p in args.demos],
+            out_model_path=Path(args.model_out),
+            profile_id=args.profile,
+            epochs=args.epochs,
+        )
+        print(json.dumps(metrics, indent=2, ensure_ascii=False))
         return 0
 
     profile_id = "classic_autoclick" if (args.mode == "autoclick" and args.profile == "diablo4_arpg_farm") else args.profile
@@ -60,6 +82,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         show_ui=bool(args.ui),
         target_fps=args.fps if args.mode != "replay" else 10.0,
         allow_any_window=bool(args.allow_any_window),
+        student_model_path=Path(args.student_model) if args.student_model else None,
+        record_demos_path=Path(args.record_demos) if args.record_demos else None,
     )
 
     if args.mode == "replay":

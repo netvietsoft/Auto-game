@@ -12,7 +12,10 @@ import {
   decideAgentAction,
   listAgentProfiles,
   postAgentTelemetry,
-  getAgentTelemetry
+  getAgentTelemetry,
+  listAgentPlaybooks,
+  getAgentPlaybook,
+  submitAgentLesson
 } from '../controllers/agentController.js';
 
 const router = Router();
@@ -80,11 +83,14 @@ router.get('/storage/files', listFiles);
 router.post('/storage/upload', uploadFileMock);
 router.delete('/storage/files/:id', deleteFile);
 
-// AI Game Agent Vision & Tactical Decision Gateway (TASK-046)
+// AI Game Agent Vision, Playbook Distillation & Tactical Decision Gateway (TASK-046/048)
 router.post('/agent/decide', decideAgentAction);
 router.get('/agent/profiles', listAgentProfiles);
 router.post('/agent/telemetry', postAgentTelemetry);
 router.get('/agent/telemetry', getAgentTelemetry);
+router.get('/agent/playbooks', listAgentPlaybooks);
+router.get('/agent/playbooks/:profileId', getAgentPlaybook);
+router.post('/agent/playbooks/:profileId/lessons', submitAgentLesson);
 
 export default router;
 
