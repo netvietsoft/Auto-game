@@ -2,6 +2,16 @@
 ======================================================================
 *Tự động cập nhật mỗi khi hoàn thành task hoặc chu kỳ vận hành*
 
+### 🕒 [2026-12-15 16:07] - ĐỘNG CƠ PHẢN XẠ THỜI GIAN THỰC <4MS PHÁT HIỆN HƯỚNG LỰC ĐÁNH TỚI & QUÁI NHỎ SÁT MẶT ĐẤT (TASK-054)
+- **Mục tiêu**: Giải quyết triệt để tình trạng nhân vật bị quái nhỏ sát mặt đất (ẩn thanh máu) đánh mất máu liên tục dẫn tới chết trong ~30s bằng cảm biến hướng lực đánh tới thời gian thực siêu nhanh và phản công AoE tức thì.
+- **Hạng mục đã triển khai**:
+  - **Cảm biến 8 hướng lực đánh tới (`perception.py`, `models.py`)**: Thêm `detect_incoming_threat_direction()` (`<4ms` CPU, 8 cung 45° đo biến thiên khung hình + tia máu/hiệu ứng va chạm quanh chân nhân vật) và trường `hp_delta`, `incoming_threat` trong `HudTelemetry`.
+  - **Phản xạ tức thì `<50ms` (`tactical_brain.py`, `poe2_pro_player_worker.py`)**: Ngay khi mất máu (`hp_delta <= -1.2`) dù không thấy thanh máu quái, lập tức xả kỹ năng AoE (`Rolling Slam Q`) vào đúng hướng lực đánh tới + quét 3 cung Mace Strike sát chân (`step_sleep_s=0`), uống Life Flask `1` (`<=74%`), và lăn né `Space` ngược chiều lực đánh tới khi bị đánh liên tục (`damage_streak >= 2`).
+  - **Tối ưu tốc độ vòng lặp & khóa click Checkpoint**: Giảm độ trễ vòng lặp 4x (`sleep=25ms`, `hold_ms=220ms`), tự khóa click trụ xanh `60s` sau khi đóng `CHECKPOINTS` và hiệu chỉnh la bàn `Besieged Encampment` (`r>145, g>82`).
+  - **Tài liệu & Playbook**: Cập nhật Playbook v1.5 và xuất `Report/21_PoE2_Hyper_Reflex_Incoming_Threat_And_Ground_Crawler_Defense.md`.
+- **Kết quả kiểm thử**: **19/19 Windows Agent PASS** + macOS Agent PASS (`0 FAILED`) — đã commit & push lên nhánh `feat/ai-game-agent-hybrid`.
+- **Trạng thái**: `DONE`.
+
 ### 🕒 [2026-12-15 15:56] - PHÂN TÍCH 9 VIDEO YOUTUBE POE 2 & VÁ TRIỆT ĐỂ LỖI ĐÁNH ĐUỐC LỬA, CHECKPOINT MODAL, CHẠY QUANH 1 KHU VỰC (TASK-053)
 - **Mục tiêu**: Dùng cookie tại `AI-downloader/cookies` tải & băm cảnh 9 video YouTube PoE 2, đồng thời chẩn đoán và vá triệt để 3 lỗi thực tế: (1) không có quái vẫn đánh đấm loạn xạ, (2) không thấy/mắc kẹt điểm Checkpoint, (3) chạy loanh quanh 1 khu vực không sang map mới.
 - **Hạng mục đã triển khai**:

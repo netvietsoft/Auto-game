@@ -99,6 +99,8 @@ class HudTelemetry:
     perception_ms: float = 0.0
     life_flask_pct: float = 100.0
     is_dead: bool = False
+    hp_delta: float = 0.0
+    incoming_threat: Optional[Tuple[int, int, float]] = None
 
     def to_api_dict(self) -> Dict[str, Any]:
         """Serialize compact payload for Backend `/api/v1/agent/decide` / Chuẩn hóa JSON gửi Backend."""
@@ -117,6 +119,8 @@ class HudTelemetry:
             "ocr_text": self.ocr_text[:400],
             "life_flask_pct": round(self.life_flask_pct, 1),
             "is_dead": self.is_dead,
+            "hp_delta": round(self.hp_delta, 1),
+            "incoming_threat": list(self.incoming_threat) if self.incoming_threat else None,
         }
 
 

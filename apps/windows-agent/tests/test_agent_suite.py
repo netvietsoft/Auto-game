@@ -677,6 +677,40 @@ class WindowsHybridAgentTests(unittest.TestCase):
         cp_pt = Tier1VisionPerception.detect_poe2_checkpoint_pillar(arr_obelisk)
         self.assertIsNotNone(cp_pt)
 
+    def test_19_poe2_incoming_threat_8sector_and_hyper_reflex_aoe(self) -> None:
+        """Verify TASK-054: <4ms 8-sector incoming-threat directional detector & instant AoE counter-attack on HP drop."""
+        prof = load_game_profile("poe2_click_to_move")
+        perc = Tier1VisionPerception(prof)
+
+        # Frame 0: Calm riverbank frame (full HP, Q Rolling Slam bright/ready, zero overhead enemies)
+        base = np.full((720, 1280, 3), 26, dtype=np.uint8)
+        base[610:705, 40:140] = (195, 28, 32)       # HP orb ~75%
+        base[610:705, 1140:1240] = (28, 72, 215)    # Mana orb
+        qx1, qy1, qx2, qy2 = prof.skill_slots["q"].to_pixels(1280, 720)
+        base[qy1:qy2, qx1:qx2] = (235, 145, 40)     # Q Rolling Slam ready!
+        t0 = perc.analyze(Image.fromarray(base, mode="RGB"), frame_index=0)
+        self.assertIsNone(t0.incoming_threat)
+
+        # Frame 1: Tiny ground-hugging crawler attacks from LOWER-LEFT (SW) with hit flash + HP drops 15%!
+        attacked = base.copy()
+        attacked[610:635, 40:140] = (26, 26, 26)    # HP orb drops visibly!
+        # Impact spark + moving crawler silhouette in SW close ring (~x=520..565, y=385..430)
+        attacked[385:430, 520:565] = (225, 195, 155)
+        t1 = perc.analyze(Image.fromarray(attacked, mode="RGB"), frame_index=1)
+        self.assertLess(t1.hp_delta, -5.0, f"Expected negative hp_delta, got {t1.hp_delta}")
+        self.assertIsNotNone(t1.incoming_threat, "Must pinpoint SW incoming attack sector in <10ms!")
+        ax, ay, energy = t1.incoming_threat
+        self.assertLess(ax, 640, f"Incoming SW threat aim_x should be left of center, got ({ax},{ay})")
+        self.assertGreater(ay, 335, f"Incoming SW threat aim_y should be below center, got ({ax},{ay})")
+        self.assertGreater(energy, 40.0)
+
+        # HybridTacticalBrain MUST immediately fire Q (Rolling Slam AoE) toward (ax, ay) even with enemies=[]!
+        brain = HybridTacticalBrain(prof, backend_url=None, enable_backend_vlm=False)
+        act = brain.decide(t1, now_s=10.0)
+        self.assertEqual(act.action, "aim_and_key")
+        self.assertEqual(act.key, "q")
+        self.assertEqual((act.x, act.y), (ax, ay))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

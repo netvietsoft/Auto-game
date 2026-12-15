@@ -260,6 +260,51 @@ class HybridTacticalBrain:
                     )
                 )
 
+        # 1b. Real-Time Under-Attack Reflex for Small Ground-Hugging Monsters / Hidden-Bar Attackers (TASK-054)
+        # Phản xạ tức thì khi bị mất máu liên tục mà chưa thấy thanh máu quái (quái nhỏ sát mặt đất / đòn đánh bất ngờ):
+        # Xả ngay kỹ năng AoE (như Rolling Slam Q) hoặc Mace Strike thẳng về hướng lực đánh tới (`incoming_threat`)!
+        if (
+            self.profile.genre == "POE2_ARPG"
+            and not telemetry.is_loading
+            and not telemetry.is_modal_open
+            and not telemetry.enemies
+            and telemetry.hp_delta <= -1.2
+        ):
+            if telemetry.incoming_threat is not None:
+                ax, ay, energy = telemetry.incoming_threat
+            else:
+                ax, ay, energy = int(w * 0.56), int(h * 0.50), 0.0
+            if telemetry.ready_skills and (now - self._last_skill_ts) >= 1.0:
+                self._last_skill_ts = now
+                chosen = telemetry.ready_skills[self._skill_cursor % len(telemetry.ready_skills)]
+                self._skill_cursor += 1
+                return self._remember(
+                    AgentAction(
+                        action="aim_and_key",
+                        state=GameState.COMBAT.value,
+                        x=ax,
+                        y=ay,
+                        key=chosen,
+                        hold_ms=60,
+                        reason=f"Hyper-Reflex AoE '{chosen}' toward incoming threat ({ax},{ay}) [hp_delta={telemetry.hp_delta:+.1f}%, E={energy}]",
+                        confidence=0.95,
+                        decision_source="tier1_reflex",
+                    )
+                )
+            return self._remember(
+                AgentAction(
+                    action="hold_attack",
+                    state=GameState.COMBAT.value,
+                    x=ax,
+                    y=ay,
+                    button="left",
+                    hold_ms=110,
+                    reason=f"Hyper-Reflex counter-cleave toward incoming threat ({ax},{ay}) [hp_delta={telemetry.hp_delta:+.1f}%]",
+                    confidence=0.93,
+                    decision_source="tier1_reflex",
+                )
+            )
+
         # 2. Distilled Local Student Policy (<0.5ms CPU) with DAgger uncertainty escalation
         # Mô hình Student đã chưng cất (<0.5ms trên CPU); khi độ tự tin thấp sẽ chuyển lên Teacher VLM (DAgger)
         student_uncertain = False

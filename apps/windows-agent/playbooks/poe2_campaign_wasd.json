@@ -1,8 +1,8 @@
 {
   "profile_id": "poe2_campaign_wasd",
-  "version": "1.4",
+  "version": "1.5",
   "game": "Path of Exile 2",
-  "distilled_from": "PoE 2 Research (TASK-049..052) + 9 YouTube Study Videos (306 scenes) + Live Torch/Checkpoint/Pause Fixes (TASK-053)",
+  "distilled_from": "PoE 2 Research (TASK-049..053) + Real-Time 8-Sector Incoming Threat & Ground-Crawler Hyper-Reflex Engine (TASK-054)",
   "verified_rules": [
     {
       "lesson_id": "poe2_bp_01_dual_flask_hotkeys",
@@ -142,6 +142,16 @@
       "recommended_action": "Detect cobalt Checkpoint obelisk to avoid re-clicking it, press Esc if the CHECKPOINTS travel overlay opens, and Spacebar-roll on Boss Red-Flash",
       "evidence_frames": 60,
       "source": "youtube_9videos_study",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_bp_15_realtime_8sector_incoming_threat_reflex",
+      "kind": "best_practice",
+      "stage_tags": ["combat", "global"],
+      "summary": "When HP drops continuously without visible overhead enemy bars (tiny ground-hugging crawlers or off-angle hits), compute <4ms 8-sector frame-diff + hit-effect energy around the player and unleash AoE Rolling Slam (Q) + 3-arc melee cleave toward the peak threat sector, or Dodge Roll opposite it",
+      "recommended_action": "Skip slow hover probing when hp_delta <= -1.2; snap-aim Rolling Slam (Q) at incoming_threat (ax, ay) immediately, drink Life Flask (1) <= 74%, and Spacebar-roll opposite (-dx, -dy) on 2+ continuous hit ticks",
+      "evidence_frames": 50,
+      "source": "live_field_distillation",
       "verified": true
     }
   ],

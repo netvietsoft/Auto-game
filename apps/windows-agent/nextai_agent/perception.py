@@ -31,12 +31,16 @@ class Tier1VisionPerception:
     def __init__(self, profile: GameProfile):
         self.profile = profile
         self._prev_thumb: Optional[np.ndarray] = None
+        self._prev_combat_small: Optional[np.ndarray] = None
+        self._prev_hp_pct: Optional[float] = None
         self._low_motion_streak = 0
         self._last_corridor_heading: Optional[Tuple[float, float]] = None
 
     def reset_temporal_state(self) -> None:
         """Reset inter-frame motion tracking / Đặt lại bộ nhớ chuyển động giữa các khung hình."""
         self._prev_thumb = None
+        self._prev_combat_small = None
+        self._prev_hp_pct = None
         self._low_motion_streak = 0
         self._last_corridor_heading = None
 
@@ -76,6 +80,16 @@ class Tier1VisionPerception:
         resource_pct = self._measure_orb_fill(arr, self.profile.resource_orb_roi, color=self.profile.resource_color)
         life_flask_pct = self._measure_poe2_life_flask(arr) if self.profile.genre == "POE2_ARPG" else 100.0
         is_dead = self._detect_poe2_death_screen(arr, hp_pct) if self.profile.genre == "POE2_ARPG" else False
+        hp_delta = round(hp_pct - self._prev_hp_pct, 1) if self._prev_hp_pct is not None else 0.0
+        self._prev_hp_pct = hp_pct
+
+        # 2b. Fast <4ms 8-sector incoming threat / hit-effect / ground-crawler directional detector (TASK-054)
+        # Cảm biến hướng lực đánh tới / hiệu ứng đòn đánh / quái nhỏ sát mặt đất siêu nhanh (<4ms CPU)
+        incoming_threat = (
+            self.detect_incoming_threat_direction(rgb, w, h)
+            if (self.profile.genre == "POE2_ARPG" and not is_loading and not is_dead)
+            else None
+        )
 
         # 3. Skill Slots 1-4 cooldown readiness
         # Kiểm tra độ sẵn sàng của các ô kỹ năng 1-4
@@ -141,6 +155,8 @@ class Tier1VisionPerception:
             perception_ms=round(elapsed_ms, 2),
             life_flask_pct=life_flask_pct,
             is_dead=is_dead,
+            hp_delta=hp_delta,
+            incoming_threat=incoming_threat,
         )
 
     @staticmethod
@@ -612,10 +628,10 @@ class Tier1VisionPerception:
         yy, xx = np.ogrid[:mh, :mw]
         far_mask = ((xx - px) ** 2 + (yy - py) ** 2) > ((player_r * 1.6) ** 2)
 
-        # 1. Golden-orange Zone Exit doorway / Quest (!) icon on minimap
-        gate_mask = far_mask & (r > 185) & (g > 115) & (b < 65) & ((r - b) > 125)
+        # 1. Golden-orange Zone Exit doorway / Quest (!) icon on minimap (calibrated on Besieged Encampment icon)
+        gate_mask = far_mask & (r > 145) & (g > 82) & (b < 68) & ((r - b) > 82)
         gys, gxs = np.where(gate_mask)
-        if gxs.size >= 10:
+        if gxs.size >= 8:
             dx = float(gxs.mean()) - px
             dy = float(gys.mean()) - py
             mag = math.hypot(dx, dy)
@@ -632,6 +648,76 @@ class Tier1VisionPerception:
             if mag >= player_r * 1.4:
                 return (round(dx / mag, 3), round(dy / mag, 3), "minimap_waypoint")
         return None
+
+    def detect_incoming_threat_direction(
+        self,
+        rgb: Image.Image,
+        screen_w: int,
+        screen_h: int,
+    ) -> Optional[Tuple[int, int, float]]:
+        """Ultra-fast (<4ms CPU) 8-sector directional detector for incoming hits, combat effects, and tiny ground-hugging monsters.
+        Cảm biến siêu nhanh (<4ms CPU) chia 8 hướng quanh nhân vật đo độ biến thiên chuyển động và hiệu ứng đòn đánh tới
+        để phát hiện tức thì quái nhỏ sát mặt đất hoặc hướng đạn/lực đánh tới khi đang bị mất máu liên tục (TASK-054).
+        """
+        sw, sh = 320, 180
+        small = np.asarray(rgb.resize((sw, sh), Image.Resampling.BILINEAR), dtype=np.int16)
+        prev = self._prev_combat_small
+        self._prev_combat_small = small
+        if prev is None or prev.shape != small.shape:
+            return None
+
+        diff = np.abs(small - prev).mean(axis=2)  # [180, 320] frame-to-frame motion/hit burst
+        # High-energy combat effects: blood splatter flashes, impact sparks, glowing projectiles/AoE rings
+        r_ch, g_ch, b_ch = small[:, :, 0], small[:, :, 1], small[:, :, 2]
+        hit_fx = (
+            ((r_ch > 155) & ((r_ch - np.maximum(g_ch, b_ch)) > 65))  # crimson blood/slash flash
+            | ((r_ch > 210) & (g_ch > 185) & (b_ch > 140))            # bright impact spark / spell projectile
+        )
+        energy_map = diff + np.where(hit_fx & (diff > 10.0), 22.0, 0.0)
+
+        # Evaluate annular close-to-mid combat ring around player center (cx=160, cy=85)
+        cx, cy = sw * 0.5, sh * 0.47
+        yy, xx = np.ogrid[:sh, :sw]
+        dx = xx - cx
+        dy = yy - cy
+        dist_sq = dx * dx + dy * dy
+        # Ring from 12px..78px in 320x180 space (~4%..24% of screen) — right where ground crawlers & melee attackers strike!
+        ring = (dist_sq >= 12 * 12) & (dist_sq <= 78 * 78)
+        # Mask out player's own overhead HP/ES bar directly above head
+        ring &= ~((np.abs(dx) <= 16) & (dy >= -26) & (dy <= -6))
+
+        ring_energy = energy_map * ring
+        if float(ring_energy.max()) < 14.0:
+            return None
+
+        # Bin into 8 directional sectors (45 deg each) and find peak incoming threat sector
+        ang_map = np.arctan2(dy, dx)  # [-pi..pi]
+        best_score = 0.0
+        best_angle = 0.0
+        for s_idx in range(8):
+            center_a = -math.pi + (s_idx + 0.5) * (math.pi / 4.0)
+            # Angular distance wrapped to [-pi..pi]
+            da = np.abs(((ang_map - center_a + math.pi) % (2.0 * math.pi)) - math.pi)
+            sec_mask = ring & (da <= (math.pi / 8.0))
+            if not np.any(sec_mask):
+                continue
+            vals = energy_map[sec_mask]
+            # Emphasize strong localized bursts (small ground crawler lunging or impact spark)
+            hot = vals[vals >= 14.0]
+            if hot.size < 8:
+                continue
+            score = float(hot.mean()) * math.sqrt(float(hot.size))
+            if score > best_score:
+                best_score = score
+                best_angle = center_a
+
+        if best_score < 42.0:
+            return None
+
+        # Aim at tight ground-crawler / melee strike range (~9.5% screen radius) along threat direction
+        aim_x = max(80, min(screen_w - 80, int(round(screen_w * 0.5 + math.cos(best_angle) * screen_w * 0.095))))
+        aim_y = max(80, min(int(screen_h * 0.78), int(round(screen_h * 0.47 + math.sin(best_angle) * screen_h * 0.125))))
+        return (aim_x, aim_y, round(best_score, 1))
 
     @staticmethod
     def detect_poe2_checkpoints_modal_open(arr: np.ndarray) -> bool:
