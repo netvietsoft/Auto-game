@@ -97,6 +97,8 @@ class HudTelemetry:
     captcha_detected: bool = False
     ocr_text: str = ""
     perception_ms: float = 0.0
+    life_flask_pct: float = 100.0
+    is_dead: bool = False
 
     def to_api_dict(self) -> Dict[str, Any]:
         """Serialize compact payload for Backend `/api/v1/agent/decide` / Chuẩn hóa JSON gửi Backend."""
@@ -113,6 +115,8 @@ class HudTelemetry:
             "detected_state": self.detected_state.value,
             "captcha_detected": self.captcha_detected,
             "ocr_text": self.ocr_text[:400],
+            "life_flask_pct": round(self.life_flask_pct, 1),
+            "is_dead": self.is_dead,
         }
 
 

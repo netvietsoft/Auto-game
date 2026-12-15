@@ -1,0 +1,61 @@
+{
+  "profile_id": "poe2_click_to_move",
+  "name": "Path of Exile 2 — Click-to-Move Campaign & Riverbank Warrior (4K/16:9 Live Calibrated)",
+  "genre": "POE2_ARPG",
+  "target_process_names": [
+    "PathOfExileSteam",
+    "PathOfExile",
+    "PathOfExile_x64",
+    "PathOfExile_x64Steam"
+  ],
+  "window_title_keywords": [
+    "Path of Exile 2",
+    "Path of Exile"
+  ],
+  "resource_color": "blue",
+  "goal": "Navigate Path of Exile 2 campaign zones using Minimap LiDAR wall/river avoidance, Click-to-Move + Left-Click primary attack (avoiding accidental Right-Click Raise Shield), Life Flask (1) with empty-bottle awareness, Mana Flask (2), Spacebar Dodge Roll, and Checkpoint auto-resurrect.",
+  "rois": {
+    "viewport_crop": [0.0, 0.0, 1.0, 1.0],
+    "hp_orb": [0.020, 0.805, 0.120, 0.985],
+    "resource_orb": [0.880, 0.805, 0.980, 0.985],
+    "boss_bar": [0.340, 0.022, 0.660, 0.095],
+    "playfield": [0.100, 0.100, 0.880, 0.790],
+    "minimap": [0.785, 0.015, 0.995, 0.255]
+  },
+  "skill_slots": {
+    "q": [0.745, 0.930, 0.770, 0.985],
+    "w": [0.772, 0.930, 0.797, 0.985],
+    "e": [0.799, 0.930, 0.824, 0.985],
+    "r": [0.826, 0.930, 0.851, 0.985],
+    "t": [0.853, 0.930, 0.878, 0.985]
+  },
+  "hotkeys": {
+    "potion": "1",
+    "mana_flask": "2",
+    "evade": "space",
+    "movement_mode": "click",
+    "archetype": "melee_bruiser",
+    "highlight_loot": "alt",
+    "inventory": "i",
+    "map": "tab",
+    "kill_switch": "f8",
+    "emergency_stop": "f9"
+  },
+  "thresholds": {
+    "hp_potion_pct": 52.0,
+    "hp_evade_pct": 32.0,
+    "mana_flask_pct": 22.0,
+    "resource_spender_min_pct": 105.0,
+    "kite_distance_norm": 0.0,
+    "skill_ready_min_luma": 62.0,
+    "stuck_motion_delta": 1.6,
+    "stuck_frames_limit": 5.0,
+    "loading_luma_max": 12.0,
+    "potion_cooldown_s": 2.2,
+    "mana_flask_cooldown_s": 2.8,
+    "evade_cooldown_s": 1.6,
+    "skill_cooldown_s": 1.5,
+    "vlm_interval_s": 2.0,
+    "mouse_override_px": 140.0
+  }
+}

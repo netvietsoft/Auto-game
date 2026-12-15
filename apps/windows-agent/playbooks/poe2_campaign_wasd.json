@@ -1,8 +1,8 @@
 {
   "profile_id": "poe2_campaign_wasd",
-  "version": "1.0",
+  "version": "1.3",
   "game": "Path of Exile 2",
-  "distilled_from": "Path of Exile 2 Full Mechanics, Campaign Acts 1-6, Endgame Atlas & Classes Research (TASK-049)",
+  "distilled_from": "PoE 2 Mechanics (TASK-049) + 4K Map LiDAR (TASK-050) + 5-Min Video Slicing (TASK-051) + 30-Min Watchdog Marathon Distillation (TASK-052)",
   "verified_rules": [
     {
       "lesson_id": "poe2_bp_01_dual_flask_hotkeys",
@@ -62,6 +62,66 @@
       "recommended_action": "Step near glowing Checkpoints along zone edges before initiating boss fights; on death click Resurrect at Checkpoint and refill flasks",
       "evidence_frames": 10,
       "source": "video_analysis",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_bp_07_minimap_lidar_raycast",
+      "kind": "best_practice",
+      "stage_tags": ["navigation", "global"],
+      "summary": "Use 24-ray Minimap LiDAR over PoE 2 lavender-slate wall contours and cyan river edges plus playfield water/bush walkability filtering",
+      "recommended_action": "Cast 24 radial rays from the player orange X marker on minimap, pick the widest open corridor center, and reject foaming river water or pitch-black thickets",
+      "evidence_frames": 71,
+      "source": "live_field_distillation",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_bp_08_cursor_radar_hidden_bars",
+      "kind": "best_practice",
+      "stage_tags": ["combat", "global"],
+      "summary": "PoE 2 normal monsters hide overhead healthbars until damaged — sweep a fast 360-degree cursor radar and monitor the top-center crimson target bar",
+      "recommended_action": "Probe forward arc and flanks while advancing, lock onto any top-center target bar, and immediately scan 360-degree melee ring if HP drops",
+      "evidence_frames": 71,
+      "source": "live_field_distillation",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_bp_09_empty_flask_refill_switch",
+      "kind": "best_practice",
+      "stage_tags": ["combat", "global"],
+      "summary": "Monitor red liquid fill inside the Life Flask (1) bottle ROI; when empty (<12%), stop spamming key 1 and finish weak mobs or reach a Checkpoint to refill charges",
+      "recommended_action": "Check life_flask_pct before pressing key 1; when empty, lower Dodge threshold so the character kills trash mobs to restore flask charges and trigger level-up full heal",
+      "evidence_frames": 35,
+      "source": "live_field_distillation",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_bp_10_corner_minimap_tab_guard",
+      "kind": "best_practice",
+      "stage_tags": ["navigation", "global"],
+      "summary": "Keep the top-right Corner Minimap active for 24-ray LiDAR; if the gold Zone Info panel appears top-right (Tab overlay open), tap Tab once to restore Corner Minimap",
+      "recommended_action": "Monitor top-right ROI for gold League/Area header text and press Tab once when full-screen map overlay replaces the corner minimap",
+      "evidence_frames": 45,
+      "source": "video_slicing_5min",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_bp_11_raise_shield_animation_cancel",
+      "kind": "best_practice",
+      "stage_tags": ["combat", "global"],
+      "summary": "Weave brief Raise Shield (Right-Click ~300ms) after melee strikes to animation-cancel slow recovery frames and block normal pack hits, saving Life Flask charges",
+      "recommended_action": "Use 300ms Raise Shield against standard melee mobs when HP < 82%, but NEVER block Boss Red-Flash telegraphs (Dodge Roll Space instead)",
+      "evidence_frames": 34,
+      "source": "marathon_30min_distillation",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_bp_12_cleared_sector_frontier_push",
+      "kind": "best_practice",
+      "stage_tags": ["navigation", "global"],
+      "summary": "When zero enemies appear for >= 8 consecutive navigation ticks, strongly bias Minimap LiDAR rays toward the unexplored East/North-East frontier instead of lingering in cleared clearings",
+      "recommended_action": "Apply forward frontier alignment bias after cleared stretches so the character pushes steadily into fresh monster packs and the Boss arena",
+      "evidence_frames": 220,
+      "source": "marathon_30min_distillation",
       "verified": true
     }
   ],
@@ -188,6 +248,56 @@
       "recommended_action": "Break down Superior/Socketed items at the Salvage Bench for Whetstones, Scraps, and Artificer Shards",
       "evidence_frames": 10,
       "source": "video_analysis",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_err_05_click_to_move_shield_trap",
+      "kind": "error_to_avoid",
+      "stage_tags": ["combat", "navigation", "global"],
+      "summary": "When PoE 2 hotbar shows Q/W/E/R/T, client is in Click-to-Move mode and RMB on early Warrior is Raise Shield (not an attack)",
+      "recommended_action": "Use poe2_click_to_move profile (movement_mode='click', primary Left-Click Mace Strike) and never hold Right-Click to attack while Raise Shield is bound",
+      "evidence_frames": 30,
+      "source": "live_field_distillation",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_err_06_ramming_bushes_walls_river",
+      "kind": "error_to_avoid",
+      "stage_tags": ["navigation", "global"],
+      "summary": "Never follow the player orange X icon as a minimap GPS target or click blindly into dark thickets, walls, rock islands, or foaming river rapids",
+      "recommended_action": "Mask out the player X icon radius on minimap and steer strictly along open LiDAR corridor rays clear of lavender walls and cyan river boundaries",
+      "evidence_frames": 71,
+      "source": "live_field_distillation",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_err_07_tab_overlay_hides_corner_minimap",
+      "kind": "error_to_avoid",
+      "stage_tags": ["navigation", "global"],
+      "summary": "When Tab full-screen map overlay is open, the top-right box shows gold Zone Info text instead of the Corner Minimap, starving Minimap LiDAR of wall contours",
+      "recommended_action": "Detect top-right gold Zone Info header density and toggle Tab back to Corner Minimap before computing LiDAR corridor vectors",
+      "evidence_frames": 45,
+      "source": "video_slicing_5min",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_err_08_red_ember_false_enemy_and_levelup_toast",
+      "kind": "error_to_avoid",
+      "stage_tags": ["combat", "loot", "global"],
+      "summary": "Red ground foliage/shrine embers can mimic small enemy healthbars and the bottom-left SKILL POINT GAINED banner can mimic gold loot labels",
+      "recommended_action": "Require strict horizontal aspect ratio >= 2.1 for PoE 2 overhead healthbars and exclude bottom-left [0.20..0.46, 0.74..0.88] toast zone from loot clicks",
+      "evidence_frames": 24,
+      "source": "video_slicing_5min",
+      "verified": true
+    },
+    {
+      "lesson_id": "poe2_err_09_water_reflection_false_loot",
+      "kind": "error_to_avoid",
+      "stage_tags": ["loot", "navigation", "global"],
+      "summary": "Blue-white foaming river reflections mimic Magic Blue item labels and pull the character back toward river edges if dark tooltip backdrop is not verified",
+      "recommended_action": "Require a dark rectangular tooltip backdrop (luma < 32) around colored item labels and exclude river water patches from loot clicks",
+      "evidence_frames": 140,
+      "source": "marathon_30min_distillation",
       "verified": true
     }
   ],

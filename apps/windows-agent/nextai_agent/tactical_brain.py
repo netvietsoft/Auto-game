@@ -159,6 +159,24 @@ class HybridTacticalBrain:
                 )
             )
 
+        # 0b. Death Screen Recovery (Path of Exile 2 'YOU HAVE DIED' -> Click 'RESURRECT AT CHECKPOINT')
+        # Tự động hồi sinh tại Checkpoint khi nhân vật tử vong trong Path of Exile 2
+        if telemetry.is_dead or telemetry.detected_state == GameState.DEAD:
+            rx, ry = int(w * 0.515), int(h * 0.745)
+            return self._remember(
+                AgentAction(
+                    action="move_click",
+                    state=GameState.DEAD.value,
+                    x=rx,
+                    y=ry,
+                    button="left",
+                    hold_ms=95,
+                    reason=f"PoE2 Death screen detected — clicking RESURRECT AT CHECKPOINT at ({rx},{ry})",
+                    confidence=0.98,
+                    decision_source="tier1_reflex",
+                )
+            )
+
         # 1. Tier-1 Urgent Survival Reflexes (NEVER wait on network latency when HP is critical!)
         # Phản xạ sinh tồn Tầng 1 (không bao giờ chờ mạng khi máu nguy hiểm!)
         th = self.profile.thresholds
@@ -167,9 +185,12 @@ class HybridTacticalBrain:
         potion_cd = th.get("potion_cooldown_s", 2.5)
         evade_cd = th.get("evade_cooldown_s", 3.5)
         is_wasd = self.profile.hotkeys.get("movement_mode", "click") == "wasd"
+        flask_empty = (self.profile.genre == "POE2_ARPG" and telemetry.life_flask_pct < 12.0)
+        # When Life Flask '1' is empty in PoE 2, lower evade threshold so the character finishes mobs to refill charges
+        effective_hp_evade = min(hp_evade, 24.0) if (flask_empty and telemetry.enemies) else hp_evade
 
         if not telemetry.is_loading and not telemetry.is_modal_open:
-            if telemetry.hp_pct <= hp_evade and (now - self._last_evade_ts) >= evade_cd:
+            if telemetry.hp_pct <= effective_hp_evade and (now - self._last_evade_ts) >= evade_cd:
                 self._last_evade_ts = now
                 evade_key = self.profile.hotkeys.get("evade", "space")
                 if is_wasd and telemetry.enemies:
@@ -203,7 +224,7 @@ class HybridTacticalBrain:
                         decision_source="tier1_reflex",
                     )
                 )
-            if telemetry.hp_pct <= hp_potion and (now - self._last_potion_ts) >= potion_cd:
+            if not flask_empty and telemetry.hp_pct <= hp_potion and (now - self._last_potion_ts) >= potion_cd:
                 self._last_potion_ts = now
                 pot_key = self.profile.hotkeys.get("potion", "q")
                 return self._remember(

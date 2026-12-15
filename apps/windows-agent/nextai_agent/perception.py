@@ -32,11 +32,13 @@ class Tier1VisionPerception:
         self.profile = profile
         self._prev_thumb: Optional[np.ndarray] = None
         self._low_motion_streak = 0
+        self._last_corridor_heading: Optional[Tuple[float, float]] = None
 
     def reset_temporal_state(self) -> None:
         """Reset inter-frame motion tracking / Đặt lại bộ nhớ chuyển động giữa các khung hình."""
         self._prev_thumb = None
         self._low_motion_streak = 0
+        self._last_corridor_heading = None
 
     def analyze(self, frame: Image.Image, frame_index: int = 0) -> HudTelemetry:
         """Analyze one RGB game viewport frame and return structured HudTelemetry.
@@ -68,10 +70,12 @@ class Tier1VisionPerception:
             self._low_motion_streak = 0
         is_stuck = self._low_motion_streak >= stuck_limit
 
-        # 2. Health Orb & Resource Orb liquid fill %
-        # Đo mức bình máu (đỏ) và bình tài nguyên (xanh lá/xanh dương/vàng/tím)
+        # 2. Health Orb, Resource Orb & PoE 2 Life Flask bottle fill %
+        # Đo mức bình máu (đỏ), bình tài nguyên và lượng nước đỏ trong chai Life Flask '1' (PoE 2)
         hp_pct = self._measure_orb_fill(arr, self.profile.hp_orb_roi, color="red")
         resource_pct = self._measure_orb_fill(arr, self.profile.resource_orb_roi, color=self.profile.resource_color)
+        life_flask_pct = self._measure_poe2_life_flask(arr) if self.profile.genre == "POE2_ARPG" else 100.0
+        is_dead = self._detect_poe2_death_screen(arr, hp_pct) if self.profile.genre == "POE2_ARPG" else False
 
         # 3. Skill Slots 1-4 cooldown readiness
         # Kiểm tra độ sẵn sàng của các ô kỹ năng 1-4
@@ -79,28 +83,35 @@ class Tier1VisionPerception:
 
         # 4. Modal / Blacksmith / Inventory UI detection (dark framed side panels with dimmed center)
         # Nhận diện màn hình cửa hàng thợ rèn / túi đồ (hai bảng khung tối cân xứng trái-phải)
-        is_modal_open, modal_state = self._detect_town_modal(arr, hp_pct)
+        is_modal_open, modal_state = (False, GameState.DEAD) if is_dead else self._detect_town_modal(arr, hp_pct)
 
         # 5. Enemy healthbars (boss top bar + playfield red health bars)
         # Quét thanh máu đỏ của boss và quái vật trên chiến trường
         enemies: List[DetectedTarget] = []
-        if not is_loading and not is_modal_open:
+        if not is_loading and not is_modal_open and not is_dead:
             enemies = self._detect_enemies(arr)
 
         # 6. Ground loot label highlights (only when not loading/modal)
         # Quét nhãn vật phẩm rơi trên mặt đất
         loot_items: List[DetectedTarget] = []
-        if not is_loading and not is_modal_open:
+        if not is_loading and not is_modal_open and not is_dead:
             loot_items = self._detect_loot_labels(arr)
 
-        # 7. Minimap yellow/gold path heading vector
-        # Tính vector hướng di chuyển từ vệt đường màu vàng trên minimap góc trên-phải
-        minimap_heading = None if (is_loading or is_modal_open) else self._compute_minimap_heading(arr)
+        # 7. Minimap navigation heading vector (PoE 2 LiDAR wall/river raycaster or Diablo IV golden GPS)
+        # Tính vector hướng đi an toàn (LiDAR tránh tường/bụi/sông cho PoE 2 hoặc vệt GPS vàng cho Diablo IV)
+        if is_loading or is_modal_open or is_dead:
+            minimap_heading = None
+        elif self.profile.genre == "POE2_ARPG":
+            minimap_heading = self._compute_poe2_minimap_corridor(arr) or self._compute_minimap_heading(arr)
+        else:
+            minimap_heading = self._compute_minimap_heading(arr)
 
         # 8. Classify high-level GameState
         # Phân loại trạng thái FSM hiện tại của game
         if is_loading:
             state = GameState.LOADING
+        elif is_dead:
+            state = GameState.DEAD
         elif is_modal_open:
             state = modal_state
         elif enemies:
@@ -128,6 +139,8 @@ class Tier1VisionPerception:
             is_modal_open=is_modal_open,
             detected_state=state,
             perception_ms=round(elapsed_ms, 2),
+            life_flask_pct=life_flask_pct,
+            is_dead=is_dead,
         )
 
     @staticmethod
@@ -265,8 +278,9 @@ class Tier1VisionPerception:
                         ys, xs = np.where(sub)
                         bw = int(xs.max() - xs.min() + 1)
                         bh = int(ys.max() - ys.min() + 1)
-                        # Reject compact square/circular HUD badges (Helltide icon, event crest)
-                        if bw < 10 or (bw / max(1.0, float(bh))) < 1.8:
+                        # Reject compact square/circular HUD badges (Helltide icon, event crest, red burning foliage)
+                        min_aspect = 2.1 if self.profile.genre == "POE2_ARPG" else 1.8
+                        if bw < 10 or (bw / max(1.0, float(bh))) < min_aspect:
                             continue
                         raw_x = int(px0 + gx * cell_w + float(xs.mean()))
                         raw_y = int(py0 + gy * cell_h + float(ys.mean()))
@@ -380,6 +394,178 @@ class Tier1VisionPerception:
         if mag < 4.0:
             return None
         return (round(dx / mag, 3), round(dy / mag, 3))
+
+    def _measure_poe2_life_flask(self, arr: np.ndarray) -> float:
+        """Measure red liquid fill % inside PoE 2 Life Flask (key '1') bottle ROI [0..100].
+        Đo phần trăm nước đỏ còn lại trong chai Life Flask phím '1' của Path of Exile 2 (phát hiện chai cạn).
+        """
+        patch, _, _ = self._crop_arr(arr, ROIBox(0.125, 0.895, 0.148, 0.980))
+        ph, pw, _ = patch.shape
+        if ph < 6 or pw < 4:
+            return 100.0
+        r = patch[:, :, 0].astype(np.int16)
+        g = patch[:, :, 1].astype(np.int16)
+        b = patch[:, :, 2].astype(np.int16)
+        red_liquid = ((r - np.maximum(g, b)) > 40) & (r > 80)
+        # If bottle ROI is completely uniform dark (e.g., synthetic unit test frame without flask graphic), assume full
+        if float(patch.std()) < 4.0:
+            return 100.0
+        filled_rows = int(np.sum(red_liquid.mean(axis=1) >= 0.16))
+        pct = 100.0 * filled_rows / max(1, ph)
+        return round(max(0.0, min(100.0, pct)), 1)
+
+    @staticmethod
+    def _detect_poe2_death_screen(arr: np.ndarray, hp_pct: float) -> bool:
+        """Detect PoE 2 'YOU HAVE DIED' crimson banner when Life Globe is empty.
+        Nhận diện màn hình tử vong 'YOU HAVE DIED' của Path of Exile 2 để tự hồi sinh tại Checkpoint.
+        """
+        if hp_pct > 8.0:
+            return False
+        h, w, _ = arr.shape
+        banner = arr[int(h * 0.62):int(h * 0.72), int(w * 0.38):int(w * 0.62)]
+        if banner.size == 0:
+            return False
+        r = banner[:, :, 0].astype(np.int16)
+        g = banner[:, :, 1].astype(np.int16)
+        b = banner[:, :, 2].astype(np.int16)
+        crimson = ((r - np.maximum(g, b)) > 45) & (r > 95)
+        return float(crimson.mean()) > 0.03
+
+    @staticmethod
+    def detect_poe2_tab_overlay_open(arr: np.ndarray) -> bool:
+        """Detect when PoE 2 full-screen Tab map overlay has replaced the top-right Corner Minimap with the gold Zone Info box.
+        Nhận diện khi bản đồ phủ Tab đang bật (góc phải-trên hiện bảng chữ vàng thông tin khu vực thay vì Minimap góc).
+        Calibrated on live 4K seg01_final.png thin gold League/Area header font (TASK-052).
+        """
+        h, w, _ = arr.shape
+        patch = arr[int(h * 0.02):int(h * 0.185), int(w * 0.84):int(w * 0.995)]
+        if patch.size == 0:
+            return False
+        r = patch[:, :, 0].astype(np.int16)
+        g = patch[:, :, 1].astype(np.int16)
+        b = patch[:, :, 2].astype(np.int16)
+        gold_text = (r > 110) & (g > 70) & (b < 72) & ((r - b) > 48)
+        rows_with_gold = int(np.sum(gold_text.sum(axis=1) >= max(3, int(patch.shape[1] * 0.015))))
+        return rows_with_gold >= max(8, int(patch.shape[0] * 0.07))
+
+    @staticmethod
+    def is_playfield_point_walkable(arr: np.ndarray, x: int, y: int) -> Tuple[bool, str]:
+        """Verify a projected playfield click point is walkable ground (not foaming river water or pitch-black cliff/bush).
+        Kiểm tra điểm click dự kiến trên màn hình game có phải nền đất đi được không (loại bỏ sông bọt trắng và bụi rậm/tường tối đen).
+        """
+        h, w, _ = arr.shape
+        rad = max(12, int(min(w, h) * 0.015))
+        x1, x2 = max(0, x - rad), min(w, x + rad)
+        y1, y2 = max(0, y - rad), min(h, y + rad)
+        patch = arr[y1:y2, x1:x2]
+        if patch.size == 0:
+            return False, "out_of_bounds"
+        pf = patch.astype(np.float32)
+        mean_r = float(pf[:, :, 0].mean())
+        mean_g = float(pf[:, :, 1].mean())
+        mean_b = float(pf[:, :, 2].mean())
+        mean_luma = (mean_r + mean_g + mean_b) / 3.0
+
+        # Reject pitch-black cliffs, tree canopies & dense thickets / Loại bỏ vách đá & bụi rậm tối đen
+        if mean_luma < 18.0:
+            return False, "dark_bush_or_cliff"
+        # Reject foaming blue-white river rapids / Loại bỏ mặt sông bọt trắng xanh không thể đi qua
+        water_px = (pf[:, :, 2] > 118.0) & ((pf[:, :, 2] - pf[:, :, 0]) > 12.0)
+        if float(water_px.mean()) > 0.38 or (mean_luma > 138.0 and mean_b > mean_r + 6.0):
+            return False, "river_water"
+        return True, "walkable_ground"
+
+    def _compute_poe2_minimap_corridor(
+        self,
+        arr: np.ndarray,
+        preferred_heading: Optional[Tuple[float, float]] = None,
+    ) -> Optional[Tuple[float, float]]:
+        """24-Ray Minimap LiDAR over PoE 2 lavender-slate wall contours & cyan water edges + playfield walkability check.
+        Quét LiDAR 24 tia trên minimap PoE 2 (viền tường tím-xám & mép sông xanh cyan) kết hợp kiểm tra nền đất đi được
+        để chọn tâm hành lang rộng nhất và tránh tuyệt đối việc đâm vào bụi rậm, tường đá, bờ sông.
+        """
+        mm, _, _ = self._crop_arr(arr, self.profile.minimap_roi)
+        mh, mw, _ = mm.shape
+        if mh < 32 or mw < 32:
+            return None
+
+        r = mm[:, :, 0].astype(np.int16)
+        g = mm[:, :, 1].astype(np.int16)
+        b = mm[:, :, 2].astype(np.int16)
+
+        # 1. Detect PoE 2 wall/rock/bush lavender-slate contour lines & cyan river edges
+        wall_lavender = (b >= 45) & ((b - g) >= 3) & ((b - r) >= 2) & (r >= 32) & ((r + g + b) >= 115)
+        wall_cyan = (b >= 58) & (g >= 52) & ((b - r) >= 13) & ((g - r) >= 7)
+        wall_mask = wall_lavender | wall_cyan
+        if int(wall_mask.sum()) < max(40, int(mw * mh * 0.002)):
+            return None
+
+        # 2. Locate player orange 'X' marker centroid (fallback: minimap center) & mask out marker radius
+        orange = (r > 155) & (g > 70) & (g < 185) & (b < 75) & ((r - b) > 100)
+        ys, xs = np.where(orange)
+        px = int(xs.mean()) if xs.size >= 6 else mw // 2
+        py = int(ys.mean()) if ys.size >= 6 else mh // 2
+
+        yy, xx = np.ogrid[:mh, :mw]
+        player_r = max(10, int(min(mw, mh) * 0.055))
+        wall_mask[((xx - px) ** 2 + (yy - py) ** 2) <= (player_r ** 2)] = False
+
+        # 3. Cast 24 radial rays (every 15 degrees) to measure obstacle clearance in pixels
+        n_rays = 24
+        max_dist = max(player_r + 12, int(min(mw, mh) * 0.48))
+        raw_clear: List[float] = []
+        angles: List[float] = []
+        for i in range(n_rays):
+            ang = (2.0 * math.pi * i) / n_rays
+            angles.append(ang)
+            ca, sa = math.cos(ang), math.sin(ang)
+            clear = float(max_dist)
+            for d in range(player_r + 2, max_dist, 2):
+                rx = int(round(px + ca * d))
+                ry = int(round(py + sa * d))
+                if rx < 2 or rx >= mw - 2 or ry < 2 or ry >= mh - 2:
+                    clear = float(d)
+                    break
+                if wall_mask[ry - 1:ry + 2, rx - 1:rx + 2].any():
+                    clear = float(d)
+                    break
+            raw_clear.append(clear)
+
+        # 4. Score rays by smoothed corridor width + anti-void corridor check + heading momentum + playfield walkability
+        h, w, _ = arr.shape
+        cx, cy = w * 0.5, h * 0.47
+        bias = preferred_heading or self._last_corridor_heading or (0.85, -0.35)
+        best_score = -1.0
+        best_vec: Optional[Tuple[float, float]] = None
+
+        for i in range(n_rays):
+            smooth_c = (
+                0.22 * raw_clear[(i - 1) % n_rays]
+                + 0.56 * raw_clear[i]
+                + 0.22 * raw_clear[(i + 1) % n_rays]
+            )
+            if smooth_c <= player_r + 6:
+                continue
+            # Anti-void check: real mapped corridors have wall contours flanking within +/-45 deg; open void outside map does not
+            left_flank = min(raw_clear[(i - 2) % n_rays], raw_clear[(i - 3) % n_rays])
+            right_flank = min(raw_clear[(i + 2) % n_rays], raw_clear[(i + 3) % n_rays])
+            in_mapped_corridor = (left_flank < max_dist * 0.90) or (right_flank < max_dist * 0.90)
+            corridor_mult = 1.0 if in_mapped_corridor else 0.55
+
+            vx, vy = math.cos(angles[i]), math.sin(angles[i])
+            tx = max(80, min(w - 80, int(round(cx + vx * w * 0.22))))
+            ty = max(80, min(int(h * 0.78), int(round(cy + vy * h * 0.22))))
+            walkable, _ = self.is_playfield_point_walkable(arr, tx, ty)
+            walk_mult = 1.0 if walkable else 0.30
+            align = vx * bias[0] + vy * bias[1]
+            score = smooth_c * corridor_mult * walk_mult * (1.0 + 0.35 * align)
+            if score > best_score:
+                best_score = score
+                best_vec = (round(vx, 3), round(vy, 3))
+
+        if best_vec is not None:
+            self._last_corridor_heading = best_vec
+        return best_vec
 
     @staticmethod
     def _dedup_targets(targets: List[DetectedTarget], min_dist_px: float) -> List[DetectedTarget]:

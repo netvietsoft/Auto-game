@@ -120,6 +120,15 @@ const PLAYBOOK_STORE = {
         recommended_action: 'Never leave town without clicking The Well because flasks do not auto-refill in PoE 2',
         evidence_frames: 10,
         verified: true
+      },
+      {
+        lesson_id: 'poe2_bp_07_minimap_lidar_raycast',
+        kind: 'best_practice',
+        stage_tags: ['navigation', 'global'],
+        summary: 'Use 24-ray Minimap LiDAR over PoE 2 lavender-slate wall contours and cyan river edges plus playfield water/bush walkability filtering',
+        recommended_action: 'Cast 24 radial rays from player orange X marker on minimap, pick widest open corridor center, and reject foaming river water or dark thickets',
+        evidence_frames: 71,
+        verified: true
       }
     ],
     errors_to_avoid: [
@@ -262,6 +271,23 @@ const BUILTIN_GAME_PROFILES = [
       evade: 'space',
       movement_mode: 'wasd',
       skills: ['q', 'e', 'r', 't'],
+      kill_switch: 'f8',
+      emergency_stop: 'f9'
+    }
+  },
+  {
+    profile_id: 'poe2_click_to_move',
+    name: 'Path of Exile 2 — Click-to-Move Campaign & Riverbank Warrior (Minimap LiDAR)',
+    genre: 'POE2_ARPG',
+    platform: 'windows',
+    description:
+      'Live-calibrated Click-to-Move Path of Exile 2 profile (Q/W/E/R/T bar) with 24-ray Minimap LiDAR obstacle avoidance, playfield water/bush rejection, Left-Click primary attack, empty-flask detection, and Checkpoint auto-resurrect.',
+    default_hotkeys: {
+      potion: '1',
+      mana_flask: '2',
+      evade: 'space',
+      movement_mode: 'click',
+      skills: ['q', 'w', 'e', 'r', 't'],
       kill_switch: 'f8',
       emergency_stop: 'f9'
     }

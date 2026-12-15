@@ -2,6 +2,41 @@
 ======================================================================
 *Tự động cập nhật mỗi khi hoàn thành task hoặc chu kỳ vận hành*
 
+### 🕒 [2026-12-15 13:02] - WATCHDOG CHỐNG NGỦ QUÊN, PHIÊN MARATHON 30 PHÚT POE 2, CHƯNG CẤT V1.3 & ĐẨY GIT (TASK-052)
+- **Mục tiêu**: Xây dựng Watchdog chống ngủ quên chạy vòng lặp đến khi người dùng tự dừng, nghiên cứu sâu kỹ năng/menu/chiến thuật tiết kiệm máu Path of Exile 2, thực hiện phiên 30 phút quay video MP4 + băm cảnh phân tích thị giác máy tính + chưng cất bài học/lỗi cần tránh và cập nhật lên Git.
+- **Hạng mục đã triển khai**:
+  - **Watchdog & Keep-Awake (`apps/windows-agent/nextai_agent/watchdog.py`)**: `KeepAwakeGuard` (`SetThreadExecutionState`), `AgentWatchdog` giám sát `heartbeat.json` + tự restart khi treo/sập + dừng sạch qua `F9` hoặc `STOP_WATCHDOG.flag`.
+  - **Pro Player Worker & Marathon Runner (`E:\Auto Game\Tools\poe2_pro_player_worker.py`, `poe2_watchdog_marathon.py`)**: Tự khôi phục Minimap góc (`Tab`), xoay kỹ năng `Q/W/E/R/T`, **Raise Shield (`0.30s`)** hủy hoạt ảnh & chặn đòn thường, né Boss vuông góc `Space`, nhặt đồ, `Esc` đóng menu và tự bấm `RESURRECT AT CHECKPOINT`.
+  - **Kết quả phiên 30 phút 16 giây thực chiến (`3 × 10 phút`)**: **`0` Watchdog restarts, `0` unfocused cycles**, `830` chu kỳ, `152,413` sự kiện Win32 OS, `191` lần tránh vật cản, `42` giao tranh (`97` đòn), `5` Raise Shield blocks, `23` Dodge Rolls, `2` Esc thoát menu, `1` tự hồi sinh (`0` chết trong 20 phút cuối), **`738.48 MB` MP4 (`17,682` frames)** → PySceneDetect băm **`107` chuyển cảnh / `72` clip MP4 / `356` mẫu 5s (`99.4%` walkable)**.
+  - **Chưng cất v1.3 & Huấn luyện lại Student MLP**: Cập nhật `playbooks/poe2_campaign_wasd.json` (v1.3: Raise Shield animation-cancel, Cleared-Sector Frontier Push, lỗi phản chiếu nước sông giả đồ Magic), hiệu chỉnh ngưỡng chữ vàng 4K trong `perception.py`, huấn luyện lại `models/poe2_student_mlp.json` trên **`932` mẫu sống** (`5` lớp, `0.0089ms`), xuất `Report/19_PoE2_Deep_Systems_Skills_Menus_And_30Min_Distillation.md`.
+- **Kết quả kiểm thử**: **16/16 Windows Agent PASS** + macOS Agent PASS (`0 FAILED`).
+- **Trạng thái**: `DONE` — Đã commit & push lên nhánh `feat/ai-game-agent-hybrid`.
+
+### 🕒 [2026-12-15 12:26] - PHIÊN AUTO CHƠI 5 PHÚT QUAY VIDEO MP4, BĂM CẢNH PYSCENEDETECT & HUẤN LUYỆN POE 2 STUDENT MLP (TASK-051)
+- **Mục tiêu**: Cài bộ công cụ băm video & phân tích ảnh tải từ Git vào `E:\Auto Game\Tools\`, chạy phiên auto chơi Path of Exile 2 kéo dài 5 phút có quay video MP4 + chụp ảnh màn hình + ghi quỹ đạo JSONL, băm video lấy phân tích cảnh/bản đồ và chưng cất kinh nghiệm mới.
+- **Hạng mục đã triển khai**:
+  - **Bộ công cụ tại `E:\Auto Game\Tools\`**: Clone `PySceneDetect` (`0.7.5-dev0`) & `ffmpeg-python` từ GitHub, cài `OpenCV 5.1.0` + `bin\ffmpeg.exe` trong `.venv` riêng, kèm `poe2_5min_recorder_runner.py` & `slice_and_analyze_video.py`.
+  - **Phiên chạy thật 5 phút (`302.06s`, Màn hình 1 `3840×2160`)**: **`0` lần chết**, **lên Level 2 (`Life 58→70`, `Mana 48→52`, `+1 SKILL POINT GAINED`)**, `103` chu kỳ, `18,769` sự kiện Win32 OS, `89` bước LiDAR, **`41` lần chủ động từ chối vật cản**, `14` giao tranh (`41` đòn đánh), ghi MP4 **`134.77 MB`** + `103` mẫu demo JSONL + 8 ảnh mốc.
+  - **Băm video & Phân tích cảnh/Bản đồ**: PySceneDetect tách **`28` chuyển cảnh / `24` clip MP4 / `24` keyframes / `61` mẫu 5s** (`61/61` walkable, `0` kẹt), ghép `scenes_contact_sheet.png` và `minimap_route_mosaic.png`.
+  - **3 bài học chưng cất mới (Playbook v1.2 + `perception.py`)**: Thêm cảm biến `detect_poe2_tab_overlay_open` (phát hiện bảng chữ vàng góc phải-trên khi `Tab` vô tình mở che mất Minimap góc ở `t=71s`), siết tỷ lệ ngang thanh máu quái PoE 2 `>= 2.1` (chặn bụi đỏ/lửa), loại trừ banner `SKILL POINT GAINED` khỏi loot.
+  - **Huấn luyện Local Student MLP**: Xuất **`apps/windows-agent/models/poe2_student_mlp.json`** (`val_accuracy = 90.48%`, `0.0102ms` CPU).
+  - **Báo cáo**: `Report/18_PoE2_5Min_Video_Slicing_Scene_Analysis_And_Distillation.md`.
+- **Kết quả kiểm thử**: **15/15 Windows Agent PASS** + macOS Agent PASS (`0 FAILED`).
+- **Trạng thái**: `DONE`.
+
+### 🕒 [2026-12-15 12:12] - CHƯNG CẤT BẢN ĐỒ, ẢI, QUÁI PATH OF EXILE 2 & ĐỘNG CƠ TRÁNH VẬT CẢN MINIMAP LIDAR 24 TIA (TASK-050)
+- **Mục tiêu**: Chụp ảnh bản đồ thật trên Path of Exile 2 (4K), nghiên cứu chi tiết bản đồ/ải/hệ quái vật Act 1–3, chưng cất kinh nghiệm thực chiến từ phiên cày 3 phút (`71` chu kỳ, XP `38% -> 95%`), và nâng cấp động cơ tránh đâm vào bụi rậm, tường đá, sông suối.
+- **Hạng mục đã triển khai**:
+  - **Báo cáo nghiên cứu & chưng cất**: `Report/17_PoE2_Map_Topology_Monster_Bestiary_And_Obstacle_Avoidance.md` (giải phẫu 4 lớp màu minimap PoE 2, tuyến tiến ải Act 1–3, dấu hiệu địa hình dẫn đường, hệ quái vật & Boss Act 1: Bloated Miller, Beira, Devourer, Count Geonor).
+  - **Hồ sơ & Playbook v1.1**: Tạo mới `apps/windows-agent/profiles/poe2_click_to_move.json` (tương thích thanh `Q W E R T`, tấn công Left-Click tránh giơ khiên nhầm Right-Click), cập nhật `apps/windows-agent/playbooks/poe2_campaign_wasd.json` (v1.1 thêm 5 bài học thực chiến) và đồng bộ `Backend/server/src/controllers/agentController.js`.
+  - **Động cơ Tránh Vật Cản & Sinh tồn (`models.py`, `perception.py`, `tactical_brain.py`)**:
+    - **Minimap LiDAR 24 Tia (`_compute_poe2_minimap_corridor`)**: Đọc viền tường/bụi rậm màu tím-xám + mép sông màu xanh cyan quanh dấu `X` cam của nhân vật, bắn 24 tia tìm tâm hành lang rộng nhất.
+    - **Playfield Walkability Filter (`is_playfield_point_walkable`)**: Loại bỏ điểm click rơi vào mặt sông bọt trắng hoặc bụi rậm/vách đá tối đen (`luma < 18`).
+    - **Cảm biến Chai Life Flask (`1`) Cạn (`_measure_poe2_life_flask`)**: Khi chai `1` < 12%, ngừng bấm `1` vô ích và ưu tiên dứt điểm quái nạp lại charges thay vì lăn vòng lặp.
+    - **Tự động Hồi sinh (`GameState.DEAD`)**: Nhận diện banner `YOU HAVE DIED` và tự click `RESURRECT AT CHECKPOINT`.
+- **Kết quả kiểm thử**: **14/14 Windows Agent PASS** (`0.144s`, thêm `test_14_poe2_minimap_lidar_walkability_empty_flask_and_resurrect`) + macOS Agent PASS (`0 FAILED`).
+- **Trạng thái**: `DONE`.
+
 ### 🕒 [2026-12-15 11:38] - NGHIÊN CỨU & CHƯNG CẤT TOÀN DIỆN PATH OF EXILE 2 VÀO SOURCE CODE (TASK-049)
 - **Mục tiêu**: Nghiên cứu đầy đủ cấu trúc ải/Acts, Endgame Atlas, hệ nhân vật & Ascendancy, bố cục màn hình HUD 16:9, điều khiển WASD/Flasks/Dodge Roll, cơ chế Boss & Town NPC của **Path of Exile 2**, sau đó chưng cất trực tiếp thành Playbook, Profile Windows/macOS và Logic vận hành cho AI Agent.
 - **Hạng mục đã triển khai**:

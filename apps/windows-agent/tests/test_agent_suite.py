@@ -489,6 +489,126 @@ class WindowsHybridAgentTests(unittest.TestCase):
         self.assertEqual(a_nav.action, "key_combo")
         self.assertEqual(a_nav.combo_keys, ["w", "d"])
 
+    def test_14_poe2_minimap_lidar_walkability_empty_flask_and_resurrect(self) -> None:
+        """Verify TASK-050: PoE 2 Click-to-Move profile, Minimap LiDAR wall/river avoidance, playfield walkability, empty flask, and death resurrect."""
+        prof = load_game_profile("poe2_click_to_move")
+        self.assertEqual(prof.genre, "POE2_ARPG")
+        self.assertEqual(prof.hotkeys["movement_mode"], "click")
+        self.assertGreater(prof.thresholds["resource_spender_min_pct"], 100.0)
+
+        # 1. Playfield walkability check: accept pebbled ground, reject pitch-black bush/cliff and foaming river water
+        arr_walk = np.full((720, 1280, 3), 58, dtype=np.uint8)  # walkable medium grey-brown riverbank dirt
+        ok_dirt, lbl_dirt = Tier1VisionPerception.is_playfield_point_walkable(arr_walk, 640, 360)
+        self.assertTrue(ok_dirt, lbl_dirt)
+
+        arr_bush = np.full((720, 1280, 3), 8, dtype=np.uint8)  # dark thicket / cliff wall
+        ok_bush, lbl_bush = Tier1VisionPerception.is_playfield_point_walkable(arr_bush, 640, 360)
+        self.assertFalse(ok_bush)
+        self.assertEqual(lbl_bush, "dark_bush_or_cliff")
+
+        arr_river = np.zeros((720, 1280, 3), dtype=np.uint8)
+        arr_river[:, :] = (120, 145, 175)  # foaming blue-white river rapids
+        ok_river, lbl_river = Tier1VisionPerception.is_playfield_point_walkable(arr_river, 640, 360)
+        self.assertFalse(ok_river)
+        self.assertEqual(lbl_river, "river_water")
+
+        # 2. Minimap 24-ray LiDAR test: box player on South, West & North with lavender walls + cyan river, leaving ONLY East open!
+        arr_mm = np.full((720, 1280, 3), 55, dtype=np.uint8)
+        # Keep minimap interior dark walkable space
+        mx1, my1, mx2, my2 = prof.minimap_roi.to_pixels(1280, 720)
+        arr_mm[my1:my2, mx1:mx2] = (14, 16, 20)
+        pcx, pcy = (mx1 + mx2) // 2, (my1 + my2) // 2
+        # Player orange 'X' marker at minimap center
+        arr_mm[pcy - 4:pcy + 5, pcx - 4:pcx + 5] = (235, 125, 25)
+        # Lavender wall blocking North and West; Cyan river blocking South (leaving East completely open!)
+        arr_mm[pcy - 22:pcy - 18, pcx - 40:pcx + 40] = (92, 90, 125)   # North wall
+        arr_mm[pcy - 22:pcy + 22, pcx - 24:pcx - 20] = (92, 90, 125)   # West wall
+        arr_mm[pcy + 18:pcy + 22, pcx - 40:pcx + 40] = (45, 120, 145)  # South cyan river
+        # Visible full red HP globe & blue Mana globe so it isn't flagged as modal/dead
+        arr_mm[610:705, 40:140] = (195, 28, 32)
+        arr_mm[610:705, 1140:1240] = (28, 72, 215)
+
+        perc = Tier1VisionPerception(prof)
+        tel_nav = perc.analyze(Image.fromarray(arr_mm, mode="RGB"), frame_index=0)
+        self.assertIsNotNone(tel_nav.minimap_heading)
+        vx, vy = tel_nav.minimap_heading
+        self.assertGreater(vx, 0.55, f"LiDAR should steer East into open corridor, got ({vx},{vy})")
+
+        # 3. Empty Life Flask ('1') intelligence: at 30% HP with life_flask_pct=0%, MUST NOT spam key '1' or dodge-loop, MUST attack with Left-Click!
+        brain = HybridTacticalBrain(prof, backend_url=None, enable_backend_vlm=False)
+        mob = DetectedTarget("enemy", x=710, y=360, label="drowned_zombie", distance_to_center=70.0)
+        act_empty = brain.decide(
+            HudTelemetry(
+                10, 1280, 720, hp_pct=30.0, resource_pct=100.0,
+                enemies=[mob], detected_state=GameState.COMBAT, life_flask_pct=0.0,
+            ),
+            now_s=30.0,
+        )
+        self.assertEqual(act_empty.action, "hold_attack")
+        self.assertEqual(act_empty.button, "left")
+
+        # 4. Death screen auto-resurrect at Checkpoint
+        act_dead = brain.decide(
+            HudTelemetry(
+                11, 1280, 720, hp_pct=0.0, resource_pct=100.0,
+                detected_state=GameState.DEAD, is_dead=True,
+            ),
+            now_s=35.0,
+        )
+        self.assertEqual(act_dead.action, "move_click")
+        self.assertEqual(act_dead.state, GameState.DEAD.value)
+        self.assertAlmostEqual(act_dead.x / 1280.0, 0.515, delta=0.02)
+        self.assertAlmostEqual(act_dead.y / 720.0, 0.745, delta=0.02)
+
+    def test_15_poe2_tab_overlay_guard_and_distilled_student_model(self) -> None:
+        """Verify TASK-051: Top-right gold Zone Info Tab-overlay detector + freshly distilled PoE 2 Student MLP (<1ms)."""
+        # 1. Corner minimap clean dark background -> Tab overlay is NOT open
+        arr_corner = np.full((720, 1280, 3), 18, dtype=np.uint8)
+        self.assertFalse(Tier1VisionPerception.detect_poe2_tab_overlay_open(arr_corner))
+
+        # 2. Gold stacked Zone Info text lines in top-right -> Tab overlay IS detected!
+        arr_tab = np.full((720, 1280, 3), 18, dtype=np.uint8)
+        for row_y in range(25, 115, 6):
+            arr_tab[row_y:row_y + 2, 1120:1260] = (195, 140, 42)
+        self.assertTrue(Tier1VisionPerception.detect_poe2_tab_overlay_open(arr_tab))
+
+        # 3. Verify distilled PoE 2 Student MLP model loads cleanly and runs sub-millisecond inference
+        model_path = Path(__file__).resolve().parent.parent / "models" / "poe2_student_mlp.json"
+        self.assertTrue(model_path.is_file(), f"Missing distilled PoE 2 Student model: {model_path}")
+        student = DistilledStudentPolicy.load(model_path)
+        self.assertTrue(student.is_trained)
+        tel_nav = HudTelemetry(1, 1280, 720, hp_pct=94.0, resource_pct=100.0, minimap_heading=(0.85, -0.35), detected_state=GameState.NAVIGATION)
+        cls_name, conf, _ = student.predict(tel_nav)
+        self.assertIn(cls_name, ("nav_minimap", "nav_patrol", "combat_generator_l"))
+        self.assertGreater(conf, 0.4)
+
+    def test_16_watchdog_keep_awake_heartbeat_stall_and_stop_flag(self) -> None:
+        """Verify TASK-052: KeepAwakeGuard, atomic heartbeat, stall detection, and user stop-flag termination."""
+        import time
+        from nextai_agent.watchdog import AgentWatchdog, KeepAwakeGuard, read_heartbeat, write_heartbeat
+
+        with tempfile.TemporaryDirectory() as td:
+            hb_path = Path(td) / "heartbeat.json"
+            stop_path = Path(td) / "STOP_WATCHDOG.flag"
+
+            with KeepAwakeGuard(enabled=True) as guard:
+                self.assertIsInstance(guard.active, bool)
+
+            wd = AgentWatchdog(hb_path, stop_path, stall_timeout_s=10.0, poll_interval_s=0.2)
+            self.assertIsNone(wd.should_stop())
+
+            # Fresh heartbeat is NOT stalled; old heartbeat IS stalled
+            write_heartbeat(hb_path, {"status": "running", "cycle": 7})
+            loaded = read_heartbeat(hb_path)
+            self.assertIsNotNone(loaded)
+            self.assertEqual(loaded["cycle"], 7)
+            self.assertFalse(wd.is_heartbeat_stalled(started_epoch=time.time()))
+            self.assertTrue(wd.is_heartbeat_stalled(started_epoch=time.time() - 60.0, now_epoch=time.time() + 25.0))
+
+            # Stop-flag file halts watchdog cleanly
+            stop_path.write_text("user_stop", encoding="utf-8")
+            self.assertEqual(wd.should_stop(), "STOP_FLAG_FILE")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
