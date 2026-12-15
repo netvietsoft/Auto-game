@@ -771,6 +771,29 @@ class WindowsHybridAgentTests(unittest.TestCase):
         self.assertLess(vx, -0.2, f"Expected NW bridge heading (vx < -0.2), got ({vx}, {vy})")
         self.assertLess(vy, -0.2, f"Expected NW bridge heading (vy < -0.2), got ({vx}, {vy})")
 
+    def test_22_poe2_incoming_threat_ignores_river_waterfall_and_locks_boss_on_ground(self) -> None:
+        """Verify animated blue-white river rapids NEVER fool detect_incoming_threat_direction() away from a real Boss on the left!
+        Xác minh thác nước suối bọt trắng chảy liên tục bên phải không bao giờ kéo lệch hướng khóa Boss đứng trên đất bên trái.
+        """
+        prof = load_game_profile("poe2_click_to_move")
+        perc = Tier1VisionPerception(prof)
+
+        f0 = np.full((720, 1280, 3), 42, dtype=np.uint8)
+        f0[610:705, 40:140] = (195, 28, 32)
+        f0[610:705, 1140:1240] = (28, 72, 215)
+        # River rapids on lower-right side
+        f0[320:520, 720:980] = (120, 145, 175)
+        perc.analyze(Image.fromarray(f0, mode="RGB"), frame_index=0)
+
+        # Frame 1: Violent animated white-blue river water shimmer on RIGHT + real Boss swinging on LEFT (x=480..540, y=300..360)!
+        f1 = f0.copy()
+        f1[320:520, 720:980] = (165, 195, 225)   # Intense blue-white waterfall wave on RIGHT (MUST be ignored!)
+        f1[300:360, 480:540] = (185, 60, 50)     # Real Boss crimson swing on LEFT walkable ground!
+        tel1 = perc.analyze(Image.fromarray(f1, mode="RGB"), frame_index=1)
+        self.assertIsNotNone(tel1.incoming_threat)
+        ax, ay, _ = tel1.incoming_threat
+        self.assertLess(ax, 640, f"Threat lock MUST aim LEFT at Boss, NOT right into river rapids! Got ({ax},{ay})")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

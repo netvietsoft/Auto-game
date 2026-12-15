@@ -915,11 +915,14 @@ class Tier1VisionPerception:
         diff = np.abs(small - prev).mean(axis=2)  # [180, 320] frame-to-frame motion/hit burst
         # High-energy combat effects: blood splatter flashes, impact sparks, glowing projectiles/AoE rings
         r_ch, g_ch, b_ch = small[:, :, 0], small[:, :, 1], small[:, :, 2]
+        # Mask out foaming blue-white river rapids / waterfalls that constantly animate at 60 FPS
+        # Loại bỏ hoàn toàn nhiễu chuyển động của thác nước / sông bọt trắng xanh để không bao giờ kéo lệch chuột chém xuống nước!
+        river_water_mask = (b_ch > 108) & ((b_ch - r_ch) > 10)
         hit_fx = (
             ((r_ch > 155) & ((r_ch - np.maximum(g_ch, b_ch)) > 65))  # crimson blood/slash flash
             | ((r_ch > 210) & (g_ch > 185) & (b_ch > 140))            # bright impact spark / spell projectile
         )
-        energy_map = diff + np.where(hit_fx & (diff > 10.0), 22.0, 0.0)
+        energy_map = np.where(river_water_mask, 0.0, diff + np.where(hit_fx & (diff > 10.0), 22.0, 0.0))
 
         # Evaluate annular close-to-mid combat ring around player center (cx=160, cy=85)
         cx, cy = sw * 0.5, sh * 0.47
