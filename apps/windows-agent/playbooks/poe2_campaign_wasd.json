@@ -1,6 +1,6 @@
 {
   "profile_id": "poe2_campaign_wasd",
-  "version": "1.16",
+  "version": "1.17",
   "game": "Path of Exile 2",
   "distilled_from": "PoE 2 Research (TASK-049..053) + Real-Time 8-Sector Incoming Threat & Ground-Crawler Hyper-Reflex Engine (TASK-054)",
   "verified_rules": [
@@ -210,6 +210,62 @@
     }
   ],
   "stage_tactics": [
+    {
+      "lesson_id": "poe2_059_grel_quest",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "grelwood",
+        "quest"
+      ],
+      "summary": "Sau khi vào The Grelwood, nhiệm vụ Secrets in the Dark yêu cầu tìm bằng chứng về hoạt động của Bá tước. Khu vực có quái cấp 4 và checkpoint ngay lối vào từ Clearfell.",
+      "recommended_action": "Đọc lại mục tiêu sau khi tải bản đồ. Khi cần về trại, kiểm tra đã an toàn rồi mở cổng, xác nhận chữ Clearfell Encampment. Sau khi đến Well, tìm lại cổng xanh ghi The Grelwood vì nhãn đã dịch theo camera.",
+      "evidence_frames": 6,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T11:47:17Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "ForestNew.jpg",
+        "NewMap.jpg",
+        "ForestPort.jpg",
+        "TownGrel.jpg",
+        "AfterWellG.jpg",
+        "ReturnG.jpg"
+      ]
+    },
+    {
+      "lesson_id": "poe2_059_clearfell_two_bridges",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "clearfell",
+        "quest"
+      ],
+      "summary": "Hai cầu gỗ trong lượt Clearfell này dẫn về hai nhánh khác nhau. Qua cầu ở phía nam đến trại Court Guard và đi xuống nữa sẽ về Clearfell Encampment. Từ checkpoint cạnh Waypoint ở cửa Mud Burrow, đi dọc vách lên đông bắc rồi rẽ phải qua cầu phía bắc.",
+      "recommended_action": "Dùng checkpoint để quay lại Waypoint khi đi nhầm về trại. Qua cầu phía bắc, dò viền chưa mở về phía đông. Tìm biểu tượng cửa màu cam kèm tên The Grelwood, kiểm tra nhãn trên lối đi trước khi nhấn. Bản đồ có thể thay đổi theo lượt.",
+      "evidence_frames": 12,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T11:47:17Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "southCamp.jpg",
+        "SouthCP.jpg",
+        "NorthCP.jpg",
+        "North2.jpg",
+        "RoadN1.jpg",
+        "RoadN2.jpg",
+        "across07.jpg",
+        "across08.jpg",
+        "grelSurvey.jpg",
+        "wood07/exitcheck.jpg",
+        "GateTree.jpg",
+        "ForestNew.jpg"
+      ]
+    },
     {
       "lesson_id": "poe2_059_explore_edge",
       "kind": "stage_tactic",
@@ -707,6 +763,29 @@
     }
   },
   "errors_to_avoid": [
+    {
+      "lesson_id": "poe2_059_beira_gate",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "clearfell",
+        "combat"
+      ],
+      "summary": "Ở phía đông cầu phía bắc có checkpoint gần Beira of the Rotten Pack. Thanh boss có thể hiện khi chưa thấy rõ thân quái. Đi xa khỏi checkpoint đó về đông bắc mới gặp checkpoint sát cửa The Grelwood.",
+      "recommended_action": "Phân biệt hai checkpoint bằng biểu tượng cửa và chữ The Grelwood. Không kết luận đã hạ Beira khi thanh boss mất. Khi đánh theo nhóm, ưu tiên R vào điểm tụ của các thanh máu nhỏ rồi lùi để tránh bị vây.",
+      "evidence_frames": 4,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T11:47:17Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "BeiraCP.jpg",
+        "Beira35.jpg",
+        "grel18.jpg",
+        "wood07/exitcheck.jpg"
+      ]
+    },
     {
       "lesson_id": "poe2_059_burn_roll",
       "kind": "error_to_avoid",
