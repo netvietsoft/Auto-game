@@ -1,6 +1,6 @@
 {
   "profile_id": "poe2_campaign_wasd",
-  "version": "1.7",
+  "version": "1.8",
   "game": "Path of Exile 2",
   "distilled_from": "PoE 2 Research (TASK-049..053) + Real-Time 8-Sector Incoming Threat & Ground-Crawler Hyper-Reflex Engine (TASK-054)",
   "verified_rules": [
@@ -210,6 +210,29 @@
     }
   ],
   "stage_tactics": [
+    {
+      "lesson_id": "poe2_059_anvil_strike",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "combat",
+        "mud_burrow"
+      ],
+      "summary": "Mô tả Molten Forge yêu cầu đòn Strike trúng đe. Đe rơi sau 1 giây, bán kính 2,4 m, hồi 6 giây. Rolling Slam là đòn Slam hai nhịp lao tới.",
+      "recommended_action": "Đặt E ở chỗ quái sẽ tới. Đợi đe rơi rồi dùng Mace Strike chuột trái đánh vào đe để tạo sóng. Dùng W riêng theo hướng cụm quái nếu còn lối thoát. Mỗi chiêu W và E ở cấp đã xem tốn 14 mana.",
+      "evidence_frames": 4,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T09:45:04Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "forge-cut.jpg",
+        "E.jpg",
+        "W.jpg",
+        "slam.jpg"
+      ]
+    },
     {
       "lesson_id": "poe2_059_recovery_route",
       "kind": "stage_tactic",

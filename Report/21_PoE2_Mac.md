@@ -32,7 +32,7 @@ Phiên live của AutoGame đã tự ghi khi đóng vòng lặp. Tránh nhập l
 
 ## Kiểm tra
 
-Ruff và mypy kiểm tra sáu tệp Python. Có 42 kiểm thử Windows và 17 kiểm thử macOS đạt. Hai kiểm thử phát lại Diablo IV thiếu bộ ảnh mẫu. Đã phát lại ngoại tuyến các trạng thái máu thấp, tử vong, màn tải, tạm dừng và túi đồ. Phiên dùng Skydive cần được ghi riêng khi thực sự chạy.
+Ruff và mypy kiểm tra sáu tệp Python. Có 42 kiểm thử Windows và 19 kiểm thử macOS đạt. Hai kiểm thử phát lại Diablo IV thiếu bộ ảnh mẫu. Đã phát lại ngoại tuyến các trạng thái máu thấp, tử vong, màn tải, tạm dừng và túi đồ. Đã kiểm tra lại bản tóm tắt sau khi nhập riêng lượt Skydive.
 
 ## Lỗi khởi chạy bộ điều khiển ngoài trên Mac
 
@@ -40,3 +40,10 @@ Ruff và mypy kiểm tra sáu tệp Python. Có 42 kiểm thử Windows và 17 k
 - Kiểm tra phần quyền và thông báo hạn mức của Skydive trước khi giao việc. Có thể mở ứng dụng từ ChatGPT. Giữ nguyên ứng dụng bên trong gói ChatGPT khi thêm biểu tượng vào Cài đặt hệ thống.
 - Đã thấy văn bản trong ô Skydive dù tiêu điểm bàn phím thuộc game. Khi còn bản nháp, không bấm Return vào cửa sổ game. Xác nhận lệnh đã được nhận và có hành động trong game trước khi tính thời gian. Chỉ di chuyển chuột hay tự đứng yên ở checkpoint cũng chưa chứng minh Skydive đã chơi.
 - Bỏ các mẫu khi chờ thiết lập và tạm dừng khỏi số liệu phiên. Không ghi lỗi kẹt đường cho các mẫu này. Tránh chạy thêm bộ điều khiển khác trong lúc chờ Skydive.
+
+## Skydive ngày 17/12/2026 từ 16 giờ 16 phút 30 đến 16 giờ 46 phút 30
+
+- Đã quan sát lệnh được nhận, nhân vật di chuyển và tự hồi sinh. Bộ đo bắt đầu sau khoảng 27 giây. Trong 1.179 mẫu, có 283 mẫu giao tranh, 54 mẫu giao tranh ít máu và 15 mẫu có dấu hiệu kẹt. Bộ đo phát hiện 11 lần chuyển sang màn hình chết và một lần có thể hồi sinh chưa được xác nhận.
+- Tại Mud Burrow, Flesh Larva và Mud Simulacrum gây áp lực cả quanh checkpoint. Đã có cảnh báo Out of Flasks. Khi quay ra Clearfell, cửa hang và checkpoint ở gần Waypoint trên bản đồ lần này. Đã về trại rồi ra Clearfell khi máu và bình được nạp lại. Chưa xác minh hạ Devourer hay nhặt món cụ thể.
+- Mô tả Molten Forge yêu cầu Strike vào đe. Đã gửi chỉ dẫn sửa cho Skydive, chờ đe rơi một giây rồi đánh Mace Strike vào đe. Dùng Rolling Slam theo hướng nhóm quái. Chưa xác minh hiệu quả bằng sát thương. Earthquake cấp 1 cần chùy, tốn 8 mana, bán kính 1,8 m, có vùng làm chậm rồi nổ sau 4 giây. Chưa thử khắc ngọc.
+- Nhật ký tách theo từng khoảng theo dõi không chồng nhau. Trường `sessions` đếm số lượt nhập nhật ký. Phân biệt số mẫu giao tranh, máu thấp và kẹt với số lần tử vong. Tách riêng hồi sinh suy đoán.
