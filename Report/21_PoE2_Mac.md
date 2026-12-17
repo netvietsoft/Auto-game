@@ -80,3 +80,10 @@ Ruff và mypy kiểm tra sáu tệp Python. Có 42 kiểm thử Windows và 19 k
 
 - Cửa sổ chuyển sang nền tiêu đề tối khi chơi. Cùng một ảnh gần đầy máu, bộ đọc cũ báo 64,3%, sau khi sửa báo 95,9%. Không nhập 56 mẫu ở đoạn phát hiện lỗi vì hiệu chuẩn sai. Phát lại ảnh thật với hai giao diện, kiểm tra thanh mục tiêu và kiểm tra vạch máu nhỏ trong trận. Khi chỉ có thanh trên cùng vẫn cần xác minh thân quái trước khi đánh.
 - Đã bổ sung ghi chú nhiệm vụ vào phần đọc trước khi bắt đầu. Kiểm thử có 65 ca đạt, hai ca bỏ qua do thiếu dữ liệu Diablo IV. Ruff và mypy đạt trên sáu tệp Python.
+
+## Cách tìm lại ngã rẽ và nhận quái bị che trong Mud Burrow
+
+- Đoạn từ 17 giờ 31 đến 17 giờ 35 có 218 mẫu, một lần chết và hồi sinh. Nhân vật có lúc đi qua đi lại gần Straw Sandals, ra tận lối Clearfell rồi quay về. Nhiều bước di chuyển vẫn có thể là đi lặp. Đoạn tiếp theo từ 17 giờ 36 đến 17 giờ 40 có 267 mẫu, 358 lệnh đi và không thấy màn hình chết. Đã mở được nhánh tây nam qua checkpoint khác. Chưa xác nhận đã nhặt đôi dép.
+- Bộ nhận diện so khung bản đồ nhỏ với mốc trong cùng hang bằng tương quan pha. Nạp ảnh RGB 960 × 568 đã chuẩn hóa vào `poe2_map_signature`. Dùng `match_poe2_map(reference, current)` để nhận độ khớp và độ dời nhân vật tính theo pixel bản đồ, chiều dương sang phải và xuống dưới. Ngưỡng thử nghiệm 0,125 và kiểm tra đỉnh thứ hai giúp bỏ kết quả yếu hoặc mơ hồ. Nếu trả về `None`, phải tìm mốc khác. Không dùng một vị trí tuyệt đối cho nhiều lần tạo hang. Không đưa ảnh hay các mốc của riêng phiên này vào Git.
+- Có hai ảnh Wretched Rattler ở vách. Trước khi sửa, điểm ước lượng thân nằm ở (582, 267) và (590, 268), độ sáng trung bình quanh đó khoảng 5 trên 255. Sau khi sửa, phát lại cả hai đều không nhắm vào vùng đen. Vẫn giữ đủ ba mục tiêu trên ảnh trận Forest Outpost và hai mục tiêu trên ảnh đường hầm hẹp. Kiểm tra này chỉ loại vùng đen phẳng, không chứng minh mọi đường đánh đều thông.
+- Đã chạy 42 kiểm thử Windows và 27 kiểm thử Mac. Có 67 ca đạt, hai ca thiếu dữ liệu Diablo IV. Ruff và mypy đạt.

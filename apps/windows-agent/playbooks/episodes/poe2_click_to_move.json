@@ -1,29 +1,29 @@
 {
   "profile_id": "poe2_click_to_move",
-  "sessions": 9,
+  "sessions": 11,
   "totals": {
-    "frames": 3647,
-    "combat": 1294,
-    "low_hp": 134,
-    "stuck": 15,
-    "deaths": 17,
+    "frames": 4132,
+    "combat": 1383,
+    "low_hp": 140,
+    "stuck": 21,
+    "deaths": 18,
     "possible_respawns": 1
   },
   "verified_rules": [],
   "stage_tactics": [],
   "errors_to_avoid": [
     {
-      "lesson_id": "poe2_episode_stuck",
+      "lesson_id": "poe2_episode_deaths",
       "kind": "error_to_avoid",
       "stage_tags": [
-        "navigation"
+        "dead"
       ],
-      "summary": "Chuyển động thấp khi dò đường.",
-      "recommended_action": "Dừng lặp hướng cũ, đối chiếu vật cản và nhánh chưa khám phá trên bản đồ.",
-      "evidence_frames": 15,
+      "summary": "Đã gặp màn hình tử vong.",
+      "recommended_action": "Chỉ hồi sinh khi thấy nút checkpoint. Đợi tải xong rồi kiểm tra lại máu.",
+      "evidence_frames": 18,
       "source": "episode_reflection",
       "verified": true,
-      "created_at": "2026-12-17T09:46:34Z"
+      "created_at": "2026-12-17T10:35:37Z"
     },
     {
       "lesson_id": "poe2_episode_low_hp",
@@ -33,32 +33,32 @@
       ],
       "summary": "Máu xuống thấp khi giao tranh.",
       "recommended_action": "Kiểm tra bình máu phím 1 và né bằng Space khi gặp đòn mạnh.",
-      "evidence_frames": 134,
+      "evidence_frames": 140,
       "source": "episode_reflection",
       "verified": true,
-      "created_at": "2026-12-17T10:31:54Z"
+      "created_at": "2026-12-17T10:40:58Z"
     },
     {
-      "lesson_id": "poe2_episode_deaths",
+      "lesson_id": "poe2_episode_stuck",
       "kind": "error_to_avoid",
       "stage_tags": [
-        "dead"
+        "navigation"
       ],
-      "summary": "Đã gặp màn hình tử vong.",
-      "recommended_action": "Chỉ hồi sinh khi thấy nút checkpoint. Đợi tải xong rồi kiểm tra lại máu.",
-      "evidence_frames": 17,
+      "summary": "Chuyển động thấp khi dò đường.",
+      "recommended_action": "Dừng lặp hướng cũ, đối chiếu vật cản và nhánh chưa khám phá trên bản đồ.",
+      "evidence_frames": 21,
       "source": "episode_reflection",
       "verified": true,
-      "created_at": "2026-12-17T10:31:54Z"
+      "created_at": "2026-12-17T10:40:58Z"
     }
   ],
   "candidates": [],
   "last_session": {
-    "frames": 362,
-    "combat": 305,
-    "low_hp": 61,
-    "stuck": 0,
-    "deaths": 2,
+    "frames": 267,
+    "combat": 53,
+    "low_hp": 1,
+    "stuck": 3,
+    "deaths": 0,
     "possible_respawns": 0
   }
 }

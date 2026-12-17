@@ -128,6 +128,35 @@ class SessionTests(unittest.TestCase):
         self.assertFalse(tel.enemies)
         self.assertEqual(tel.detected_state, GameState.COMBAT)
 
+    def test_map_displacement_rejects_weak_evidence(self):
+        """Test both move directions. Kiểm tra dấu độ lệch và bản đồ không khớp."""
+        a = np.zeros((568, 960, 3), dtype=np.uint8)
+        b = np.zeros_like(a)
+        rng = np.random.default_rng(81)
+        pattern = rng.integers(25, 80, (28, 44, 3), dtype=np.uint8)
+        a[68:96, 870:914] = pattern
+        b[80:108, 841:885] = pattern
+        b[0:28] = 240
+        signature = Tier1VisionPerception.poe2_map_signature
+        register = Tier1VisionPerception.match_poe2_map
+        left, right = signature(a), signature(b)
+        self.assertEqual(register(left, right)[1:], (29, -12))
+        self.assertEqual(register(right, left)[1:], (-29, 12))
+        self.assertIsNone(register(left, signature(np.zeros_like(b))))
+        b[40:162, 822:956] = rng.integers(0, 80, (122, 134, 3), dtype=np.uint8)
+        self.assertIsNone(register(left, signature(b)))
+        with self.assertRaises(ValueError):
+            signature(a[28:])
+
+    def test_black_wall_below_enemy_bar(self):
+        """Ignore hidden bodies, retain visible neighbours. Loại quái khuất, giữ quái cạnh bên."""
+        frame = np.full((568, 960, 3), 23, dtype=np.uint8)
+        frame[235:237, 567:593] = frame[235:237, 447:473] = (88, 23, 22)
+        frame[249:290, 557:612] = (5, 4, 6)
+        for scale in (1, 2):
+            targets = Tier1VisionPerception._window_enemy_bars(frame.repeat(scale, 0).repeat(scale, 1))
+            self.assertEqual([(e.x, e.y) for e in targets], [(460*scale, 267*scale)])
+
     def test_dark_title_keeps_life_and_target_calibration(self):
         """A theme change must not hide targets. Giữ số đo khi Mac tự đổi giao diện."""
         arr = np.full((568, 960, 3), 23, dtype=np.uint8)
@@ -194,7 +223,7 @@ class SessionTests(unittest.TestCase):
         notes = "\n".join(briefing(book, self.pid))
         for tip in ("Q chỉ đi", "W Rolling Slam", "Miller", "Mud Burrow", "Mana Flask", "Control + Space", "Out of Flasks",
                     "Mud Simulacrum", "Travel to Mud Burrow", "R Earthquake", "Well", "Scroll of Wisdom",
-                    "Varric", "Forest Outpost"):
+                    "Varric", "Forest Outpost", "Wretched Rattler", "Straw Sandals"):
             self.assertIn(tip, notes)
         for key in ("WASD", "W/A/S/D", "Q/E/R/T", "Rolling Slam (Q)"):
             self.assertNotIn(key, notes)

@@ -1,6 +1,6 @@
 {
   "profile_id": "poe2_campaign_wasd",
-  "version": "1.12",
+  "version": "1.13",
   "game": "Path of Exile 2",
   "distilled_from": "PoE 2 Research (TASK-049..053) + Real-Time 8-Sector Incoming Threat & Ground-Crawler Hyper-Reflex Engine (TASK-054)",
   "verified_rules": [
@@ -210,6 +210,29 @@
     }
   ],
   "stage_tactics": [
+    {
+      "lesson_id": "poe2_059_mud_turn",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "mud_burrow",
+        "cave"
+      ],
+      "summary": "Ở phiên hang này, nhánh có Straw Sandals gần checkpoint cụt phía bắc. Lùi về ngã ba, rẽ trái rồi vòng xuống đã mở thêm checkpoint và khu Supplies.",
+      "recommended_action": "Đối chiếu hình bản đồ với mốc cũ. Khi khớp yếu hoặc nhiều đỉnh gần bằng nhau, bỏ tọa độ cũ. Nếu quay lại cùng cụm phòng, xét lối chưa mở. Không áp tuyến cũ khi game tạo hang mới.",
+      "evidence_frames": 4,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T10:41:30Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "farm07/scrollAfter.jpg",
+        "path804.jpg",
+        "path805.jpg",
+        "path814.jpg"
+      ]
+    },
     {
       "lesson_id": "poe2_059_outpost_deploy",
       "kind": "stage_tactic",
@@ -561,6 +584,29 @@
     }
   },
   "errors_to_avoid": [
+    {
+      "lesson_id": "poe2_059_mud_obstacle",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "mud_burrow",
+        "cave"
+      ],
+      "summary": "Thanh máu Wretched Rattler hiện trên vùng thân đen trơn khi quái bị vách che. Đã ghi nhận nhiều lệnh đánh về cùng một chỗ.",
+      "recommended_action": "Không chọn vùng thân bị che đen trơn. Lấy lại vị trí sau khi vòng qua vách. Không dùng thanh trên cùng làm tọa độ.",
+      "evidence_frames": 4,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T10:41:30Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "path807.jpg",
+        "path808.jpg",
+        "path809.jpg",
+        "path810.jpg"
+      ]
+    },
     {
       "lesson_id": "poe2_059_wood_embers",
       "kind": "error_to_avoid",

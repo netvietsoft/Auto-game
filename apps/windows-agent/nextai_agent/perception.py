@@ -465,6 +465,38 @@ class Tier1VisionPerception:
         return False, GameState.NAVIGATION
 
     @staticmethod
+    def poe2_map_signature(frame: np.ndarray) -> np.ndarray:
+        """Fingerprint the small map only on a normalized Mac viewport.
+        Chỉ lấy bản đồ nhỏ từ khung Mac đã chuẩn hóa, bỏ dấu nhân vật ở giữa.
+        """
+        if frame.shape != (568, 960, 3):
+            raise ValueError("Expected a normalized 960 x 568 RGB window")
+        tile = frame[40:162, 822:956, 1:3].mean(axis=2)
+        lines = np.clip((tile - 25) / 55, 0, 1)
+        lines[56:65, 63:72] = 0
+        # Pad both axes to avoid wrapping one end of the map onto the other.
+        # Đệm cả hai trục để không nhầm lối bên trái với lối bên phải.
+        return np.fft.rfft2(lines, s=(256, 288), axes=(0, 1))
+
+    @staticmethod
+    def match_poe2_map(reference: np.ndarray, current: np.ndarray) -> Optional[Tuple[float, int, int]]:
+        """Return the peak and player offset in map pixels, or abstain on a weak match.
+        Trả về độ khớp và độ lệch nhân vật, bỏ kết quả yếu hoặc có hai đỉnh tương đương.
+        """
+        if reference.shape != (256, 145) or current.shape != reference.shape:
+            raise ValueError("Expected two PoE 2 map signatures")
+        product = reference * current.conjugate()
+        votes = np.fft.irfft2(product / (np.abs(product) + 1.5))
+        iy, ix = np.unravel_index(np.argmax(votes), votes.shape)
+        strength = float(votes[iy, ix])
+        if not math.isfinite(strength) or strength < .125:
+            return None
+        votes[iy, ix] = 0
+        if votes.max() > strength * .87:
+            return None
+        return round(strength, 3), int((ix + 144) % 288 - 144), int((iy + 128) % 256 - 128)
+
+    @staticmethod
     def _window_enemy_bars(arr: np.ndarray) -> List[DetectedTarget]:
         """Find narrow overhead bars without splitting across grid cells.
         Tìm vạch máu mảnh kể cả khi vạch cắt qua hai ô của lưới.
@@ -491,7 +523,7 @@ class Tier1VisionPerception:
                 # Bars have a narrow vertical peak on both edges. Loại cạnh gỗ sáng có màu đỏ tăng dần.
                 peak = r[y:y+2, start:end].mean(axis=1).max()
                 border = max(r[y-rim, start:end].mean(), r[y+rim, start:end].mean())
-                shoulder = max(r[y-1, start:end].mean(), r[y+min(3, rim), start:end].mean())
+                shoulder = max(r[y-1, start:end].mean(), r[y+min(round(3 * scale), rim), start:end].mean())
                 if (peak - shoulder < 18 or peak - border < 21 or red[y-rim:y+rim+1, start:end].mean() > 0.55
                         or r[y, start:end].std() > 17
                         or min(r[y-rim, start:end].mean(), r[y+rim, start:end].mean()) > 51):
@@ -501,6 +533,12 @@ class Tier1VisionPerception:
                 if x > w * 0.73 and top < h * 0.49:
                     continue
                 body = top + round(32 * scale)
+                # A health bar can float over the black cutaway of a cave.
+                # Không nhắm xuống phần vách đen trơn bên dưới thanh máu.
+                half = max(2, round(8 * scale))
+                patch = arr[body-half:body+half, x-half:x+half]
+                if not patch.size or (patch.mean() < 9 and patch.std() < 3):
+                    continue
                 if any(abs(t.x - x) < 8 * scale and abs(t.y - body) < 7 * scale for t in found):
                     continue
                 found.append(DetectedTarget(

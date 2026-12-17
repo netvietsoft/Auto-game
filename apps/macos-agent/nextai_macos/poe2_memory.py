@@ -24,7 +24,7 @@ def briefing(store: StagePlaybookStore, profile_id: str) -> List[str]:
                          or item.get("lesson_id") in common
                          or str(item.get("lesson_id", "")).startswith("poe2_episode_")]
     lines: List[str] = []
-    for stage in ("session_start", "combat", "navigation", "dead", "loot", "quest"):
+    for stage in ("session_start", "combat", "navigation", "dead", "loot", "quest", "cave"):
         ctx = store.retrieve_stage_context(profile_id, stage, max_errors=6, snapshot=book)
         for text in ctx["errors_to_avoid"] + ctx["best_practices"]:
             if text not in lines:
