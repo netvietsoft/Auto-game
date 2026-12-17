@@ -176,8 +176,14 @@ class Tier1VisionPerception:
         # 5. Enemy healthbars (boss top bar + playfield red health bars on strided view, scaled back to native coords!)
         # Quét thanh máu đỏ của boss và quái vật trên chiến trường (nhân lại về tọa độ gốc)
         enemies: List[DetectedTarget] = []
+        window_target = False
         if not is_loading and not is_modal_open and not is_dead:
-            enemies = self._detect_enemies(arr_pf)
+            if hud is not arr_pf and self.profile.profile_id == "poe2_click_to_move":
+                # Active target UI indicates combat only. Thanh trên chỉ báo giao tranh.
+                enemies = self._window_enemy_bars(arr_pf)
+                window_target = self._active_target_bar(arr_pf)
+            else:
+                enemies = self._detect_enemies(arr_pf)
             if pf_stride > 1 and enemies:
                 for e in enemies:
                     e.x = min(w - 1, int(round(e.x * pf_stride)))
@@ -286,7 +292,7 @@ class Tier1VisionPerception:
             state = GameState.DEAD
         elif is_modal_open or pause_menu_open or checkpoints_modal_open:
             state = modal_state if is_modal_open else GameState.INVENTORY
-        elif enemies:
+        elif enemies or window_target:
             state = GameState.COMBAT
         elif loot_items:
             state = GameState.LOOT
@@ -353,6 +359,7 @@ class Tier1VisionPerception:
                 "profile_id": self.profile.profile_id,
                 "frame_size": [w, h],
                 "playfield_stride": pf_stride,
+                "active_target_visible": window_target,
                 "viewport_crop": [vp_roi.x1, vp_roi.y1, vp_roi.x2, vp_roi.y2],
                 "minimap_roi": [mm_roi.x1, mm_roi.y1, mm_roi.x2, mm_roi.y2],
                 "coordinate_system": COORD_PLAYFIELD,
@@ -455,26 +462,62 @@ class Tier1VisionPerception:
             return True, GameState.INVENTORY
         return False, GameState.NAVIGATION
 
-    def _detect_enemies(self, arr: np.ndarray) -> List[DetectedTarget]:
-        """Detect crimson enemy healthbars in playfield + top-center boss/target bar.
-        Quét thanh máu đỏ của quái vật trên bản đồ và thanh máu mục tiêu ở giữa trên màn hình.
+    @staticmethod
+    def _window_enemy_bars(arr: np.ndarray) -> List[DetectedTarget]:
+        """Find narrow overhead bars without splitting across grid cells.
+        Tìm vạch máu mảnh kể cả khi vạch cắt qua hai ô của lưới.
         """
+        h, w = arr.shape[:2]
+        scale = w / 960
+        x0, y0 = round(w * 0.17), round(h * 0.145)
+        region = arr[y0:round(h * 0.736), x0:round(w * 0.815)]
+        r, g, b = region.astype(np.int16).transpose(2, 0, 1)
+        red = (r > 65) & (r - g > 31) & (3 * r > 5 * g) & (5 * r > 8 * b)
+        minimum, maximum = max(8, round(11 * scale)), round(42 * scale)
+        rim = max(3, round(4 * scale))
+        found: List[DetectedTarget] = []
+        for y in np.flatnonzero(red.sum(axis=1) >= minimum):
+            if y < rim or y + rim >= len(red):
+                continue
+            edges = np.diff(np.pad(red[y].astype(np.int8), 1))
+            for start, end in zip(np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)):
+                length = int(end - start)
+                if not minimum <= length <= maximum:
+                    continue
+                # Exclude fire, minimap, quest text and bulky red effects.
+                # Loại lửa, bản đồ nhỏ, chữ nhiệm vụ và mảng đỏ dày.
+                if (red[y-rim:y+rim+1, start:end].mean() > 0.55
+                        or r[y, start:end].std() > 17
+                        or min(r[y-rim, start:end].mean(), r[y+rim, start:end].mean()) > 51):
+                    continue
+                x = int(x0 + start + max(round(13 * scale), length // 2))
+                top = int(y0 + y)
+                if x > w * 0.73 and top < h * 0.49:
+                    continue
+                body = top + round(32 * scale)
+                if any(abs(t.x - x) < 8 * scale and abs(t.y - body) < 7 * scale for t in found):
+                    continue
+                found.append(DetectedTarget(
+                    kind="enemy", label="enemy_healthbar", x=x, y=body, width=length,
+                    height=2, confidence=0.82,
+                    distance_to_center=round(math.hypot(x - w / 2, body - h * 0.48), 1),
+                ))
+        return sorted(found, key=lambda t: t.distance_to_center)[:6]
+
+    def _active_target_bar(self, arr: np.ndarray) -> bool:
+        """Top strip is a status indicator. Chỉ nhận diện thanh trạng thái trên cùng."""
+        patch, _, _ = self._crop_arr(arr, self.profile.boss_bar_roi)
+        if not patch.size:
+            return False
+        r, g, b = patch.astype(np.int16).transpose(2, 0, 1)
+        return bool((((r - np.maximum(g, b)) > 48) & (r > 95)).sum(axis=1).max() >= 18)
+
+    def _detect_enemies(self, arr: np.ndarray) -> List[DetectedTarget]:
+        """Detect enemy bars. Quét thanh máu quái vật."""
         h, w, _ = arr.shape
         cx, cy = w * 0.5, h * 0.48
         targets: List[DetectedTarget] = []
-
-        # A. Check top-center active target / boss healthbar
-        boss_patch, bx0, by0 = self._crop_arr(arr, self.profile.boss_bar_roi)
-        if boss_patch.size > 0:
-            br = boss_patch[:, :, 0].astype(np.int16)
-            bg = boss_patch[:, :, 1].astype(np.int16)
-            bb = boss_patch[:, :, 2].astype(np.int16)
-            bmask = ((br - np.maximum(bg, bb)) > 48) & (br > 95)
-            # Healthbars are compact horizontal strips (row peak >= 18px)
-            row_counts = bmask.sum(axis=1)
-            has_boss_bar = bool(row_counts.size > 0 and int(row_counts.max()) >= 18)
-        else:
-            has_boss_bar = False
+        has_boss_bar = self._active_target_bar(arr)
 
         # B. Scan playfield for crimson horizontal enemy healthbar clusters on a fast grid
         pf, px0, py0 = self._crop_arr(arr, self.profile.playfield_roi)

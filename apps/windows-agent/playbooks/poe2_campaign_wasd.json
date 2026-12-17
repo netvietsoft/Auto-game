@@ -1,6 +1,6 @@
 {
   "profile_id": "poe2_campaign_wasd",
-  "version": "1.8",
+  "version": "1.9",
   "game": "Path of Exile 2",
   "distilled_from": "PoE 2 Research (TASK-049..053) + Real-Time 8-Sector Incoming Threat & Ground-Crawler Hyper-Reflex Engine (TASK-054)",
   "verified_rules": [
@@ -211,6 +211,29 @@
   ],
   "stage_tactics": [
     {
+      "lesson_id": "poe2_059_earthquake",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "combat",
+        "clearfell"
+      ],
+      "summary": "Đã khắc đúng một Uncut Skill Gem cấp 1, lắp Earthquake vào ô Skills và gán R. Cần chùy, 8 mana, đánh vùng 1,8 m và phát nổ sau 4 giây. Không thể thử sát thương trong trại.",
+      "recommended_action": "Xác nhận R bằng tooltip trước khi ra khỏi trại. Hướng vào chỗ quái tụ hoặc cửa hẹp rồi di chuyển tránh đòn trong lúc chờ nổ. Theo dõi máu địch để đánh giá hiệu quả.",
+      "evidence_frames": 4,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T09:53:07Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "EarthInGame.jpg",
+        "EarthCut.jpg",
+        "EarthAfter.jpg",
+        "EarthHotkey.jpg"
+      ]
+    },
+    {
       "lesson_id": "poe2_059_anvil_strike",
       "kind": "stage_tactic",
       "stage_tags": [
@@ -288,7 +311,6 @@
       "lesson_id": "poe2_059_forge",
       "kind": "stage_tactic",
       "stage_tags": [
-        "combat",
         "clearfell"
       ],
       "summary": "Warrior cầm chùy đã dùng Molten Forge phối hợp Mace Strike và Rolling Slam khi bị vây.",
@@ -534,15 +556,15 @@
     },
     {
       "lesson_id": "poe2_059_warrior_slots",
-      "mac_attack_slots": ["w", "e"],
+      "mac_attack_slots": ["w", "e", "r"],
       "kind": "error_to_avoid",
       "stage_tags": [
         "combat",
         "riverbank"
       ],
       "summary": "Warrior click-to-move có thể đã học chiêu nhưng ô phím còn trống.",
-      "recommended_action": "Kiểm tra G và tooltip. Ở bộ phím đã xem, chuột trái đánh chùy, phải giơ khiên, Q chỉ đi, W Rolling Slam, E Molten Forge sau khi gắn. Không chọn ô trống.",
-      "evidence_frames": 6,
+      "recommended_action": "Kiểm tra G và tooltip. Ở bộ phím đã xem, chuột trái đánh chùy, phải giơ khiên, Q chỉ đi, W Rolling Slam, E Molten Forge và R Earthquake sau khi gắn. Không chọn ô trống.",
+      "evidence_frames": 8,
       "source": "episode_reflection",
       "verified": true,
       "created_at": "2026-12-17T08:13:50Z",
@@ -552,7 +574,9 @@
         "move.jpg",
         "slam.jpg",
         "W.jpg",
-        "E.jpg"
+        "E.jpg",
+        "EarthAfter.jpg",
+        "EarthHotkey.jpg"
       ],
       "profile_ids": [
         "poe2_click_to_move"

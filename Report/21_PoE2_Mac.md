@@ -47,3 +47,10 @@ Ruff và mypy kiểm tra sáu tệp Python. Có 42 kiểm thử Windows và 19 k
 - Tại Mud Burrow, Flesh Larva và Mud Simulacrum gây áp lực cả quanh checkpoint. Đã có cảnh báo Out of Flasks. Khi quay ra Clearfell, cửa hang và checkpoint ở gần Waypoint trên bản đồ lần này. Đã về trại rồi ra Clearfell khi máu và bình được nạp lại. Chưa xác minh hạ Devourer hay nhặt món cụ thể.
 - Mô tả Molten Forge yêu cầu Strike vào đe. Đã gửi chỉ dẫn sửa cho Skydive, chờ đe rơi một giây rồi đánh Mace Strike vào đe. Dùng Rolling Slam theo hướng nhóm quái. Chưa xác minh hiệu quả bằng sát thương. Earthquake cấp 1 cần chùy, tốn 8 mana, bán kính 1,8 m, có vùng làm chậm rồi nổ sau 4 giây. Chưa thử khắc ngọc.
 - Nhật ký tách theo từng khoảng theo dõi không chồng nhau. Trường `sessions` đếm số lượt nhập nhật ký. Phân biệt số mẫu giao tranh, máu thấp và kẹt với số lần tử vong. Tách riêng hồi sinh suy đoán.
+
+## Chuyển từ Skydive sang AutoGame
+
+- Từ 16 giờ 46 phút 30 đến trước khi dừng Skydive lúc khoảng 16 giờ 49 phút, đã thêm 115 mẫu mới. Có 32 mẫu giao tranh, 7 mẫu ít máu khi giao tranh và một lần phát hiện chết. Tổng hai đoạn Skydive có 1.294 mẫu, 315 mẫu giao tranh, 61 mẫu ít máu và 12 lần hiện màn hình chết. Mốc hồi sinh phỏng đoán được giữ riêng.
+- Đã về Clearfell Encampment, kiểm tra túi còn 53 vàng, dùng đúng một ngọc cấp 1 để khắc Earthquake. Lắp vào ô trống bảng G, bấm ô R trên thanh phím để chọn kỹ năng, kiểm tra tooltip rồi ra khỏi trại để dùng. Đã thử R ở Clearfell và thấy vùng tròn dưới đất. Chưa dùng quan sát đó để kết luận đã đánh trúng quái.
+- Trước khi sửa, hai khung hình Mud Simulacrum ở vị trí khác nhau đều bị gán mục tiêu (499, 238) do thanh trên. Khi phát lại ảnh 960 × 568, bản vá xác định hai điểm (533, 218) và (413, 193) từ thanh nhỏ trên đầu. Chưa xác nhận tỉ lệ trúng. Giữ nguyên giới hạn của hồ sơ khác.
+- Đã chạy 42 kiểm thử Windows, 23 kiểm thử Mac. Có 63 kiểm thử đạt, hai bộ ảnh Diablo IV chưa có để phát lại. Ruff và mypy đạt trên sáu tệp Python.

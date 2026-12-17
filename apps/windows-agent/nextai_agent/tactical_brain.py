@@ -127,6 +127,8 @@ class HybridTacticalBrain:
         self._session_book: Optional[Dict[str, Any]] = None
         self._mac_attack_slots: Optional[set[str]] = None
         self._guard_hp = 0.0
+        self._warrior_next: Dict[str, float] = {}
+        self._warrior_busy_until = 0.0
         self.load_session_lessons()
 
     def load_session_lessons(self, *, mac_live: bool = False) -> None:
@@ -136,6 +138,8 @@ class HybridTacticalBrain:
         self._session_book = self.playbook_store.session_playbook(self.profile.profile_id)
         self._guard_hp = 0.0
         self._mac_attack_slots = None
+        self._warrior_next.clear()
+        self._warrior_busy_until = 0.0
         for rule in self._session_book["verified_rules"]:
             guard = rule.get("combat_guard", {})
             threshold = guard.get("life_flask_below_pct")
@@ -244,7 +248,7 @@ class HybridTacticalBrain:
         is_wasd = self.profile.hotkeys.get("movement_mode", "click") == "wasd"
         flask_empty = (self.profile.genre == "POE2_ARPG" and telemetry.life_flask_pct < 12.0)
         # When Life Flask '1' is empty in PoE 2, lower evade threshold so the character finishes mobs to refill charges
-        effective_hp_evade = min(hp_evade, 24.0) if (flask_empty and telemetry.enemies) else hp_evade
+        effective_hp_evade = min(hp_evade, 24.0) if (flask_empty and telemetry.enemies and self._mac_attack_slots is None) else hp_evade
 
         if not telemetry.is_loading and not telemetry.is_modal_open:
             if telemetry.hp_pct <= effective_hp_evade and (now - self._last_evade_ts) >= evade_cd:
@@ -318,6 +322,14 @@ class HybridTacticalBrain:
                         decision_source="tier1_reflex",
                     )
                 )
+
+        if self._mac_attack_slots is not None and (
+            telemetry.enemies or telemetry.detected_state == GameState.COMBAT or telemetry.hp_delta <= -1.2
+        ):
+            if telemetry.tab_overlay_open:
+                return self._finalize(AgentAction(action="wait", state=GameState.COMBAT.value,
+                                                  reason="Map obscures targets"), telemetry, frame)
+            return self._finalize(self._warrior_combat(telemetry, now), telemetry, frame)
 
         # 1b. Real-Time Under-Attack Reflex for Small Ground-Hugging Monsters / Hidden-Bar Attackers (TASK-054)
         # Phản xạ tức thì khi bị mất máu liên tục mà chưa thấy thanh máu quái (quái nhỏ sát mặt đất / đòn đánh bất ngờ):
@@ -571,6 +583,44 @@ class HybridTacticalBrain:
             confidence=0.88,
             decision_source="tier1_reflex",
         )
+
+    def _warrior_combat(self, tel: HudTelemetry, now: float) -> AgentAction:
+        """Only aim at measured bodies or a recent incoming hit. Chỉ nhắm quái thấy rõ hoặc hướng vừa trúng đòn."""
+        state = GameState.COMBAT.value
+        w, h = tel.screen_width, tel.screen_height
+        bodies = [t for t in tel.enemies if t.label == "enemy_healthbar" and t.confidence >= 0.70
+                  and w * .15 <= t.x <= w * .82 and h * .14 <= t.y <= h * .81]
+        if bodies:
+            closest = min(bodies, key=lambda t: math.hypot(t.x - w / 2, t.y - h * .48))
+            x, y = closest.x, closest.y
+        elif tel.hp_delta <= -1.2 and tel.incoming_threat is not None:
+            x, y, _ = tel.incoming_threat
+            if not (w * .28 <= x <= w * .72 and h * .25 <= y <= h * .73):
+                return AgentAction(action="wait", state=state, reason="Threat outside reliable range")
+        else:
+            return AgentAction(action="wait", state=state, reason="Reacquire body, ignore top bar")
+        if now < self._warrior_busy_until:
+            return AgentAction(action="wait", state=state, hold_ms=90, reason="Finish current attack")
+        # Slam advances the player. Avoid charging at an inferred position.
+        # W lao về phía trước, chỉ dùng khi thấy địch và còn đủ máu.
+        near = math.hypot(x - w / 2, y - h * .48) < w * .12
+        priorities = ["r", "e", "w"] if near or len(bodies) > 1 else ["w", "r"]
+        for key in priorities:
+            if key not in tel.ready_skills or now < self._warrior_next.get(key, 0):
+                continue
+            if key == "w" and (not bodies or tel.hp_pct < 60):
+                continue
+            if tel.resource_pct < (20 if key == "r" else 34):
+                continue
+            delay, cooldown = {"r": (.89, 4.0), "e": (1.0, 6.0), "w": (1.69, 2.0)}[key]
+            self._warrior_busy_until = now + delay
+            self._warrior_next[key] = now + cooldown
+            return AgentAction(action="aim_and_key", state=state, x=x, y=y, key=key,
+                               hold_ms=65, reason="Warrior area skill at observed threat", confidence=.87)
+        if not bodies:
+            return AgentAction(action="wait", state=state, reason="No confirmed strike target")
+        return AgentAction(action="hold_attack", state=state, x=x, y=y, button="left",
+                           hold_ms=230, reason="Mace Strike at current enemy body", confidence=.85)
 
     def _tier1_fsm_decision(self, telemetry: HudTelemetry, now: float) -> AgentAction:
         w, h = telemetry.screen_width, telemetry.screen_height

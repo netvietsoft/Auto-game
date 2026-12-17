@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from nextai_macos.core_loader import GameState, StagePlaybookStore, load_macos_profile
 from nextai_macos.macos_runner import MacOSGameAgentRunner
 from nextai_macos.poe2_memory import briefing, read_observations
-from nextai_agent.models import HudTelemetry
+from nextai_agent.models import DetectedTarget, HudTelemetry
 from nextai_agent.perception import Tier1VisionPerception
 from nextai_agent.tactical_brain import HybridTacticalBrain
 
@@ -99,10 +99,53 @@ class SessionTests(unittest.TestCase):
         with patch.object(brain.playbook_store, "load_playbook", side_effect=AssertionError("hot path I/O")):
             self.assertEqual(brain.decide(tel, now_s=10).key, "1")
             tel.hp_pct = 85
+            tel.enemies = [DetectedTarget("enemy", 570, 311, label="enemy_healthbar")]
             self.assertEqual(brain.decide(tel, now_s=13).key, "w")
             self.assertIn("Miller", str(brain.stage_context(GameState.COMBAT)))
             self.assertEqual(tel.ready_skills, ["q", "w", "t"])
         self.assertNotIn("Miller", str(StagePlaybookStore().retrieve_stage_context("macos_poe2_farm", "COMBAT")))
+
+    def test_thin_hp_bars_survive_grid_seams_and_exclude_fire(self):
+        """Synthetic window coordinates. Thanh ngắn, sát lưới và cạnh lửa."""
+        arr = np.full((568, 960, 3), 22, dtype=np.uint8)
+        arr[:28] = 230
+        arr[42:51, 390:531] = (136, 33, 23)
+        arr[182:184, 521:545] = (90, 29, 22)
+        arr[280:282, 420:434] = (87, 24, 20)
+        arr[240:252, 400:425] = (190, 24, 17)
+        arr[223:225, 520:553] = (230, 161, 20)
+        arr[104:106, 725:749] = (148, 28, 20)
+        for scale in (1, 2):
+            vision = Tier1VisionPerception(self.profile)
+            tel = vision.analyze(Image.fromarray(arr.repeat(scale, axis=0).repeat(scale, axis=1)))
+            self.assertEqual([(e.x, e.y) for e in tel.enemies], [(433*scale, 312*scale), (534*scale, 214*scale)])
+            self.assertTrue(tel.debug_meta["active_target_visible"])
+        arr[90:] = 22
+        tel = vision.analyze(Image.fromarray(arr))
+        self.assertFalse(tel.enemies)
+        self.assertEqual(tel.detected_state, GameState.COMBAT)
+
+    def test_no_blind_slams_and_skill_recovery(self):
+        """Reacquire instead of aiming at a phantom boss. Không tự đoán vị trí từ thanh trên."""
+        brain = HybridTacticalBrain(self.profile, enable_backend_vlm=False)
+        brain.load_session_lessons(mac_live=True)
+        tel = HudTelemetry(1, 960, 568, hp_pct=91, resource_pct=88, hp_delta=-4,
+                           ready_skills=["q", "w", "e", "r"], detected_state=GameState.COMBAT)
+        self.assertEqual(brain.decide(tel, now_s=10).action, "wait")
+        tel.enemies = [DetectedTarget("boss", 499, 238, label="active_target_bar")]
+        self.assertEqual(brain.decide(tel, now_s=11).action, "wait")
+        tel.enemies = [DetectedTarget("enemy", 448, 302, label="enemy_healthbar")]
+        first = brain.decide(tel, now_s=12)
+        self.assertEqual((first.key, first.x, first.y), ("r", 448, 302))
+        self.assertEqual(brain.decide(tel, now_s=12.2).action, "wait")
+        self.assertEqual(brain.decide(tel, now_s=13).key, "e")
+        self.assertEqual(brain.decide(tel, now_s=14.2).key, "w")
+        tel.hp_pct = 40
+        self.assertEqual(brain.decide(tel, now_s=14.3).key, "1")
+        tel.enemies.clear()
+        tel.hp_pct = 92
+        tel.incoming_threat = (433, 250, 600)
+        self.assertEqual(brain.decide(tel, now_s=17).key, "r")
 
     def test_mana_occluded_by_skill_tooltip(self):
         """Don't waste charges outside combat. Giữ bình mana khi đang xem kỹ năng."""
@@ -118,7 +161,7 @@ class SessionTests(unittest.TestCase):
         book = StagePlaybookStore()
         notes = "\n".join(briefing(book, self.pid))
         for tip in ("Q chỉ đi", "W Rolling Slam", "Miller", "Mud Burrow", "Mana Flask", "Control + Space", "Out of Flasks",
-                    "Mud Simulacrum", "Travel to Mud Burrow"):
+                    "Mud Simulacrum", "Travel to Mud Burrow", "R Earthquake"):
             self.assertIn(tip, notes)
         for key in ("WASD", "W/A/S/D", "Q/E/R/T", "Rolling Slam (Q)"):
             self.assertNotIn(key, notes)
