@@ -128,6 +128,18 @@ class SessionTests(unittest.TestCase):
         self.assertFalse(tel.enemies)
         self.assertEqual(tel.detected_state, GameState.COMBAT)
 
+    def test_blue_loot_has_a_dark_nameplate(self):
+        """Blue ground labels and shrine glow. Phân biệt nhãn xanh với trụ phát sáng."""
+        arr = np.full((568, 960, 3), 13, dtype=np.uint8)
+        arr[305:310, 441:536:2] = (78, 83, 126)
+        arr[144:175, 290:360] = (63, 73, 181)
+        arr[199:205, 810:908:2] = (78, 83, 126)
+        items = Tier1VisionPerception._window_magic_loot(arr)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0].label, "magic_ground_label")
+        self.assertLess(abs(items[0].x - 488), 3)
+        self.assertLess(abs(items[0].y - 307), 3)
+
     def test_no_blind_slams_and_skill_recovery(self):
         """Reacquire instead of aiming at a phantom boss. Không tự đoán vị trí từ thanh trên."""
         brain = HybridTacticalBrain(self.profile, enable_backend_vlm=False)
@@ -164,7 +176,7 @@ class SessionTests(unittest.TestCase):
         book = StagePlaybookStore()
         notes = "\n".join(briefing(book, self.pid))
         for tip in ("Q chỉ đi", "W Rolling Slam", "Miller", "Mud Burrow", "Mana Flask", "Control + Space", "Out of Flasks",
-                    "Mud Simulacrum", "Travel to Mud Burrow", "R Earthquake"):
+                    "Mud Simulacrum", "Travel to Mud Burrow", "R Earthquake", "Well", "Scroll of Wisdom"):
             self.assertIn(tip, notes)
         for key in ("WASD", "W/A/S/D", "Q/E/R/T", "Rolling Slam (Q)"):
             self.assertNotIn(key, notes)

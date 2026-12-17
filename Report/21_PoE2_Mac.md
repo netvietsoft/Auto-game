@@ -61,3 +61,10 @@ Ruff và mypy kiểm tra sáu tệp Python. Có 42 kiểm thử Windows và 19 k
 - Tại cầu, đã gửi R rồi E, đánh chuột trái vào vị trí đặt đe sau khoảng 1,3 giây. Tiếp đó dùng W, uống bình 1 khi còn khoảng 61% máu. Thanh Rotten Wolf còn khoảng một phần tư, nhân vật hồi máu và di chuyển tiếp. Không gán riêng sát thương cho một chiêu khi nhiều chiêu cùng tác dụng.
 - Lúc đứng gần đống gỗ, vệt sáng màu đỏ gây ra nhiều lần đánh hụt. Bản sửa kiểm tra độ sắc theo chiều dọc ở cả hai cạnh vạch máu. Phát lại trên hai ảnh đống gỗ, không còn mục tiêu. Phát lại hai ảnh Mud Simulacrum vẫn thấy cả hai vị trí cần nhắm.
 - AutoGame đã xác định cửa Mud Burrow bằng dấu cam kết hợp với nhãn trên cửa và mục tiêu nhiệm vụ ở Clearfell. Đã xác nhận qua màn tải và thấy nhiệm vụ tìm Devourer. Lượt trong hang được ghi riêng.
+
+## Trong Mud Burrow từ 17 giờ 04 đến 17 giờ 14
+
+- Ba đoạn đã đóng có lần lượt 261, 155 và 4 mẫu. Đã tự hồi sinh tại checkpoint hai lần sau khi cạn bình. Lần tiếp theo mở cổng từ hang khi an toàn. Tới Clearfell Encampment vẫn còn khoảng 55% máu và bình trống. Đã bấm Well, kiểm tra máu và bình, chọn lại cổng Mud Burrow và trở về vị trí cũ. Dùng cổng về thay cho đi lại từ Waypoint ở Clearfell.
+- Khi ra khỏi trại ban đầu túi có 53 vàng và 5 Scroll of Wisdom. Nhặt một cuộn ở cạnh cổng trong hang. Kiểm tra lại túi thấy 6 cuộn và 59 vàng. Đã nhìn thấy Leather Vest, Stocky Mitts và Wrapped Quarterstaff. Chưa tính những món này là đã nhặt.
+- Phát lại hai ảnh nhãn xanh Wrapped Quarterstaff ở cửa sổ 960 × 568, nhận diện riêng từng vị trí. Thử nghiệm tự động kiểm tra loại ánh sáng trụ và nhãn ở vùng nhiệm vụ. Đã thêm bước đọc kinh nghiệm về nhặt đồ trước khi chơi. 64 kiểm thử đạt, hai kiểm thử Diablo IV thiếu dữ liệu ảnh.
+- Các công cụ đứng ngoài dự án dùng để theo dõi cửa sổ và thao tác trong lượt này chỉ phục vụ phiên trên máy hiện tại. Các thay đổi để tái sử dụng trong Git nằm ở bộ nhận diện, lựa chọn chiêu, nạp sổ tay, thống kê và kiểm thử. Mỗi lần khởi động phải xác minh lại cửa sổ, bố cục màn hình và phím.

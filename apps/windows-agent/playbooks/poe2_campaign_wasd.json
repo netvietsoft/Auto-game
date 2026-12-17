@@ -1,6 +1,6 @@
 {
   "profile_id": "poe2_campaign_wasd",
-  "version": "1.10",
+  "version": "1.11",
   "game": "Path of Exile 2",
   "distilled_from": "PoE 2 Research (TASK-049..053) + Real-Time 8-Sector Incoming Threat & Ground-Crawler Hyper-Reflex Engine (TASK-054)",
   "verified_rules": [
@@ -210,6 +210,56 @@
     }
   ],
   "stage_tactics": [
+    {
+      "lesson_id": "poe2_059_pickup_verify",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "loot",
+        "mud_burrow"
+      ],
+      "summary": "Nhặt Scroll of Wisdom trong hang, nhãn biến mất và túi tăng từ 5 lên 6. Từng thấy Leather Vest, Stocky Mitts và Wrapped Quarterstaff trên mặt đất.",
+      "recommended_action": "Đợi hết giao tranh, bấm nhãn đúng tên rồi chờ nhân vật tới. Kiểm tra túi hoặc số lượng trước khi báo đã nhặt. Nhãn di chuyển, khuất hoặc mất sau khi đổi cảnh chưa xác nhận được món đồ.",
+      "evidence_frames": 6,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T10:15:06Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "EarthAfter.jpg",
+        "PortB.jpg",
+        "GrabScroll.jpg",
+        "BagScroll.jpg",
+        "quarterstaff.jpg",
+        "vest.jpg"
+      ]
+    },
+    {
+      "lesson_id": "poe2_059_well_return",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "dead",
+        "mud_burrow",
+        "recovery"
+      ],
+      "summary": "Sau khi mở cổng trong Mud Burrow rồi về trại, máu vẫn chỉ hơn nửa và bình cạn. Bấm Well đã hồi máu và bình. Cổng Mud Burrow bên cạnh đưa nhân vật về chỗ đã mở cổng.",
+      "recommended_action": "Khi hết bình, chọn chỗ an toàn, mở cổng và chờ vòng sáng có nhãn Clearfell Encampment. Trong trại, bấm Well và kiểm tra bình. Trở về bằng cổng Mud Burrow để giữ lộ trình. Đối chiếu địa hình và nhiệm vụ sau màn tải.",
+      "evidence_frames": 5,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T10:15:06Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "PortB.jpg",
+        "PortalTown.jpg",
+        "AtWell.jpg",
+        "TownReturn.jpg",
+        "BackInMud.jpg"
+      ]
+    },
     {
       "lesson_id": "poe2_059_mud_gate",
       "kind": "stage_tactic",

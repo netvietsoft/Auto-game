@@ -197,6 +197,8 @@ class Tier1VisionPerception:
         loot_items: List[DetectedTarget] = []
         if not is_loading and not is_modal_open and not is_dead:
             loot_items = self._detect_loot_labels(arr_pf)
+            if hud is not arr_pf and self.profile.profile_id == "poe2_click_to_move" and not window_target:
+                loot_items = self._window_magic_loot(arr_pf) + loot_items
             if pf_stride > 1 and loot_items:
                 for lt in loot_items:
                     lt.x = min(w - 1, int(round(lt.x * pf_stride)))
@@ -625,6 +627,41 @@ class Tier1VisionPerception:
             )
         merged.sort(key=lambda t: t.distance_to_center)
         return merged[:6]
+
+    @staticmethod
+    def _window_magic_loot(arr: np.ndarray) -> List[DetectedTarget]:
+        """Detect thin blue magic item names on dark plates. Nhận nhãn đồ phép màu xanh trên nền tối."""
+        h, w = arr.shape[:2]
+        scale = w / 960
+        left, top = round(.185 * w), round(.15 * h)
+        field = arr[top:round(.73 * h), left:round(.77 * w)].astype(np.int16)
+        r, g, b = field.transpose(2, 0, 1)
+        blue = (b-r >= 26) & (b-g >= 21) & (b > 85) & (g > 37) & (abs(r-g) < 22)
+        found: List[DetectedTarget] = []
+        extent = max(4, round(5 * scale))
+        for y in np.flatnonzero(blue.sum(axis=1) >= 12):
+            if y < extent+2 or y + extent+2 >= len(blue):
+                continue
+            xs = np.flatnonzero(blue[y-1:y+2].any(axis=0))
+            for band in np.split(xs, np.flatnonzero(np.diff(xs) > 13 * scale) + 1):
+                if len(band) < 16:
+                    continue
+                lo, hi = int(band[0]), int(band[-1]) + 1
+                width = hi - lo
+                if not 31 * scale <= width <= 155 * scale:
+                    continue
+                if not .22 < blue[y-1:y+2, lo:hi].mean() < .68:
+                    continue
+                # Reject checkpoint glow and water. Loại ánh sáng trụ và nước.
+                if max(field[y-extent:y-extent+2, lo:hi].mean(),
+                       field[y+extent-1:y+extent+1, lo:hi].mean()) > 33:
+                    continue
+                x, cy = int((hi + lo) / 2) + left, int(y) + top
+                if any(abs(p.x-x) <= width//2 and abs(p.y-cy) < extent*2 for p in found):
+                    continue
+                found.append(DetectedTarget("loot", x, cy, width, extent*2, .8,
+                                           "magic_ground_label", math.hypot(x-w/2, cy-h/2)))
+        return sorted(found, key=lambda t: t.distance_to_center)[:4]
 
     def _detect_loot_labels(self, arr: np.ndarray) -> List[DetectedTarget]:
         """Detect bright legendary orange / rare yellow / emerald gem loot labels on the playfield.
