@@ -122,7 +122,7 @@ class Tier1VisionPerception:
         if poe2:
             ph, pw = arr_pf.shape[:2]
             extra = ph - round(pw * 9 / 16)
-            if 0 < extra <= ph * 0.08 and arr_pf[:extra, :pw // 5].mean() > 130:
+            if 0 < extra <= ph * 0.08 and self._poe2_title_bar(arr_pf[:extra]):
                 hud = arr_pf[extra:]
             if not is_loading:
                 is_loading = self._poe2_loading_art(hud)
@@ -776,6 +776,25 @@ class Tier1VisionPerception:
             if gold.mean() > .08 and ((cr > 85) & (cr-cg > 20)).mean() > .07:
                 return True
         return False
+
+    @staticmethod
+    def _poe2_title_bar(title: np.ndarray) -> bool:
+        """Recognize both macOS appearances. Nhận thanh tiêu đề ở giao diện sáng và tối."""
+        h, w = title.shape[:2]
+        if w < 5 or h == 0:
+            return False
+        if title[:, :w // 5].mean() > 130:
+            return True
+        if h < 8 or w < 160:
+            return False
+        # A dark cave or a black letterbox alone is insufficient.
+        # Kiểm tra cả hai lề phẳng và chữ ở giữa để tránh nhận nhầm viền đen.
+        band = title[h // 4:3*h // 4, :, 1]
+        left, right = band[:, w // 8:w // 3], band[:, 2*w // 3:7*w // 8]
+        center = band[:, 2*w // 5:3*w // 5]
+        return bool(25 < left.mean() < 112 and abs(left.mean() - right.mean()) < 4
+                    and max(left.std(), right.std()) < 4 and center.std() > 10
+                    and center.max() > left.mean() + 48)
 
     @staticmethod
     def _poe2_window_life(hud: np.ndarray) -> float:

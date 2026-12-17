@@ -128,6 +128,23 @@ class SessionTests(unittest.TestCase):
         self.assertFalse(tel.enemies)
         self.assertEqual(tel.detected_state, GameState.COMBAT)
 
+    def test_dark_title_keeps_life_and_target_calibration(self):
+        """A theme change must not hide targets. Giữ số đo khi Mac tự đổi giao diện."""
+        arr = np.full((568, 960, 3), 23, dtype=np.uint8)
+        arr[479:552, 52:77] = (97, 25, 19)
+        arr[182:184, 521:545] = (90, 29, 22)
+        for color, ink in ((238, 48), (51, 190)):
+            arr[:28] = color
+            arr[10:18, 441:519:3] = ink
+            for scale in (1, 2):
+                image = Image.fromarray(arr.repeat(scale, 0).repeat(scale, 1))
+                tel = Tier1VisionPerception(self.profile).analyze(image)
+                self.assertGreater(tel.hp_pct, 94)
+                self.assertEqual([(e.x, e.y) for e in tel.enemies], [(534*scale, 214*scale)])
+        for color in (0, 51):
+            arr[:28] = color
+            self.assertFalse(Tier1VisionPerception._poe2_title_bar(arr[:28]))
+
     def test_blue_loot_has_a_dark_nameplate(self):
         """Blue ground labels and shrine glow. Phân biệt nhãn xanh với trụ phát sáng."""
         arr = np.full((568, 960, 3), 13, dtype=np.uint8)
@@ -176,7 +193,8 @@ class SessionTests(unittest.TestCase):
         book = StagePlaybookStore()
         notes = "\n".join(briefing(book, self.pid))
         for tip in ("Q chỉ đi", "W Rolling Slam", "Miller", "Mud Burrow", "Mana Flask", "Control + Space", "Out of Flasks",
-                    "Mud Simulacrum", "Travel to Mud Burrow", "R Earthquake", "Well", "Scroll of Wisdom"):
+                    "Mud Simulacrum", "Travel to Mud Burrow", "R Earthquake", "Well", "Scroll of Wisdom",
+                    "Varric", "Forest Outpost"):
             self.assertIn(tip, notes)
         for key in ("WASD", "W/A/S/D", "Q/E/R/T", "Rolling Slam (Q)"):
             self.assertNotIn(key, notes)

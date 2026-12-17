@@ -1,6 +1,6 @@
 {
   "profile_id": "poe2_campaign_wasd",
-  "version": "1.11",
+  "version": "1.12",
   "game": "Path of Exile 2",
   "distilled_from": "PoE 2 Research (TASK-049..053) + Real-Time 8-Sector Incoming Threat & Ground-Crawler Hyper-Reflex Engine (TASK-054)",
   "verified_rules": [
@@ -210,6 +210,56 @@
     }
   ],
   "stage_tactics": [
+    {
+      "lesson_id": "poe2_059_outpost_deploy",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "quest",
+        "forest_outpost",
+        "varric"
+      ],
+      "summary": "Forest Outpost cấp 5 hiển thị yêu cầu 10 Supplies và 42 sức mạnh, địch 96. Bố trí quân không dùng HUD chiến đấu.",
+      "recommended_action": "Chọn thẻ quân, bấm ô sáng, xác minh sức mạnh đã triển khai trước Start Battle. Theo vị trí quân xanh trên bản đồ nhỏ để hỗ trợ ngay. HUD trống trong Battle Preparations không phải chết.",
+      "evidence_frames": 5,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T10:27:45Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "Outpost4.jpg",
+        "PlanB.jpg",
+        "PlanE.jpg",
+        "PlanF.jpg",
+        "BattleA.jpg"
+      ]
+    },
+    {
+      "lesson_id": "poe2_059_varric_supply",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "quest",
+        "mud_burrow",
+        "clearfell_encampment"
+      ],
+      "summary": "Trong Mud Burrow có rương cho 11 Supplies. Mục tiêu A Call to Arms đổi sang nói chuyện với Varric.",
+      "recommended_action": "Khi đã thấy Speak to Varric, tìm dấu ! ở phía bắc lửa trại tại Clearfell Encampment. Xác minh lại nhiệm vụ trước khi dùng vật tư.",
+      "evidence_frames": 5,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T10:27:45Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "supply1.jpg",
+        "supply2.jpg",
+        "supply3.jpg",
+        "VarricTown.jpg",
+        "VarricMenu3.jpg"
+      ]
+    },
     {
       "lesson_id": "poe2_059_pickup_verify",
       "kind": "stage_tactic",

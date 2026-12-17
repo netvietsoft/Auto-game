@@ -68,3 +68,15 @@ Ruff và mypy kiểm tra sáu tệp Python. Có 42 kiểm thử Windows và 19 k
 - Khi ra khỏi trại ban đầu túi có 53 vàng và 5 Scroll of Wisdom. Nhặt một cuộn ở cạnh cổng trong hang. Kiểm tra lại túi thấy 6 cuộn và 59 vàng. Đã nhìn thấy Leather Vest, Stocky Mitts và Wrapped Quarterstaff. Chưa tính những món này là đã nhặt.
 - Phát lại hai ảnh nhãn xanh Wrapped Quarterstaff ở cửa sổ 960 × 568, nhận diện riêng từng vị trí. Thử nghiệm tự động kiểm tra loại ánh sáng trụ và nhãn ở vùng nhiệm vụ. Đã thêm bước đọc kinh nghiệm về nhặt đồ trước khi chơi. 64 kiểm thử đạt, hai kiểm thử Diablo IV thiếu dữ liệu ảnh.
 - Các công cụ đứng ngoài dự án dùng để theo dõi cửa sổ và thao tác trong lượt này chỉ phục vụ phiên trên máy hiện tại. Các thay đổi để tái sử dụng trong Git nằm ở bộ nhận diện, lựa chọn chiêu, nạp sổ tay, thống kê và kiểm thử. Mỗi lần khởi động phải xác minh lại cửa sổ, bố cục màn hình và phím.
+
+## Varric và Forest Outpost từ 17 giờ 14 đến 17 giờ 29
+
+- Lượt thám hiểm Mud Burrow có 101 mẫu. Đã mở rương và thấy 11 Supplies. Đã xác minh Stocky Mitts trong túi, đeo vào ô găng trống và kiểm tra chỉ số 15 giáp. Túi lúc đó có 60 vàng và 6 Scroll of Wisdom.
+- Gặp Varric phía bắc lửa trại, chọn Forest Outpost. Cửa sổ nhiệm vụ ghi cấp 5, yêu cầu 10 Supplies và 42 sức mạnh. Chọn thẻ quân, bấm ô mặt trận rồi Start Battle khi chỉ số phe mình đổi từ 0 lên 42. Phía địch có 96.
+- Trận đầu đến muộn, quân đồng minh đã hết khi nhân vật áp sát. Trận sau vào tiếp ứng ngay, tung Earthquake, đặt đe và đánh, lăn tránh cụm lính. Sau khoảng 77 giây giao tranh vẫn cạn bình và bị hạ. Trước khi chết, thanh sức mạnh địch còn 68. Cả hai lần đều xác nhận màn hình hồi sinh và trở lại bố trí quân. Đã về thị trấn qua nút đóng Battlefield, chọn xác nhận khi thấy câu hỏi trở về. Có thể gặp lại Varric. Chưa hoàn thành A Call to Arms.
+- Ghi riêng 362 mẫu từ hai lượt trên, gồm 305 mẫu nhận diện giao tranh và hai lần chết. Mẫu đo nhanh hơn trong trận nên không so số mẫu với thời lượng. Không đếm hai lần một màn hình chết.
+
+## Thay đổi giao diện khi quay lại Mud Burrow
+
+- Cửa sổ chuyển sang nền tiêu đề tối khi chơi. Cùng một ảnh gần đầy máu, bộ đọc cũ báo 64,3%, sau khi sửa báo 95,9%. Không nhập 56 mẫu ở đoạn phát hiện lỗi vì hiệu chuẩn sai. Phát lại ảnh thật với hai giao diện, kiểm tra thanh mục tiêu và kiểm tra vạch máu nhỏ trong trận. Khi chỉ có thanh trên cùng vẫn cần xác minh thân quái trước khi đánh.
+- Đã bổ sung ghi chú nhiệm vụ vào phần đọc trước khi bắt đầu. Kiểm thử có 65 ca đạt, hai ca bỏ qua do thiếu dữ liệu Diablo IV. Ruff và mypy đạt trên sáu tệp Python.
