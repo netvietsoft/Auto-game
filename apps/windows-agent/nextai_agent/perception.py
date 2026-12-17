@@ -362,6 +362,7 @@ class Tier1VisionPerception:
                 "frame_size": [w, h],
                 "playfield_stride": pf_stride,
                 "active_target_visible": window_target,
+                "fire_warning": bool(poe2 and hud is not arr_pf and self._mac_fire_warning(hud)),
                 "viewport_crop": [vp_roi.x1, vp_roi.y1, vp_roi.x2, vp_roi.y2],
                 "minimap_roi": [mm_roi.x1, mm_roi.y1, mm_roi.x2, mm_roi.y2],
                 "coordinate_system": COORD_PLAYFIELD,
@@ -463,6 +464,14 @@ class Tier1VisionPerception:
         if hp_pct < 12.0 and right_dark > 0.62:
             return True, GameState.INVENTORY
         return False, GameState.NAVIGATION
+
+    @staticmethod
+    def _mac_fire_warning(hud: np.ndarray) -> bool:
+        """Orange status icon only. Cờ cảnh báo ở hàng hiệu ứng xấu, không tự suy ra sát thương."""
+        if hud.shape != (540, 960, 3):
+            return False
+        red, green, blue = hud[46:75, 5:75].transpose(2, 0, 1)
+        return bool(np.count_nonzero((red > 120) & (red > 1.5 * green) & (blue < 63)) > 40)
 
     @staticmethod
     def poe2_map_signature(frame: np.ndarray) -> np.ndarray:

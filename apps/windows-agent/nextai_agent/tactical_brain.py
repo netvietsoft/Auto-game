@@ -243,6 +243,9 @@ class HybridTacticalBrain:
         th = self.profile.thresholds
         hp_evade = th.get("hp_evade_pct", 35.0)
         hp_potion = max(self._guard_hp, th.get("hp_potion_pct", 55.0))
+        if (self._mac_attack_slots is not None and telemetry.debug_meta.get("fire_warning")
+                and telemetry.hp_delta <= -4 and not telemetry.tab_overlay_open):
+            hp_potion = max(hp_potion, 82.0)
         potion_cd = th.get("potion_cooldown_s", 2.5)
         evade_cd = th.get("evade_cooldown_s", 3.5)
         is_wasd = self.profile.hotkeys.get("movement_mode", "click") == "wasd"
@@ -599,6 +602,18 @@ class HybridTacticalBrain:
                 return AgentAction(action="wait", state=state, reason="Threat outside reliable range")
         else:
             return AgentAction(action="wait", state=state, reason="Reacquire body, ignore top bar")
+        # Require an observed threat and damage. Chỉ né sớm khi thấy hướng địch và đang mất máu.
+        fire = bool(tel.debug_meta.get("fire_warning"))
+        if fire and tel.hp_delta <= -4 and now - self._last_evade_ts >= 1.35:
+            dx, dy = w / 2 - x, h * .48 - y
+            distance = math.hypot(dx, dy)
+            if distance >= 5:
+                self._last_evade_ts = now
+                self._warrior_busy_until = now + .48
+                return AgentAction(action="aim_and_key", state=state, key="space", hold_ms=55,
+                                   x=round(w * .5 + .15 * w * dx / distance),
+                                   y=round(h * .48 + .17 * h * dy / distance),
+                                   reason="Roll away from fire and observed attacker", confidence=.83)
         if now < self._warrior_busy_until:
             return AgentAction(action="wait", state=state, hold_ms=90, reason="Finish current attack")
         # Slam advances the player. Avoid charging at an inferred position.
@@ -607,6 +622,10 @@ class HybridTacticalBrain:
         priorities = ["r", "e", "w"] if near or len(bodies) > 1 else ["w", "r"]
         for key in priorities:
             if key not in tel.ready_skills or now < self._warrior_next.get(key, 0):
+                continue
+            if key in ("w", "e") and (fire or (tel.hp_pct < 75 and tel.hp_delta <= -4)):
+                continue
+            if key == "e" and not bodies:
                 continue
             if key == "w" and (not bodies or tel.hp_pct < 60):
                 continue
@@ -617,8 +636,8 @@ class HybridTacticalBrain:
             self._warrior_next[key] = now + cooldown
             return AgentAction(action="aim_and_key", state=state, x=x, y=y, key=key,
                                hold_ms=65, reason="Warrior area skill at observed threat", confidence=.87)
-        if not bodies:
-            return AgentAction(action="wait", state=state, reason="No confirmed strike target")
+        if not bodies or fire:
+            return AgentAction(action="wait", state=state, reason="No safe strike target")
         return AgentAction(action="hold_attack", state=state, x=x, y=y, button="left",
                            hold_ms=230, reason="Mace Strike at current enemy body", confidence=.85)
 

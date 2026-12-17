@@ -95,3 +95,11 @@ Ruff và mypy kiểm tra sáu tệp Python. Có 42 kiểm thử Windows và 19 k
 - Đoạn 176 mẫu tại Vile Nest có hai màn hình chết. AutoGame tự nhấn hồi sinh, so lại vị trí checkpoint trên bản đồ nhỏ, tự tìm được đường trở về đấu trường. Thanh boss đầy lại sau hồi sinh. Ở lần đánh kế tiếp có quan sát xuống khoảng 74% rồi nhân vật bị hạ. Chưa hoàn thành Treacherous Ground.
 - Thanh máu trên cùng vẫn tồn tại khi boss ẩn dưới đất. Các vệt xanh vàng và mắt sáng có thể giống nhau. Cần theo dõi cả hướng đổi máu và vùng trống bên cạnh. Không suy ra số đòn trúng hoặc lần hạ boss từ số lệnh đã gửi.
 - Sổ tay đã thêm hai bài về Vile Nest và vùng độc. 67 ca kiểm thử đạt, hai ca Diablo IV thiếu dữ liệu. Ruff và mypy đạt.
+
+## Qua cầu ở Clearfell và nhận diện nguy cơ cháy
+
+- Lượt thử tiếp ở Vile Nest có 163 mẫu và hai lần chết. Qua các checkpoint đã mở trên bản đồ Mud Burrow có thể trở về gần cửa Clearfell. Tại đây nhân vật cấp 5, có 106 máu và 64 năng lượng. Wooden Club gây 6–10 sát thương vật lý. Chưa hạ được The Devourer.
+- Lượt 484 mẫu ở Clearfell có hai màn hình chết. Có bốn lệnh bấm hồi sinh do nút phản hồi chậm. Chỉ đếm lại sau khi đã thấy nhân vật hồi sinh. Lượt 136 mẫu tiếp theo không ghi nhận chết. Khi biểu tượng cam xuất hiện và máu tụt, đã quan sát dùng bình ở mức 76% rồi lăn né. Lần khác, sau khi dùng E, từ 79% xuống 24%, nhân vật dùng bình và lăn rồi hồi phục. Các phần trăm chỉ là ước lượng từ màn hình.
+- Lượt điều khiển 102 mẫu tiếp theo có một lần chết do quái áp sát khi bình cạn và đang thử mở cổng. Hồi sinh cạnh cầu và dùng Q đi dọc cầu. Gặp nhóm Court Guard ở phía bên kia, dùng Earthquake, đánh thường và đi tiếp tới checkpoint thứ hai. Thấy vàng rơi, sau đó thấy nhãn Glass Shank ở gần trại.
+- Ở phía đông bắc checkpoint thứ hai, mở rương và kiểm tra túi. Số vàng từ 66 lên 90 và Scroll of Wisdom từ 8 lên 9 qua nhiều lượt. Xác nhận +2 vàng tại rương. Có Leather Vest chưa giám định, Changeling Talisman và hai bình. Giữ giáp hiện tại có 41 Armour, 22 Evasion và cộng 5 Dexterity. Không suy ra mọi thay đổi trong túi đều do một rương.
+- AutoGame trên Mac nay kiểm tra hàng hiệu ứng xấu trên khung đã bỏ thanh tiêu đề. Khi biểu tượng cam đi kèm mất máu, tăng ngưỡng hồi máu và ưu tiên lăn ra xa hướng đánh đã đo. Tránh W và E khi có dấu hiệu cháy. 68 ca kiểm thử đạt và hai ca Diablo IV thiếu dữ liệu. Ruff và mypy đạt.

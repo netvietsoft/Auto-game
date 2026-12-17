@@ -208,6 +208,31 @@ class SessionTests(unittest.TestCase):
         tel.incoming_threat = (433, 250, 600)
         self.assertEqual(brain.decide(tel, now_s=17).key, "r")
 
+    def test_fire_warning_with_damage(self):
+        """Ignore gold buffs and menu frames. Bỏ qua hiệu ứng tốt và màn hình tạm dừng."""
+        hud = np.zeros((540, 960, 3), dtype=np.uint8)
+        hud[6:24, 9:25] = [180, 72, 21]
+        self.assertFalse(Tier1VisionPerception._mac_fire_warning(hud))
+        hud[51:65, 8:22] = [175, 78, 21]
+        self.assertTrue(Tier1VisionPerception._mac_fire_warning(hud))
+        self.assertFalse(Tier1VisionPerception._mac_fire_warning(hud[::2]))
+        brain = HybridTacticalBrain(self.profile, enable_backend_vlm=False)
+        brain.load_session_lessons(mac_live=True)
+        tel = HudTelemetry(1, 960, 568, hp_pct=77, hp_delta=-8, resource_pct=87,
+                           enemies=[DetectedTarget("enemy", 538, 261, label="enemy_healthbar")],
+                           ready_skills=["w", "e"], detected_state=GameState.COMBAT,
+                           debug_meta={"fire_warning": True})
+        tel.pause_menu_open = True
+        self.assertEqual(brain.decide(tel, now_s=9).action, "wait")
+        tel.pause_menu_open = False
+        self.assertEqual(brain.decide(tel, now_s=10).key, "1")
+        roll = brain.decide(tel, now_s=10.15)
+        self.assertEqual((roll.action, roll.key), ("aim_and_key", "space"))
+        self.assertLess(roll.x, 480)
+        self.assertEqual(brain.decide(tel, now_s=10.9).action, "wait")
+        tel.hp_delta = 0
+        self.assertEqual(brain.decide(tel, now_s=13).action, "wait")
+
     def test_mana_occluded_by_skill_tooltip(self):
         """Don't waste charges outside combat. Giữ bình mana khi đang xem kỹ năng."""
         brain = HybridTacticalBrain(self.profile, enable_backend_vlm=False)

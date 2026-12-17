@@ -1,6 +1,6 @@
 {
   "profile_id": "poe2_campaign_wasd",
-  "version": "1.14",
+  "version": "1.15",
   "game": "Path of Exile 2",
   "distilled_from": "PoE 2 Research (TASK-049..053) + Real-Time 8-Sector Incoming Threat & Ground-Crawler Hyper-Reflex Engine (TASK-054)",
   "verified_rules": [
@@ -210,6 +210,81 @@
     }
   ],
   "stage_tactics": [
+    {
+      "lesson_id": "poe2_059_verify_chest",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "clearfell",
+        "loot"
+      ],
+      "summary": "Trong lượt ở Clearfell, sau cú bấm đầu nhân vật chỉ đi gần rương. Khi mở được rương, nhãn Chest biến mất và xuất hiện sáu nhãn vật phẩm.",
+      "recommended_action": "Chờ camera đứng yên, dò lại nhãn Chest trước khi bấm. Nhặt vật phẩm rồi đối chiếu số vàng, số cuộn và đồ trong túi. Kiểm tra chỉ số và loại vũ khí trước khi đổi đồ.",
+      "evidence_frames": 6,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T11:21:24Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "EastChest.jpg",
+        "CheckChest.jpg",
+        "ChestLoot.jpg",
+        "ChestL2.jpg",
+        "ChestL3.jpg",
+        "PackEast.jpg"
+      ]
+    },
+    {
+      "lesson_id": "poe2_059_clearfell_bridge",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "clearfell",
+        "quest"
+      ],
+      "summary": "Trong bản Clearfell đã khảo sát có lối hẹp đi xuống từ phía Mud Burrow. Cuối lối có checkpoint ngay cầu gỗ. Phía bên kia có nhóm Court Guard và checkpoint thứ hai.",
+      "recommended_action": "Xác định hai đầu cầu trên bản đồ trước khi đi. Nhắm Q dọc mặt cầu và đặt Earthquake vào nhóm chặn đầu cầu. Qua checkpoint thứ hai tìm rương. Nếu bản đồ tạo lại, tìm mốc mới.",
+      "evidence_frames": 6,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T11:21:24Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "wood02/survey2.jpg",
+        "ForestLive.jpg",
+        "Crossed.jpg",
+        "Guard3.jpg",
+        "East1.jpg",
+        "East2.jpg"
+      ]
+    },
+    {
+      "lesson_id": "poe2_059_checkpoint_route",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "cave",
+        "mud_burrow"
+      ],
+      "summary": "Ở Mud Burrow đã mở bốn checkpoint. Từ Vile Nest đi qua các mốc giữa rồi đến mốc gần cửa Clearfell. Hình bản đồ trượt sau mỗi lần dịch chuyển.",
+      "recommended_action": "Bấm cột checkpoint để xem các mốc xanh. Xác định mốc đang đứng và mốc muốn đến theo hình phòng. Đọc lại bản đồ sau mỗi lần dịch chuyển. Đến lối ra, kiểm tra tên vùng mới sau khi qua cửa.",
+      "evidence_frames": 6,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T11:21:24Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "CPNest.jpg",
+        "CPMiddle.jpg",
+        "CPMiddle2.jpg",
+        "CPEntrance.jpg",
+        "ExitClear.jpg",
+        "Clear4.jpg"
+      ]
+    },
     {
       "lesson_id": "poe2_059_vile_nest",
       "kind": "stage_tactic",
@@ -608,6 +683,30 @@
     }
   },
   "errors_to_avoid": [
+    {
+      "lesson_id": "poe2_059_burn_roll",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "clearfell",
+        "combat"
+      ],
+      "summary": "Khi đánh Vile Hag và Vile Imp, biểu tượng cam xuất hiện ở hàng hiệu ứng phía trên trái. Có lượt máu tụt từ khoảng 79% xuống 24% trong lúc dùng E.",
+      "recommended_action": "Khi máu đang tụt và có dấu hiệu cháy, dùng bình còn liều sớm và lăn khỏi hướng quái. Tránh W và E trong lúc cháy. Đừng mở cổng khi bị vây dù không thấy thanh máu trên đầu quái.",
+      "evidence_frames": 5,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T11:21:24Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "vile05.jpg",
+        "vile21.jpg",
+        "burn15.jpg",
+        "wood02/review.jpg",
+        "PortForest2.jpg"
+      ]
+    },
     {
       "lesson_id": "poe2_059_devourer_poison",
       "kind": "error_to_avoid",
