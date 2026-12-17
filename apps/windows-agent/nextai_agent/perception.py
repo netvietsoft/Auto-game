@@ -486,7 +486,11 @@ class Tier1VisionPerception:
                     continue
                 # Exclude fire, minimap, quest text and bulky red effects.
                 # Loại lửa, bản đồ nhỏ, chữ nhiệm vụ và mảng đỏ dày.
-                if (red[y-rim:y+rim+1, start:end].mean() > 0.55
+                # Bars have a narrow vertical peak on both edges. Loại cạnh gỗ sáng có màu đỏ tăng dần.
+                peak = r[y:y+2, start:end].mean(axis=1).max()
+                border = max(r[y-rim, start:end].mean(), r[y+rim, start:end].mean())
+                shoulder = max(r[y-1, start:end].mean(), r[y+min(3, rim), start:end].mean())
+                if (peak - shoulder < 18 or peak - border < 21 or red[y-rim:y+rim+1, start:end].mean() > 0.55
                         or r[y, start:end].std() > 17
                         or min(r[y-rim, start:end].mean(), r[y+rim, start:end].mean()) > 51):
                     continue

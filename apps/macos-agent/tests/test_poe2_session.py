@@ -114,6 +114,9 @@ class SessionTests(unittest.TestCase):
         arr[280:282, 420:434] = (87, 24, 20)
         arr[240:252, 400:425] = (190, 24, 17)
         arr[223:225, 520:553] = (230, 161, 20)
+        # A lit wooden beam can resemble a faint red bar. Gỗ gần lửa có thể trông như vạch máu.
+        arr[300:302, 551:575] = (88, 44, 39)
+        arr[302:308, 551:575] = (104, 78, 49)
         arr[104:106, 725:749] = (148, 28, 20)
         for scale in (1, 2):
             vision = Tier1VisionPerception(self.profile)

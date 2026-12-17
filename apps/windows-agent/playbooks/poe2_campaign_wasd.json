@@ -1,6 +1,6 @@
 {
   "profile_id": "poe2_campaign_wasd",
-  "version": "1.9",
+  "version": "1.10",
   "game": "Path of Exile 2",
   "distilled_from": "PoE 2 Research (TASK-049..053) + Real-Time 8-Sector Incoming Threat & Ground-Crawler Hyper-Reflex Engine (TASK-054)",
   "verified_rules": [
@@ -210,6 +210,29 @@
     }
   ],
   "stage_tactics": [
+    {
+      "lesson_id": "poe2_059_mud_gate",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "mud_burrow",
+        "clearfell"
+      ],
+      "summary": "Từ Clearfell, AutoGame đã lần theo biểu tượng màu cam, xác nhận nhãn Mud Burrow và qua cửa trong một lượt. Hai mẫu tải cùng lần bấm chỉ là một lần chuyển khu.",
+      "recommended_action": "Chỉ theo dấu cam khi nhiệm vụ ghi Travel to Mud Burrow. Đối chiếu chữ trên cửa rồi bấm khi an toàn. Sau màn tải, kiểm tra tên khu và mục tiêu Find the Devourer and slay it trước khi dò nhánh tiếp theo.",
+      "evidence_frames": 4,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T10:05:55Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "Field16.jpg",
+        "mudreturn.jpg",
+        "mudinside.jpg",
+        "mudnext.jpg"
+      ]
+    },
     {
       "lesson_id": "poe2_059_earthquake",
       "kind": "stage_tactic",
@@ -438,6 +461,28 @@
     }
   },
   "errors_to_avoid": [
+    {
+      "lesson_id": "poe2_059_wood_embers",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "clearfell",
+        "targeting"
+      ],
+      "summary": "Lửa trên đống gỗ gần cầu Clearfell đã tạo vệt đỏ giống máu quái. Nhân vật liên tục dùng chiêu mà máu không giảm và vị trí không thay đổi.",
+      "recommended_action": "Kiểm tra độ tương phản của vạch với nền cả phía trên lẫn phía dưới. Nếu nhiều lần không có mục tiêu sau khi rê chuột, bỏ điểm cũ và đi khỏi đống gỗ. Không đếm số lần bấm chiêu là số lần trúng.",
+      "evidence_frames": 3,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T10:05:55Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "logsmistake.jpg",
+        "logslight.jpg",
+        "farm01/current.jpg"
+      ]
+    },
     {
       "lesson_id": "poe2_059_checkpoint_threat",
       "kind": "error_to_avoid",

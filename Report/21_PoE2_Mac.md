@@ -54,3 +54,10 @@ Ruff và mypy kiểm tra sáu tệp Python. Có 42 kiểm thử Windows và 19 k
 - Đã về Clearfell Encampment, kiểm tra túi còn 53 vàng, dùng đúng một ngọc cấp 1 để khắc Earthquake. Lắp vào ô trống bảng G, bấm ô R trên thanh phím để chọn kỹ năng, kiểm tra tooltip rồi ra khỏi trại để dùng. Đã thử R ở Clearfell và thấy vùng tròn dưới đất. Chưa dùng quan sát đó để kết luận đã đánh trúng quái.
 - Trước khi sửa, hai khung hình Mud Simulacrum ở vị trí khác nhau đều bị gán mục tiêu (499, 238) do thanh trên. Khi phát lại ảnh 960 × 568, bản vá xác định hai điểm (533, 218) và (413, 193) từ thanh nhỏ trên đầu. Chưa xác nhận tỉ lệ trúng. Giữ nguyên giới hạn của hồ sơ khác.
 - Đã chạy 42 kiểm thử Windows, 23 kiểm thử Mac. Có 63 kiểm thử đạt, hai bộ ảnh Diablo IV chưa có để phát lại. Ruff và mypy đạt trên sáu tệp Python.
+
+## Kiểm tra lượt AutoGame tại Clearfell từ 16 giờ 58 phút 52 đến 17 giờ 03 phút 58
+
+- Bộ quan sát lưu 318 mẫu, gồm 98 mẫu được gắn nhãn giao tranh. Không gặp màn hình chết. Một số mẫu ở đống gỗ là nhận diện sai. Giữ số liệu thô và không quy đổi sang số trận thắng.
+- Tại cầu, đã gửi R rồi E, đánh chuột trái vào vị trí đặt đe sau khoảng 1,3 giây. Tiếp đó dùng W, uống bình 1 khi còn khoảng 61% máu. Thanh Rotten Wolf còn khoảng một phần tư, nhân vật hồi máu và di chuyển tiếp. Không gán riêng sát thương cho một chiêu khi nhiều chiêu cùng tác dụng.
+- Lúc đứng gần đống gỗ, vệt sáng màu đỏ gây ra nhiều lần đánh hụt. Bản sửa kiểm tra độ sắc theo chiều dọc ở cả hai cạnh vạch máu. Phát lại trên hai ảnh đống gỗ, không còn mục tiêu. Phát lại hai ảnh Mud Simulacrum vẫn thấy cả hai vị trí cần nhắm.
+- AutoGame đã xác định cửa Mud Burrow bằng dấu cam kết hợp với nhãn trên cửa và mục tiêu nhiệm vụ ở Clearfell. Đã xác nhận qua màn tải và thấy nhiệm vụ tìm Devourer. Lượt trong hang được ghi riêng.
