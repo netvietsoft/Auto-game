@@ -94,7 +94,7 @@ class SessionTests(unittest.TestCase):
         """Avoid conflicting skill instructions. Không trộn phím của hồ sơ WASD."""
         book = StagePlaybookStore()
         notes = "\n".join(briefing(book, self.pid))
-        for tip in ("Q chỉ đi", "W Rolling Slam", "Miller", "Mud Burrow", "Mana Flask"):
+        for tip in ("Q chỉ đi", "W Rolling Slam", "Miller", "Mud Burrow", "Mana Flask", "Control + Space", "Out of Flasks"):
             self.assertIn(tip, notes)
         for key in ("WASD", "W/A/S/D", "Q/E/R/T", "Rolling Slam (Q)"):
             self.assertNotIn(key, notes)

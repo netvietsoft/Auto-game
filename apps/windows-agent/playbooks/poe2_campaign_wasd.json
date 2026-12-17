@@ -1,6 +1,6 @@
 {
   "profile_id": "poe2_campaign_wasd",
-  "version": "1.6",
+  "version": "1.7",
   "game": "Path of Exile 2",
   "distilled_from": "PoE 2 Research (TASK-049..053) + Real-Time 8-Sector Incoming Threat & Ground-Crawler Hyper-Reflex Engine (TASK-054)",
   "verified_rules": [
@@ -368,6 +368,52 @@
     }
   },
   "errors_to_avoid": [
+    {
+      "lesson_id": "poe2_059_empty_flasks",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "combat",
+        "mud_burrow"
+      ],
+      "summary": "Trong Mud Burrow, Warrior bị hạ sau cảnh báo Out of Flasks khi gặp Flesh Larva. Skydive đã hồi sinh ở checkpoint.",
+      "recommended_action": "Quan sát mức bình khi sắp vào đám đông. Khi cạn, ngừng lặp phím 1, lùi theo lối đã mở và tránh bị bao vây. Sau hồi sinh kiểm tra quái quanh checkpoint trước khi mở bản đồ.",
+      "evidence_frames": 4,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T09:19:39Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "event0089.jpg",
+        "event0108.jpg",
+        "event0110.jpg",
+        "event0127.jpg"
+      ]
+    },
+    {
+      "lesson_id": "poe2_059_skydive_focus",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "session_start",
+        "skydive"
+      ],
+      "summary": "Skydive có thể hiển thị bản nháp khi bàn phím vẫn hướng vào game. Lượt thành công bắt đầu từ PoE 2 ở phía trước.",
+      "recommended_action": "Mở Control + Space từ game, giữ game ở trước. Kiểm tra tiêu điểm trong ô nhập Skydive và ký tự thử trước khi gửi. Chỉ tính giờ khi bản nháp biến mất, nút Dừng, tên tác vụ và thao tác thật đều xuất hiện.",
+      "evidence_frames": 4,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T09:19:39Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "Skydive draft remained with AXFocused false",
+        "Control + Space from game and AXFocused true",
+        "s1.jpg",
+        "s2.jpg"
+      ]
+    },
     {
       "lesson_id": "poe2_059_fire",
       "kind": "error_to_avoid",
