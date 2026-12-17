@@ -379,7 +379,8 @@ class StagePlaybookStore:
             was_dead = possible_respawn = False
             empty_combat_frames = 0
             # A single hit can stop motion. Không tính đứng yên do trúng đòn là kẹt đường.
-            still = state == "NAVIGATION" and row.get("is_stuck") and (previous_hp is None or hp >= previous_hp)
+            still = (state == "NAVIGATION" and row.get("is_stuck") and hp > 45
+                     and (previous_hp is None or hp >= previous_hp))
             stationary_frames = stationary_frames + 1 if still else 0
             if stationary_frames >= 3:
                 counts["stuck"] += 3 if stationary_frames == 3 else 1

@@ -211,6 +211,31 @@
   ],
   "stage_tactics": [
     {
+      "lesson_id": "poe2_059_recovery_route",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "navigation",
+        "clearfell",
+        "mud_burrow"
+      ],
+      "summary": "Từ Mud Burrow đã về Clearfell Encampment, sau đó mở Teleport đi Clearfell với máu và bình đã hồi. Nhật ký nhiệm vụ chuyển về Travel to Mud Burrow.",
+      "recommended_action": "Nếu không thể tiến qua đàn quái, về trại khi an toàn, kiểm tra bình rồi chọn điểm dịch chuyển. Khi ra Clearfell phải tìm lại cửa hang. Phân biệt chuyển khu với hồi sinh và kiểm tra mục tiêu nhiệm vụ sau khi tải.",
+      "evidence_frames": 5,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T09:37:35Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "event1106.jpg",
+        "event1131.jpg",
+        "event1156.jpg",
+        "event1163.jpg",
+        "event1206.jpg"
+      ]
+    },
+    {
       "lesson_id": "poe2_059_mud_burrow",
       "kind": "stage_tactic",
       "stage_tags": [
@@ -368,6 +393,29 @@
     }
   },
   "errors_to_avoid": [
+    {
+      "lesson_id": "poe2_059_checkpoint_threat",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "dead",
+        "mud_burrow"
+      ],
+      "summary": "Tại Mud Burrow, Mud Simulacrum và quái khác đã áp sát cả khu vực checkpoint. Nhân vật vừa hồi sinh vẫn có thể mất máu ngay.",
+      "recommended_action": "Kiểm tra vùng quanh nhân vật trước khi mở Tab. Khi bị chặn ngay cửa hẹp, ưu tiên thoát vòng vây và hồi máu. Chờ lúc an toàn để nhập hướng dẫn mới, vì gõ lúc giao tranh có thể ngắt thao tác.",
+      "evidence_frames": 4,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T09:37:35Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "event0858.jpg",
+        "event0933.jpg",
+        "event0961.jpg",
+        "event0969.jpg"
+      ]
+    },
     {
       "lesson_id": "poe2_059_empty_flasks",
       "kind": "error_to_avoid",

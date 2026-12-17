@@ -76,7 +76,7 @@ class SessionTests(unittest.TestCase):
 
     def test_no_stuck_lesson_from_damage(self):
         """Require sustained stationary navigation. Bỏ mẫu đứng ngắn hoặc mất máu."""
-        rows = [dict(state="NAVIGATION", hp_pct=hp, is_stuck=True) for hp in (90, 65, 32, 32)]
+        rows = [dict(state="NAVIGATION", hp_pct=hp, is_stuck=True) for hp in (90, 65, 32, 32, 6.8, 6.8, 6.8, 6.8)]
         self.assertFalse(self.store.distill_episode_reflection(self.pid, rows, True))
         self.assertEqual(json.loads(self.path.read_text())["last_session"]["stuck"], 0)
         self.store.distill_episode_reflection(self.pid, [rows[0]] * 4, True)
@@ -117,7 +117,8 @@ class SessionTests(unittest.TestCase):
         """Avoid conflicting skill instructions. Không trộn phím của hồ sơ WASD."""
         book = StagePlaybookStore()
         notes = "\n".join(briefing(book, self.pid))
-        for tip in ("Q chỉ đi", "W Rolling Slam", "Miller", "Mud Burrow", "Mana Flask", "Control + Space", "Out of Flasks"):
+        for tip in ("Q chỉ đi", "W Rolling Slam", "Miller", "Mud Burrow", "Mana Flask", "Control + Space", "Out of Flasks",
+                    "Mud Simulacrum", "Travel to Mud Burrow"):
             self.assertIn(tip, notes)
         for key in ("WASD", "W/A/S/D", "Q/E/R/T", "Rolling Slam (Q)"):
             self.assertNotIn(key, notes)
