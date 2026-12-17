@@ -1,0 +1,35 @@
+# TASK-059 · Dùng chung kinh nghiệm PoE 2 trên Mac
+
+## Trước khi chơi
+
+Từ thư mục gốc AutoGame, chạy trong môi trường Mac của dự án.
+
+```sh
+cd apps/macos-agent
+.venv/bin/python -B -m nextai_macos.poe2_memory --profile poe2_click_to_move
+```
+
+AutoGame nạp sổ tay ngay trước phiên live. Khi người chơi chọn Skydive, người điều phối đọc kết quả trên và chuyển các bài học liên quan vào yêu cầu dành cho Skydive. Công cụ này chỉ đọc và ghi kinh nghiệm ngoại tuyến. Không chạy hai bộ điều khiển cùng lúc. Kiểm tra đúng cửa sổ, mục tiêu nhiệm vụ và phím hiện tại trước khi áp dụng kinh nghiệm cũ.
+
+## Lượt AutoGame ngày 17/12/2026
+
+- Nhật ký phần chơi tiếp từ 14 giờ 41 đến 15 giờ 18 theo giờ Việt Nam có 1.152 mẫu HUD, gồm 454 mẫu phân loại giao tranh và ba mẫu giao tranh có máu từ trên 0 đến 45%. Các con số là số mẫu quan sát, không dùng để tính số trận hay số quái.
+- Đã hạ The Bloated Miller, đến Clearfell Encampment, học Molten Forge, giải cứu Varric và tới checkpoint Mud Burrow. Lúc tạm dừng, Warrior cấp 3 có 82/82 máu. Kiểm tra lại nhiệm vụ Treacherous Ground và tìm Devourer trong hang.
+- Một lần chết ở Clearfell và hồi sinh tại checkpoint. Ba ảnh chết liên tiếp chỉ tính một lần. Đã loại một màn tải bị nhận nhầm là chết và hiệu chỉnh các mẫu bị nhận nhầm thợ rèn khi có thanh mục tiêu. Chưa có tình huống mất kết nối để xác minh đăng nhập lại.
+- Kiểm tra phím trong G. Với bộ phím đã quan sát, Q để đi, chuột trái Mace Strike, phải Raise Shield, W Rolling Slam và E Molten Forge. Nhả chuột khi bị cháy, kiểm tra liều bình 1, né khỏi vùng lửa và đo lại máu. Tránh dùng bình 2 vì tooltip che cầu mana.
+- Tám bài học có đối chiếu ảnh trong `apps/windows-agent/playbooks/poe2_campaign_wasd.json` chỉ áp dụng cho `poe2_click_to_move`. Số đếm và cảnh báo từ dấu hiệu HUD ở `apps/windows-agent/playbooks/episodes/poe2_click_to_move.json`. Dữ liệu này thuộc phiên AutoGame.
+
+## Ghi sau mỗi phiên
+
+Trong phiên dùng bộ điều khiển ngoài, thu các quan sát HUD của riêng cửa sổ game thành JSONL bên ngoài Git. Mỗi dòng chứa `state`, `hp_pct` và các cờ boolean `is_dead`, `is_loading`, `is_modal_open`, `is_stuck` nếu quan sát được. Ghi đúng một lần sau khi dừng điều khiển, từ thư mục `apps/macos-agent`.
+
+```sh
+.venv/bin/python -B -m nextai_macos.poe2_memory --record "$HUD_JSONL"
+.venv/bin/python -B -m nextai_macos.poe2_memory
+```
+
+Phiên live của AutoGame đã tự ghi khi đóng vòng lặp. Tránh nhập lại cùng nhật ký. Bằng chứng chưa đủ ngưỡng nằm trong `candidates`. Khi có chiến thuật mới, đối chiếu kết quả thực tế, đưa qua `StagePlaybookStore.propose_lesson`, giới hạn đúng hồ sơ rồi đọc lại bản tóm tắt. Không suy diễn đã thắng từ số khung hình. Kiểm tra diff, chỉ commit bài học đã lọc, mã sửa và kiểm thử liên quan. Để ảnh chụp, nội dung chat và dữ liệu tài khoản ngoài Git.
+
+## Kiểm tra
+
+Ruff và mypy kiểm tra sáu tệp Python. Có 42 kiểm thử Windows và 17 kiểm thử macOS đạt. Hai kiểm thử phát lại Diablo IV thiếu bộ ảnh mẫu. Đã phát lại ngoại tuyến các trạng thái máu thấp, tử vong, màn tải, tạm dừng và túi đồ. Phiên dùng Skydive cần được ghi riêng khi thực sự chạy.

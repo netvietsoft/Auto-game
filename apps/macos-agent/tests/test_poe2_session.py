@@ -1,0 +1,154 @@
+"""PoE 2 session regression tests. Kiểm tra hồi quy nhận diện và chưng cất PoE 2."""
+
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+import numpy as np
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from nextai_macos.core_loader import GameState, StagePlaybookStore, load_macos_profile
+from nextai_macos.macos_runner import MacOSGameAgentRunner
+from nextai_macos.poe2_memory import briefing, read_observations
+from nextai_agent.models import HudTelemetry
+from nextai_agent.perception import Tier1VisionPerception
+from nextai_agent.tactical_brain import HybridTacticalBrain
+
+
+class SessionTests(unittest.TestCase):
+    """No live input. Không phát sự kiện hệ điều hành."""
+
+    def setUp(self):
+        """Isolate each book. Mỗi bài thử dùng một sổ tay tạm."""
+        self.profile = load_macos_profile("poe2_click_to_move")
+        self.pid = self.profile.profile_id
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.store = StagePlaybookStore(self.root)
+        self.path = self.root / "episodes" / (self.pid + ".json")
+
+    def test_candidates_promote_without_duplicates_or_cross_profile_leaks(self):
+        """Count real evidence, never prescribe the Diablo key. Không lẫn phím của Diablo."""
+        row = {"state": "COMBAT", "hp_pct": 30}
+        self.store.distill_episode_reflection(self.pid, [row], persist=True)
+        self.assertEqual(briefing(self.store, self.pid), [])
+        self.store.distill_episode_reflection(self.pid, [row, row], persist=True)
+        self.assertIn("phím 1", " ".join(briefing(self.store, self.pid)))
+        self.assertEqual(briefing(self.store, "poe2_campaign_wasd"), [])
+        self.store.distill_episode_reflection(self.pid, [row], persist=True)
+        data = json.loads(self.path.read_text())
+        self.assertEqual((data["sessions"], data["totals"]["low_hp"]), (3, 4))
+        self.assertEqual(len(data["errors_to_avoid"]), 1)
+        self.assertFalse(data["candidates"])
+        self.assertFalse((self.root / (self.pid + ".json")).exists())
+
+    def test_no_false_victory_no_false_low_life(self):
+        """Loading, death and idle frames cannot imply a win. Không bịa kết quả khi tải hoặc chết."""
+        rows = [{"state": "COMBAT", "hp_pct": 90}] * 6 + [{"state": "LOADING", "hp_pct": 0}] * 5
+        self.assertEqual(self.store.distill_episode_reflection(self.pid, rows), [])
+        self.assertFalse(self.path.exists())
+        self.store.distill_episode_reflection(self.pid, rows + [{"state": "DEAD"}] * 7, True)
+        data = json.loads(self.path.read_text())
+        self.assertEqual((data["totals"]["deaths"], data["totals"]["low_hp"]), (1, 0))
+        self.assertEqual(data["verified_rules"], [])
+
+    def test_bridge_accepts_only_hud_fields(self):
+        """Keep free text out of shared memory. Loại nội dung tự do trước khi ghi kho."""
+        rows = read_observations(['{"state":"combat","hp_pct":24,"ocr":"private","key":"q"}'])
+        self.assertEqual(rows[0]["state"], "COMBAT")
+        self.assertNotIn("ocr", rows[0])
+        with self.assertRaises(ValueError):
+            read_observations(['{"state":"combat","hp_pct":-3}'])
+
+    def test_load_and_use_verified_constraints_before_offline_decisions(self):
+        """One read per run, never use Q to attack in the observed setup. Chỉ dùng ô đã kiểm tra."""
+        brain = HybridTacticalBrain(self.profile, enable_backend_vlm=False)
+        brain.load_session_lessons(mac_live=True)
+        tel = HudTelemetry(1, 960, 568, hp_pct=57, resource_pct=90, hp_delta=-5,
+                           ready_skills=["q", "w", "t"], detected_state=GameState.COMBAT)
+        with patch.object(brain.playbook_store, "load_playbook", side_effect=AssertionError("hot path I/O")):
+            self.assertEqual(brain.decide(tel, now_s=10).key, "1")
+            tel.hp_pct = 85
+            self.assertEqual(brain.decide(tel, now_s=13).key, "w")
+            self.assertIn("Miller", str(brain.stage_context(GameState.COMBAT)))
+            self.assertEqual(tel.ready_skills, ["q", "w", "t"])
+        self.assertNotIn("Miller", str(StagePlaybookStore().retrieve_stage_context("macos_poe2_farm", "COMBAT")))
+
+    def test_mana_occluded_by_skill_tooltip(self):
+        """Don't waste charges outside combat. Giữ bình mana khi đang xem kỹ năng."""
+        brain = HybridTacticalBrain(self.profile, enable_backend_vlm=False)
+        brain.load_session_lessons(mac_live=True)
+        tel = HudTelemetry(1, 960, 568, hp_pct=96, resource_pct=6, detected_state=GameState.NAVIGATION)
+        self.assertNotEqual(brain.decide(tel, now_s=5).key, "2")
+        tel.detected_state = GameState.COMBAT
+        self.assertEqual(brain.decide(tel, now_s=6).key, "2")
+
+    def test_briefing_respects_the_observed_controls(self):
+        """Avoid conflicting skill instructions. Không trộn phím của hồ sơ WASD."""
+        book = StagePlaybookStore()
+        notes = "\n".join(briefing(book, self.pid))
+        for tip in ("Q chỉ đi", "W Rolling Slam", "Miller", "Mud Burrow", "Mana Flask"):
+            self.assertIn(tip, notes)
+        for key in ("WASD", "W/A/S/D", "Q/E/R/T", "Rolling Slam (Q)"):
+            self.assertNotIn(key, notes)
+        self.assertIn("WASD", str(book.session_playbook("poe2_campaign_wasd")))
+
+    def test_mac_runner_writes_session_when_active_only(self):
+        """Exercise the production lifecycle with mock input. Thử vòng đời thật bằng đầu vào giả."""
+        runner = MacOSGameAgentRunner(self.profile, mode="live", enable_backend=False,
+                                      quartz_backend=Mock(), target_fps=60)
+        runner.playbook_store = runner.brain.playbook_store = self.store
+        runner.takeover.poll_events = Mock(return_value=dict(emergency_triggered=False,
+                                             toggle_triggered=False, human_moved_mouse=False))
+        runner.focus_guard.activate_target_window = Mock()
+        runner.focus_guard.is_target_foreground = Mock(return_value=(True, {"rect": (0, 0, 960, 568)}))
+        runner.controller.sync_cursor_from_os = Mock()
+        runner.execute_action = Mock()
+        runner.perception.analyze = Mock(return_value=HudTelemetry(
+            1, 960, 568, hp_pct=35, resource_pct=50, detected_state=GameState.COMBAT))
+        capture = Mock()
+        capture.grab.return_value = Image.new("RGB", (960, 568))
+        args = dict(skip_permission_check=True, capture_override=capture)
+        runner.run_live(start_active=False, max_cycles=1, **args)
+        self.assertFalse(self.path.exists())
+        report = runner.run_live(start_active=True, max_cycles=3, **args)
+        self.assertEqual(report["errors"], 0)
+        self.assertTrue(report["distilled_reflections"][0]["promoted"])
+        self.assertEqual(json.loads(self.path.read_text())["totals"]["low_hp"], 3)
+        runner.run_live(start_active=False, max_cycles=1, **args)
+        self.assertIn("phím 1", str(runner.brain.stage_context(GameState.COMBAT)))
+
+    def test_missing_hud_vs_real_checkpoint(self):
+        """Deny blind revival. Không bấm hồi sinh chỉ vì một mảng đỏ."""
+        vision = Tier1VisionPerception(self.profile)
+        arr = np.zeros((568, 960, 3), dtype=np.uint8)
+        arr[:28] = 235
+        arr[28:460] = 50
+        arr[388:401, 405:550] = (155, 24, 31)
+        t = vision.analyze(Image.fromarray(arr), frame_index=0)
+        self.assertTrue(t.is_loading)
+        self.assertFalse(t.is_dead)
+        arr[29:] //= 3
+        arr[480:550, 875:929] = (20, 30, 190)
+        arr[388:401, 405:550] = (153, 20, 19)
+        t = vision.analyze(Image.fromarray(arr), frame_index=1)
+        self.assertFalse(t.is_dead or t.is_loading or t.is_modal_open)
+        arr[428:433, 427:551:2] = (185, 164, 112)
+        t = vision.analyze(Image.fromarray(arr), frame_index=2)
+        self.assertTrue(t.is_dead)
+        act = HybridTacticalBrain(self.profile, enable_backend_vlm=False).decide(t)
+        self.assertEqual((act.x, act.y), (480, 430))
+
+    def test_atomic_failure_preserves_book(self):
+        """Reject invalid metrics safely. Không mất tệp cũ khi dữ liệu sai."""
+        fp = self.store.save_playbook(self.pid, {"ok": True})
+        with self.assertRaises(ValueError):
+            self.store.save_playbook(self.pid, {"bad": float("nan")})
+        self.assertEqual(json.loads(fp.read_text()), {"ok": True})

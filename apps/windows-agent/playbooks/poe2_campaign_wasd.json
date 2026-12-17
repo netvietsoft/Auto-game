@@ -1,9 +1,60 @@
 {
   "profile_id": "poe2_campaign_wasd",
-  "version": "1.5",
+  "version": "1.6",
   "game": "Path of Exile 2",
   "distilled_from": "PoE 2 Research (TASK-049..053) + Real-Time 8-Sector Incoming Threat & Ground-Crawler Hyper-Reflex Engine (TASK-054)",
   "verified_rules": [
+    {
+      "lesson_id": "poe2_059_guarded_hold",
+      "kind": "best_practice",
+      "stage_tags": [
+        "combat"
+      ],
+      "summary": "Ở Clearfell, một đợt cháy khi đang di chuyển từng làm Warrior chết. Lần sau đã hồi từ khoảng 40% lên đầy.",
+      "recommended_action": "Kiểm tra HP trong khi giữ chuột. Nếu bị dồn sát thương, nhả chuột, dùng bình 1 khi còn đủ liều, né khỏi vùng nguy hiểm rồi xác nhận máu đã tăng.",
+      "evidence_frames": 5,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T08:20:16Z",
+      "evidence": [
+        "bridge2.jpg",
+        "back.jpg",
+        "far5.jpg",
+        "warning.jpg",
+        "far7.jpg"
+      ],
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "combat_guard": {
+        "life_flask_below_pct": 60
+      }
+    },
+    {
+      "lesson_id": "poe2_059_miller",
+      "kind": "best_practice",
+      "stage_tags": [
+        "combat",
+        "riverbank"
+      ],
+      "summary": "Đã hạ The Bloated Miller với chùy và khiên.",
+      "recommended_action": "Chọn thân boss, giữ Mace Strike khi máu boss còn giảm. Né ngang bằng Space lúc giơ đao. Dùng Rolling Slam dọn quái gọi thêm, kiểm tra máu trong khi giữ chuột.",
+      "evidence_frames": 6,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T08:13:50Z",
+      "evidence": [
+        "hit.jpg",
+        "evade.jpg",
+        "aoe.jpg",
+        "last.jpg",
+        "finish.jpg",
+        "drops.jpg"
+      ],
+      "profile_ids": [
+        "poe2_click_to_move"
+      ]
+    },
     {
       "lesson_id": "poe2_bp_01_dual_flask_hotkeys",
       "kind": "best_practice",
@@ -16,6 +67,7 @@
     },
     {
       "lesson_id": "poe2_bp_02_wasd_aim_separation",
+      "excluded_profile_ids": ["poe2_click_to_move"],
       "kind": "best_practice",
       "stage_tags": ["combat", "navigation", "global"],
       "summary": "Use WASD movement independently from mouse cursor aiming to kite backwards/sideways while keeping damage locked on targets",
@@ -26,6 +78,7 @@
     },
     {
       "lesson_id": "poe2_bp_03_dodge_roll_physics",
+      "excluded_profile_ids": ["poe2_click_to_move"],
       "kind": "best_practice",
       "stage_tags": ["combat", "global"],
       "summary": "Spacebar Dodge Roll has 0 cooldown and cancels long skill animations, avoiding direct strikes/projectiles initially but NOT ground AoEs/DoTs",
@@ -146,6 +199,7 @@
     },
     {
       "lesson_id": "poe2_bp_15_realtime_8sector_incoming_threat_reflex",
+      "excluded_profile_ids": ["poe2_click_to_move"],
       "kind": "best_practice",
       "stage_tags": ["combat", "global"],
       "summary": "When HP drops continuously without visible overhead enemy bars (tiny ground-hugging crawlers or off-angle hits), compute <4ms 8-sector frame-diff + hit-effect energy around the player and unleash AoE Rolling Slam (Q) + 3-arc melee cleave toward the peak threat sector, or Dodge Roll opposite it",
@@ -156,6 +210,79 @@
     }
   ],
   "stage_tactics": [
+    {
+      "lesson_id": "poe2_059_mud_burrow",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "clearfell",
+        "navigation"
+      ],
+      "summary": "Đã đến Mud Burrow sau khi giải cứu Varric, qua cầu và tìm thấy Waypoint ở Clearfell.",
+      "recommended_action": "Tìm nhãn Mud Burrow gần Waypoint trên bản đồ hiện tại. Đợi tải xong, đối chiếu nhiệm vụ tìm Devourer và xác nhận checkpoint trong hang.",
+      "evidence_frames": 7,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T08:20:16Z",
+      "evidence": [
+        "cross2.jpg",
+        "far9.jpg",
+        "point.jpg",
+        "mudgate.jpg",
+        "loading.jpg",
+        "mud.jpg",
+        "mudstart.jpg"
+      ],
+      "profile_ids": [
+        "poe2_click_to_move"
+      ]
+    },
+    {
+      "lesson_id": "poe2_059_forge",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "combat",
+        "clearfell"
+      ],
+      "summary": "Warrior cầm chùy đã dùng Molten Forge phối hợp Mace Strike và Rolling Slam khi bị vây.",
+      "recommended_action": "Kiểm tra vị trí phím, chi phí mana và hồi chiêu. Gọi đe, đánh chùy vào vùng mục tiêu, dùng Rolling Slam vào nhóm quái, kiểm tra lại thanh máu.",
+      "evidence_frames": 4,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T08:13:50Z",
+      "evidence": [
+        "forged.jpg",
+        "E.jpg",
+        "wolves.jpg",
+        "far3.jpg"
+      ],
+      "profile_ids": [
+        "poe2_click_to_move"
+      ]
+    },
+    {
+      "lesson_id": "poe2_059_clearfell",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "navigation",
+        "clearfell"
+      ],
+      "summary": "Ở Clearfell đã gặp rương Abandoned Stash và đoàn xe Varric gần các checkpoint khác nhau.",
+      "recommended_action": "Đối chiếu bản đồ Tab với bờ sông và cầu. Tránh lặp nhánh đã mở. Hạ lính canh, mở cửa xe và nói chuyện với Varric. Không áp hướng cố định cho bản đồ mới.",
+      "evidence_frames": 5,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T08:13:50Z",
+      "evidence": [
+        "camp3.jpg",
+        "sw2.jpg",
+        "caravan1.jpg",
+        "quest.jpg",
+        "cross2.jpg"
+      ],
+      "profile_ids": [
+        "poe2_click_to_move"
+      ]
+    },
     {
       "lesson_id": "poe2_act1_ogham",
       "kind": "stage_tactic",
@@ -178,6 +305,7 @@
     },
     {
       "lesson_id": "poe2_act3_vaal_utzaal",
+      "excluded_profile_ids": ["poe2_click_to_move"],
       "kind": "stage_tactic",
       "stage_tags": ["act3", "combat", "navigation"],
       "summary": "Act 3 (Vaal Jungle & Utzaal): Defeat Mighty Silverfist (+2 Weapon Set Points), Xyclucian (Trial of Chaos 2nd Ascendancy), Viper Napuatzi and Doryani",
@@ -241,7 +369,81 @@
   },
   "errors_to_avoid": [
     {
+      "lesson_id": "poe2_059_fire",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "navigation",
+        "combat"
+      ],
+      "summary": "Đuốc gần checkpoint dễ bị nhầm với vạch máu và gây phí mana.",
+      "recommended_action": "Đòi hỏi vạch ngang mảnh trên nền tối, kiểm tra nhiều ảnh. Khi dính cháy, ngắt đường đi và né khỏi vùng lửa, kiểm tra bình máu phím 1.",
+      "evidence_frames": 4,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T08:13:50Z",
+      "evidence": [
+        "clearfell.jpg",
+        "field.jpg",
+        "path1.jpg",
+        "bridge2.jpg"
+      ],
+      "profile_ids": [
+        "poe2_click_to_move"
+      ]
+    },
+    {
+      "lesson_id": "poe2_059_death",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "dead",
+        "blacksmith",
+        "combat"
+      ],
+      "summary": "Tối màn hình và mất màu cầu máu không đủ để kết luận đang ở thợ rèn hay đã chết.",
+      "recommended_action": "Kiểm tra cầu mana, HUD, bảng hồi sinh và nút checkpoint trước khi bấm. Không gửi phím qua màn hình tải. Đọc lại sau khi hồi sinh.",
+      "evidence_frames": 4,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T08:13:50Z",
+      "evidence": [
+        "low.png",
+        "death.png",
+        "bridge2.jpg",
+        "back.jpg"
+      ],
+      "profile_ids": [
+        "poe2_click_to_move"
+      ]
+    },
+    {
+      "lesson_id": "poe2_059_warrior_slots",
+      "mac_attack_slots": ["w", "e"],
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "combat",
+        "riverbank"
+      ],
+      "summary": "Warrior click-to-move có thể đã học chiêu nhưng ô phím còn trống.",
+      "recommended_action": "Kiểm tra G và tooltip. Ở bộ phím đã xem, chuột trái đánh chùy, phải giơ khiên, Q chỉ đi, W Rolling Slam, E Molten Forge sau khi gắn. Không chọn ô trống.",
+      "evidence_frames": 6,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T08:13:50Z",
+      "evidence": [
+        "mace.jpg",
+        "shield.jpg",
+        "move.jpg",
+        "slam.jpg",
+        "W.jpg",
+        "E.jpg"
+      ],
+      "profile_ids": [
+        "poe2_click_to_move"
+      ]
+    },
+    {
       "lesson_id": "poe2_err_01_red_flash_unblockable",
+      "excluded_profile_ids": ["poe2_click_to_move"],
       "kind": "error_to_avoid",
       "stage_tags": ["combat", "global"],
       "summary": "NEVER attempt to block or facetank Boss Red-Flash telegraph attacks — they are unblockable and often lethal",
@@ -262,6 +464,7 @@
     },
     {
       "lesson_id": "poe2_err_03_wrong_potion_hotkey",
+      "excluded_profile_ids": ["poe2_click_to_move"],
       "kind": "error_to_avoid",
       "stage_tags": ["combat", "global"],
       "summary": "Do NOT press 'Q' for Life Potion (Diablo IV habit) or '3-5' for utility flasks (PoE 1 habit)",
@@ -332,6 +535,7 @@
     },
     {
       "lesson_id": "poe2_err_10_bridge_torch_false_enemy_and_pause_refer_trap",
+      "excluded_profile_ids": ["poe2_click_to_move"],
       "kind": "error_to_avoid",
       "stage_tags": ["combat", "navigation", "global"],
       "summary": "Orange-red bridge torches/campfires (66x25) mimic enemy healthbars/loot causing blind swings with zero monsters, and clicking REFER A FRIEND on GAME PAUSED launches Chrome",

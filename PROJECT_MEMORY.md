@@ -133,3 +133,6 @@ Trạng thái phát hành: **v2.5.0 Cyber Neon Edition (100% Production Ready & 
 | **Windows Latency Reduction (`-84.1%` 4K p95), Session-Scoped OCR & Async Pipeline (TASK-056)** | `100% GREEN` | Zero-copy shared read-only RGB array (`decide+validate` 4K `17.18→0.28ms`), strided playfield keeping native Minimap+OCR (`4K p95: 276.08→43.88ms`), `zone_header` + distinct `ocr_read_id` + `LOADING`/`reset` invalidation, `async_pipeline.py` (`LatestFrameSlot`, `AsyncOcrWorker`, `ObservationSnapshot`, 23-col CSV), `Report/23`, **41/41 Win + 10/10 macOS PASS** |
 | **Real Minimap-to-Grid A* Pathfinding & Skills/Inventory Panel Guard (TASK-057)** | `100% GREEN` | `MinimapTerrainGridMapper` (pure lavender contour `b-g>=15` erasing 100% 3D river glare, white-label icon verification erasing burning-ground speckles, player-seeded BFS road flood-fill + live A* at `40.3–43.4ms` 4K verified visually on 3/3 real 4K minimaps), `detect_poe2_side_panel_open()`, **42/42 Win + 10/10 macOS PASS** |
 
+
+## TASK-059 · Kinh nghiệm PoE 2 trên Mac
+- Dùng hồ sơ `poe2_click_to_move`. Trước mỗi phiên, đọc bài học đã kiểm chứng bằng `nextai_macos.poe2_memory`. Với Skydive, đưa hướng dẫn liên quan vào yêu cầu và ghi một lượt quan sát HUD sau khi chơi. AutoGame live tự nạp và ghi. Xem [quy trình và bằng chứng](Report/21_PoE2_Mac.md).

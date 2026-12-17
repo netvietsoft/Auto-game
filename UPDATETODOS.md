@@ -77,3 +77,6 @@ Cập nhật lần cuối: 2026-09-14 17:25 | Quản lý: Thư ký (Agent 0 - Or
 | `PHASE-57` / `TASK-057` | Bộ Chuyển Đổi Minimap Thật Sang Lưới A* (`MinimapTerrainGridMapper`), Lọc Sạch Phản Chiếu Nước 3D / Đốm Lửa & Nhận Diện Bảng `SKILLS / INVENTORY` | Agent 1, 3, 6, 12 | `DONE` | Xây dựng `MinimapTerrainGridMapper` trong `navigation_engine.py`: tách chuẩn nét viền tường tím-oải hương PoE 2 (`b-g>=15, g-r<=7`, loại 100% ánh nước sông 3D sau minimap), kiểm chứng nhãn chữ trắng phía trên biểu tượng cổng đồng 4K (loại 100% đốm lửa cháy giả cổng), loang BFS từ ô dấu `X` tìm đúng hành lang liên thông và chạy **A* trực tiếp trên ảnh minimap thật** (`40.3–43.4ms` ở 4K); thêm `detect_poe2_side_panel_open()` nhận bảng `SKILLS`/`INVENTORY` (`gold+redX`, 0% báo nhầm máu thấp); xác thực bằng mắt trên 3 ảnh vẽ A* thật (`01_bridge_t060s`, `02_bridge_t120s`, `03_deadend_t061s`) + `test_23`. Kiểm thử **42/42 Windows + 10/10 macOS PASS**. |
 
 
+
+## TASK-059 · PoE 2 trên Mac
+- [x] Chia sẻ bài học theo bộ phím, sửa nhận diện máu thấp, hồi sinh và tải cảnh. Đã kiểm tra nạp và ghi sau lượt chơi. Xem [hướng dẫn](Report/21_PoE2_Mac.md).

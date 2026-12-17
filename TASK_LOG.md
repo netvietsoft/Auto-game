@@ -626,3 +626,10 @@ Cơ chế quản lý: Thư ký (Agent 0 - Orchestrator) đồng bộ và xác nh
   - Header và System Navigation Bar có khoảng cách căn lề chuẩn mực (`fitsSystemWindows`), không che khuất hay đè lên nút hệ thống.
   - Đầy đủ 3 khối chức năng: `AI GAMING AGENT`, `SINGLE TARGET MODE`, `MULTI TARGETS MODE` cùng thanh 4 Tab Menu dưới đáy.
 - **Trạng thái**: Hoàn tất 100%, sẵn sàng sử dụng.
+
+## TASK-059 · PoE 2 trên Mac · 2026-12-17
+- Yêu cầu của chủ dự án. Ghi bài học sau lượt, nạp trước khi chơi, phân biệt tải cảnh, hồi sinh và máu thấp. Kiểm tra lại dữ liệu thật và test tự động.
+- files_allowed gồm apps/windows-agent/nextai_agent/{knowledge_distiller,perception,tactical_brain}.py, apps/windows-agent/playbooks/poe2_campaign_wasd.json, apps/macos-agent/nextai_macos/macos_runner.py, tests của hai agent, TASK_LOG.md, PROJECT_MEMORY.md, UPDATETODOS.md và Report/21_PoE2_Mac.md. Giữ nguyên các vùng khóa.
+
+- TASK-059 mở rộng theo yêu cầu dùng chung Skydive. Thêm apps/macos-agent/nextai_macos/poe2_memory.py và apps/windows-agent/playbooks/episodes/poe2_click_to_move.json. Đã ghi tám bài học vào kho, kiểm tra lại bằng ảnh cũ và hai bộ unittest. Cần thử ghi, nạp và kiểm tra quyền Skydive.
+- Đã ghi một lượt AutoGame từ 1.152 mẫu HUD. Chạy lại 42 kiểm thử Windows và 19 macOS, 59 đạt và hai bỏ qua do thiếu dữ liệu Diablo IV. Ruff và mypy đạt trên sáu tệp Python. Hướng dẫn cho phiên dùng Skydive nằm ở Report/21_PoE2_Mac.md.
