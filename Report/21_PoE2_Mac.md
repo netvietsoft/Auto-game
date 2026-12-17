@@ -33,3 +33,10 @@ Phiên live của AutoGame đã tự ghi khi đóng vòng lặp. Tránh nhập l
 ## Kiểm tra
 
 Ruff và mypy kiểm tra sáu tệp Python. Có 42 kiểm thử Windows và 17 kiểm thử macOS đạt. Hai kiểm thử phát lại Diablo IV thiếu bộ ảnh mẫu. Đã phát lại ngoại tuyến các trạng thái máu thấp, tử vong, màn tải, tạm dừng và túi đồ. Phiên dùng Skydive cần được ghi riêng khi thực sự chạy.
+
+## Lỗi khởi chạy bộ điều khiển ngoài trên Mac
+
+- Xác định đúng cửa sổ PoE 2 mỗi khi mở lại. Trong lần thử ngày 17/12, có hai cửa sổ cùng tên và cùng kích thước. Mã tiến trình, số cửa sổ và vị trí đều có thể đổi. Sau khi vào lại bằng phiên lưu, đã thấy checkpoint, thanh máu đầy và mục tiêu Find the Devourer and slay it. Khi cửa sổ biến mất, dừng bộ quan sát cũ và xác nhận lại nhân vật trước khi tiếp tục.
+- Kiểm tra phần quyền và thông báo hạn mức của Skydive trước khi giao việc. Có thể mở ứng dụng từ ChatGPT. Giữ nguyên ứng dụng bên trong gói ChatGPT khi thêm biểu tượng vào Cài đặt hệ thống.
+- Đã thấy văn bản trong ô Skydive dù tiêu điểm bàn phím thuộc game. Khi còn bản nháp, không bấm Return vào cửa sổ game. Xác nhận lệnh đã được nhận và có hành động trong game trước khi tính thời gian. Chỉ di chuyển chuột hay tự đứng yên ở checkpoint cũng chưa chứng minh Skydive đã chơi.
+- Bỏ các mẫu khi chờ thiết lập và tạm dừng khỏi số liệu phiên. Không ghi lỗi kẹt đường cho các mẫu này. Tránh chạy thêm bộ điều khiển khác trong lúc chờ Skydive.
