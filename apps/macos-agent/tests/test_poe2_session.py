@@ -59,6 +59,29 @@ class SessionTests(unittest.TestCase):
         self.assertEqual((data["totals"]["deaths"], data["totals"]["low_hp"]), (1, 0))
         self.assertEqual(data["verified_rules"], [])
 
+    def test_fast_respawn_is_not_a_confirmed_death(self):
+        """Treat a missed banner as uncertain. Không gộp suy đoán vào số lần chết."""
+        empty = {"state": "COMBAT", "hp_pct": 0}
+        full = {"state": "NAVIGATION", "hp_pct": 98}
+        load = {"state": "LOADING"}
+        rows = [empty, empty, load, load, full, full, load, full, empty, load, full]
+        rows += [empty, empty, load, *read_observations(['{"state":"navigation"}'])]
+        self.assertFalse(self.store.distill_episode_reflection(self.pid, rows, True))
+        counts = json.loads(self.path.read_text())["last_session"]
+        self.assertEqual((counts["deaths"], counts["possible_respawns"]), (0, 1))
+        dead = {"state": "DEAD"}
+        self.store.distill_episode_reflection(self.pid, [dead, empty, dead, empty, empty, load, full], True)
+        counts = json.loads(self.path.read_text())["last_session"]
+        self.assertEqual((counts["deaths"], counts["possible_respawns"]), (1, 0))
+
+    def test_no_stuck_lesson_from_damage(self):
+        """Require sustained stationary navigation. Bỏ mẫu đứng ngắn hoặc mất máu."""
+        rows = [dict(state="NAVIGATION", hp_pct=hp, is_stuck=True) for hp in (90, 65, 32, 32)]
+        self.assertFalse(self.store.distill_episode_reflection(self.pid, rows, True))
+        self.assertEqual(json.loads(self.path.read_text())["last_session"]["stuck"], 0)
+        self.store.distill_episode_reflection(self.pid, [rows[0]] * 4, True)
+        self.assertEqual(json.loads(self.path.read_text())["last_session"]["stuck"], 4)
+
     def test_bridge_accepts_only_hud_fields(self):
         """Keep free text out of shared memory. Loại nội dung tự do trước khi ghi kho."""
         rows = read_observations(['{"state":"combat","hp_pct":24,"ocr":"private","key":"q"}'])

@@ -45,7 +45,8 @@ def read_observations(lines: Iterable[str]) -> List[Dict[str, Any]]:
         if not 0 <= hp <= 100:
             raise ValueError("Invalid hp_pct")
         observations.append({
-            "state": str(row["state"]).upper(), "hp_pct": hp,
+            "state": str(row["state"]).upper(),
+            **({"hp_pct": hp} if "hp_pct" in row else {}),
             **{name: row.get(name) is True for name in ("is_dead", "is_loading", "is_modal_open", "is_stuck")},
         })
     return observations

@@ -334,23 +334,56 @@ class StagePlaybookStore:
             "profile_id": profile_id, "sessions": 0, "totals": {},
             "verified_rules": [], "stage_tactics": [], "errors_to_avoid": [], "candidates": [],
         }
-        counts = dict(frames=0, combat=0, low_hp=0, stuck=0, deaths=0)
+        counts = dict(frames=0, combat=0, low_hp=0, stuck=0, deaths=0, possible_respawns=0)
         was_dead = False
+        empty_combat_frames = 0
+        possible_respawn = False
+        stationary_frames = 0
+        previous_hp: Optional[float] = None
         for row in records:
             state = str(row.get("state", "")).upper()
             counts["frames"] += 1
-            if row.get("is_loading") or state in ("LOADING", "INVENTORY", "BLACKSMITH", "CAPTCHA_HOLD"):
+            # A fast revival can skip the banner. Keep this signal out of verified deaths.
+            # Hồi sinh nhanh có thể mất ảnh báo chết. Chỉ ghi nghi vấn, không dạy agent bấm.
+            if row.get("is_loading") or state == "LOADING":
+                possible_respawn |= empty_combat_frames >= 2 and not was_dead
+                empty_combat_frames = stationary_frames = 0
+                previous_hp = None
+                continue
+            if state in ("INVENTORY", "BLACKSMITH", "CAPTCHA_HOLD"):
+                empty_combat_frames = stationary_frames = 0
+                possible_respawn = False
+                previous_hp = None
                 continue
             if row.get("is_dead") or state == "DEAD":
                 counts["deaths"] += int(not was_dead)
                 was_dead = True
+                possible_respawn = False
+                empty_combat_frames = stationary_frames = 0
+                previous_hp = None
                 continue
             if row.get("is_modal_open") or state not in ("COMBAT", "NAVIGATION", "LOOT", "WAIT_TARGET"):
+                empty_combat_frames = stationary_frames = 0
+                possible_respawn = False
+                previous_hp = None
                 continue
-            was_dead = False
+            hp = float(row.get("hp_pct", 100))
             counts["combat"] += int(state == "COMBAT")
-            counts["low_hp"] += int(state == "COMBAT" and 0 < float(row.get("hp_pct", 100)) <= 45)
-            counts["stuck"] += int(state == "NAVIGATION" and bool(row.get("is_stuck")))
+            counts["low_hp"] += int(state == "COMBAT" and 0 < hp <= 45)
+            if hp <= 0:
+                empty_combat_frames = empty_combat_frames + 1 if state == "COMBAT" else 0
+                stationary_frames = 0
+                previous_hp = None
+                continue
+            counts["possible_respawns"] += int(possible_respawn and hp >= 85 and "hp_pct" in row)
+            was_dead = possible_respawn = False
+            empty_combat_frames = 0
+            # A single hit can stop motion. Không tính đứng yên do trúng đòn là kẹt đường.
+            still = state == "NAVIGATION" and row.get("is_stuck") and (previous_hp is None or hp >= previous_hp)
+            stationary_frames = stationary_frames + 1 if still else 0
+            if stationary_frames >= 3:
+                counts["stuck"] += 3 if stationary_frames == 3 else 1
+            previous_hp = hp
 
         data["sessions"] += 1
         data["last_session"] = counts
