@@ -1,6 +1,6 @@
 {
   "profile_id": "poe2_campaign_wasd",
-  "version": "1.15",
+  "version": "1.16",
   "game": "Path of Exile 2",
   "distilled_from": "PoE 2 Research (TASK-049..053) + Real-Time 8-Sector Incoming Threat & Ground-Crawler Hyper-Reflex Engine (TASK-054)",
   "verified_rules": [
@@ -210,6 +210,30 @@
     }
   ],
   "stage_tactics": [
+    {
+      "lesson_id": "poe2_059_explore_edge",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "clearfell",
+        "navigation"
+      ],
+      "summary": "Qua cầu, đường phía đông của Clearfell có một khoảng trống cuối bãi gỗ. Viền xanh cong ở rìa tầm nhìn dịch dần khi đến gần. Sau khi đã mở hết thấy vách kín ở mũi phía đông.",
+      "recommended_action": "Khi không có mục tiêu rõ và thấy một đoạn viền xanh dài cùng hướng, ưu tiên khảo sát hướng đó qua hành lang an toàn. Không bám theo chấm xanh của checkpoint. Khi viền mất và thấy vách kín, lùi về ngã rẽ rồi kiểm tra phần khác trên bản đồ.",
+      "evidence_frames": 5,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T11:32:02Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "blue39.jpg",
+        "blue41.jpg",
+        "blue44.jpg",
+        "wood04/review.jpg",
+        "BridgeMap.jpg"
+      ]
+    },
     {
       "lesson_id": "poe2_059_verify_chest",
       "kind": "stage_tactic",

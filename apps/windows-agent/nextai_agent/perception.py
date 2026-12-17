@@ -474,6 +474,32 @@ class Tier1VisionPerception:
         return bool(np.count_nonzero((red > 120) & (red > 1.5 * green) & (blue < 63)) > 40)
 
     @staticmethod
+    def poe2_frontier_heading(frame: np.ndarray) -> Optional[Tuple[float, float]]:
+        """A long blue boundary suggests more terrain. Treat it only as a direction hint.
+        Viền xanh dài gợi ý hướng chưa mở. Vẫn phải kiểm tra lối đi và ưu tiên đích đã biết.
+        """
+        if frame.shape != (568, 960, 3):
+            return None
+        red, green, blue = frame[40:160, 823:955].astype(np.int16).transpose(2, 0, 1)
+        edge = ((blue - red > 20) & (green > 44) & (green < 132) & (green - red >= 8)
+                & (blue - green > 5) & (blue < 170))
+        y, x = np.nonzero(edge)
+        # Reject small checkpoint icons and broad blue backgrounds.
+        # Bỏ biểu tượng checkpoint nhỏ và vùng nền xanh quá rộng.
+        if not 52 <= x.size <= 630:
+            return None
+        x, y = x - 66, y - 60
+        radii = np.hypot(x, y)
+        ok = (radii > 15) & (radii < 67)
+        if ok.sum() < 50 or max(np.ptp(x[ok]), np.ptp(y[ok])) < 19:
+            return None
+        dx, dy = float(np.mean(x[ok] / radii[ok])), float(np.mean(y[ok] / radii[ok]))
+        length = math.hypot(dx, dy)
+        if length < .57:
+            return None
+        return dx / length, dy / length
+
+    @staticmethod
     def poe2_map_signature(frame: np.ndarray) -> np.ndarray:
         """Fingerprint the small map only on a normalized Mac viewport.
         Chỉ lấy bản đồ nhỏ từ khung Mac đã chuẩn hóa, bỏ dấu nhân vật ở giữa.
@@ -1104,6 +1130,8 @@ class Tier1VisionPerception:
         h, w, _ = arr.shape
         cx, cy = int(round(w * 0.50)), int(round(h * 0.47))
         bias = obj_heading if obj_heading is not None else preferred_heading
+        if bias is None and not has_objective and self.profile.profile_id == "poe2_click_to_move":
+            bias = self.poe2_frontier_heading(arr)
         if bias is not None:
             b_mag = math.hypot(bias[0], bias[1])
             bias = (bias[0] / b_mag, bias[1] / b_mag) if b_mag > 1e-4 else None

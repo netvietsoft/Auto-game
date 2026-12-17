@@ -208,6 +208,23 @@ class SessionTests(unittest.TestCase):
         tel.incoming_threat = (433, 250, 600)
         self.assertEqual(brain.decide(tel, now_s=17).key, "r")
 
+    def test_frontier_needs_a_consistent_direction(self):
+        """Skip small icons and opposing edges. Không theo chấm xanh hoặc hai viền đối xứng."""
+        img = np.zeros((568, 960, 3), dtype=np.uint8)
+        direction = Tier1VisionPerception.poe2_frontier_heading
+        img[95:104, 925:934] = [49, 63, 76]
+        self.assertIsNone(direction(img))
+        img[81:120, 925:928] = [49, 63, 76]
+        east = direction(img)
+        self.assertIsNotNone(east)
+        assert east is not None
+        self.assertGreater(east[0], .95)
+        img[81:120, 850:853] = [49, 63, 76]
+        self.assertIsNone(direction(img))
+        self.assertIsNone(direction(img[::2, ::2]))
+        img[40:160, 823:955] = [49, 63, 76]
+        self.assertIsNone(direction(img))
+
     def test_fire_warning_with_damage(self):
         """Ignore gold buffs and menu frames. Bỏ qua hiệu ứng tốt và màn hình tạm dừng."""
         hud = np.zeros((540, 960, 3), dtype=np.uint8)
