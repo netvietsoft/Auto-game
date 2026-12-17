@@ -1,43 +1,17 @@
 {
   "profile_id": "poe2_click_to_move",
-  "sessions": 11,
+  "sessions": 15,
   "totals": {
-    "frames": 4132,
-    "combat": 1383,
-    "low_hp": 140,
+    "frames": 4805,
+    "combat": 1699,
+    "low_hp": 174,
     "stuck": 21,
-    "deaths": 18,
+    "deaths": 22,
     "possible_respawns": 1
   },
   "verified_rules": [],
   "stage_tactics": [],
   "errors_to_avoid": [
-    {
-      "lesson_id": "poe2_episode_deaths",
-      "kind": "error_to_avoid",
-      "stage_tags": [
-        "dead"
-      ],
-      "summary": "Đã gặp màn hình tử vong.",
-      "recommended_action": "Chỉ hồi sinh khi thấy nút checkpoint. Đợi tải xong rồi kiểm tra lại máu.",
-      "evidence_frames": 18,
-      "source": "episode_reflection",
-      "verified": true,
-      "created_at": "2026-12-17T10:35:37Z"
-    },
-    {
-      "lesson_id": "poe2_episode_low_hp",
-      "kind": "error_to_avoid",
-      "stage_tags": [
-        "combat"
-      ],
-      "summary": "Máu xuống thấp khi giao tranh.",
-      "recommended_action": "Kiểm tra bình máu phím 1 và né bằng Space khi gặp đòn mạnh.",
-      "evidence_frames": 140,
-      "source": "episode_reflection",
-      "verified": true,
-      "created_at": "2026-12-17T10:40:58Z"
-    },
     {
       "lesson_id": "poe2_episode_stuck",
       "kind": "error_to_avoid",
@@ -50,15 +24,41 @@
       "source": "episode_reflection",
       "verified": true,
       "created_at": "2026-12-17T10:40:58Z"
+    },
+    {
+      "lesson_id": "poe2_episode_low_hp",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "combat"
+      ],
+      "summary": "Máu xuống thấp khi giao tranh.",
+      "recommended_action": "Kiểm tra bình máu phím 1 và né bằng Space khi gặp đòn mạnh.",
+      "evidence_frames": 174,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T10:56:58Z"
+    },
+    {
+      "lesson_id": "poe2_episode_deaths",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "dead"
+      ],
+      "summary": "Đã gặp màn hình tử vong.",
+      "recommended_action": "Chỉ hồi sinh khi thấy nút checkpoint. Đợi tải xong rồi kiểm tra lại máu.",
+      "evidence_frames": 22,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T10:56:58Z"
     }
   ],
   "candidates": [],
   "last_session": {
-    "frames": 267,
-    "combat": 53,
-    "low_hp": 1,
-    "stuck": 3,
-    "deaths": 0,
+    "frames": 176,
+    "combat": 138,
+    "low_hp": 24,
+    "stuck": 0,
+    "deaths": 2,
     "possible_respawns": 0
   }
 }

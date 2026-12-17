@@ -1,6 +1,6 @@
 {
   "profile_id": "poe2_campaign_wasd",
-  "version": "1.13",
+  "version": "1.14",
   "game": "Path of Exile 2",
   "distilled_from": "PoE 2 Research (TASK-049..053) + Real-Time 8-Sector Incoming Threat & Ground-Crawler Hyper-Reflex Engine (TASK-054)",
   "verified_rules": [
@@ -210,6 +210,30 @@
     }
   ],
   "stage_tactics": [
+    {
+      "lesson_id": "poe2_059_vile_nest",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "mud_burrow",
+        "cave",
+        "devourer"
+      ],
+      "summary": "Đã tìm thấy Vile Nest trong Mud Burrow. Mục tiêu chuyển từ Find the Devourer and slay it sang Kill the Devourer. Checkpoint của lần tạo hang này nằm phía đông bắc phòng lớn.",
+      "recommended_action": "Kích hoạt checkpoint và kiểm tra bình trước cửa. Hồi sinh xong đối chiếu ngã rẽ và nhãn Vile Nest, vào lại theo đường nối phòng lớn. Đọc lại thanh máu boss vì trận có thể bắt đầu lại từ đầu.",
+      "evidence_frames": 4,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T10:58:16Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "farm12/frame43.jpg",
+        "farm12/frame45.jpg",
+        "farm12/frame49.jpg",
+        "duel01/frame06.jpg"
+      ]
+    },
     {
       "lesson_id": "poe2_059_mud_turn",
       "kind": "stage_tactic",
@@ -584,6 +608,29 @@
     }
   },
   "errors_to_avoid": [
+    {
+      "lesson_id": "poe2_059_devourer_poison",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "devourer",
+        "cave"
+      ],
+      "summary": "Trong Vile Nest, The Devourer có lúc lặn xuống đất, để lại vùng xanh vàng và vẫn hiện thanh máu. Từng cạn bình rồi mất thêm máu trong lúc thử mở cổng.",
+      "recommended_action": "Chỉ đánh khi thấy thân địch hoặc xác định được hướng vừa trúng đòn. Né sang nền trống, tránh vũng xanh vàng và kiểm tra máu sau khi lăn. Không đứng chờ cổng về trại trong trận.",
+      "evidence_frames": 4,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T10:58:16Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "farm12/frame00.jpg",
+        "farm12/needtown.jpg",
+        "farm12/portal.jpg",
+        "duel01/frame11.jpg"
+      ]
+    },
     {
       "lesson_id": "poe2_059_mud_obstacle",
       "kind": "error_to_avoid",
