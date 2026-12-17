@@ -126,3 +126,10 @@ Ruff và mypy kiểm tra sáu tệp Python. Có 42 kiểm thử Windows và 19 k
 - Nhịp dùng kỹ năng được điều chỉnh theo chú thích trên màn hình. Khi thấy biểu tượng Mace Strike hai tay, chờ 1,96 giây cho W, 1,35 giây cho E, 1,15 giây cho R và 0,95 giây cho đòn thường. Hồi máu khẩn cấp vẫn có ưu tiên. Bộ thử có 70 ca đạt và hai ca Diablo IV thiếu dữ liệu. Ruff và mypy đạt.
 
 - Kiểm thử lại sau khi đưa các bài mới vào sổ cho thấy hướng dẫn Q, W, R và Forest Outpost đã bị đẩy khỏi bản tóm tắt. Ưu tiên bộ phím và ngưỡng máu đã xác minh, tự đọc thêm các thẻ vùng có trong hồ sơ trước khi chơi. Vẫn giữ giới hạn số bài lấy ra trong mỗi lần ra quyết định. Sau bản sửa, 70 ca đạt, hai ca thiếu dữ liệu Diablo IV. Ruff và mypy đạt.
+
+### The Grelwood và thanh máu địch
+
+- Sau khi đổi chùy, lượt 704 mẫu ghi ba lần chết. Lượt 79 mẫu đến Checkpoint sát The Grim Tangle. Kiểm tra trực tiếp tên cổng trong 18 mẫu kế tiếp và đọc được cấp 6, tiến độ 21% với 13.719 trên 19.324 XP. Mục tiêu vẫn là tìm Red Vale.
+- Sau 88 mẫu ở mép rừng, kiểm tra Options → UI → Gameplay. Giao diện hiện Enemies Only. Giữ nguyên tùy chọn, bỏ đoạn xem cài đặt khỏi thống kê chiến đấu. Cờ show_enemy_mini_life_bars riêng lẻ trong tệp cấu hình không đủ để suy ra trạng thái này.
+- Trong đoạn 144 mẫu, quái ngắt hai lần mở cổng khi bình đã cạn. Nhân vật chết và hồi sinh ở Checkpoint. Ghi nhận hai lần R còn hướng theo vị trí cũ của quái. Chỉ dùng hướng chuyển động khi vừa mất máu, giới hạn điểm R gần chân. Nếu có ít nhất ba quái sát người, lấy tâm nhóm gần để đặt R, tránh W và E. W, E và đòn thường cần xác nhận lại mục tiêu. Theo dõi riêng hiệu quả sau thay đổi.
+- Chạy lại bộ kiểm thử sau khi thêm bài học, 72 ca đạt, hai ca Diablo IV thiếu dữ liệu. Ruff và mypy đạt.

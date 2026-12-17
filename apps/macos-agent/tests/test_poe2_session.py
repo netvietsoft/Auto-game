@@ -208,6 +208,35 @@ class SessionTests(unittest.TestCase):
         tel.incoming_threat = (433, 250, 600)
         self.assertEqual(brain.decide(tel, now_s=17).key, "r")
 
+    def test_earthquake_without_a_body_stays_near_player(self):
+        """Hit direction is not a body. Không đuổi một vệt chuyển động trên màn hình."""
+        brain = HybridTacticalBrain(self.profile, enable_backend_vlm=False)
+        brain.load_session_lessons(mac_live=True)
+        tel = HudTelemetry(1, 960, 568, hp_pct=89, resource_pct=88, hp_delta=-6,
+                           ready_skills=["q", "w", "e", "r"], detected_state=GameState.COMBAT)
+        tel.incoming_threat = (676, 355, 550)
+        action = brain.decide(tel, now_s=12)
+        self.assertEqual(action.key, "r")
+        self.assertLessEqual(np.hypot(action.x - 480, action.y - 267), 28)
+        self.assertGreater(action.x, 480)
+        self.assertEqual(brain.decide(tel, now_s=13.9).action, "wait")
+        tel.hp_delta = 0
+        self.assertEqual(brain.decide(tel, now_s=18).action, "wait")
+
+    def test_surrounded_warrior_avoids_charging(self):
+        """Aim into the pack. Khi bị vây, tránh lao đi trong lúc đợi R."""
+        brain = HybridTacticalBrain(self.profile, enable_backend_vlm=False)
+        brain.load_session_lessons(mac_live=True)
+        tel = HudTelemetry(1, 960, 568, hp_pct=93, resource_pct=90,
+                           ready_skills=["w", "e", "r"], detected_state=GameState.COMBAT)
+        tel.enemies = [DetectedTarget("enemy", x, y, label="enemy_healthbar")
+                       for x, y in ((443, 285), (507, 306), (490, 240), (670, 344))]
+        action = brain.decide(tel, now_s=12)
+        self.assertEqual((action.key, action.x, action.y), ("r", 480, 277))
+        self.assertEqual(brain.decide(tel, now_s=13.9).action, "hold_attack")
+        tel.enemies = [DetectedTarget("enemy", 723, 353, label="enemy_healthbar")]
+        self.assertEqual(brain.decide(tel, now_s=19).action, "wait")
+
     def test_frontier_needs_a_consistent_direction(self):
         """Skip small icons and opposing edges. Không theo chấm xanh hoặc hai viền đối xứng."""
         img = np.zeros((568, 960, 3), dtype=np.uint8)

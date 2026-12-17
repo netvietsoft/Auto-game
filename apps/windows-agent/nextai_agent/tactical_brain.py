@@ -618,8 +618,19 @@ class HybridTacticalBrain:
             return AgentAction(action="wait", state=state, hold_ms=90, reason="Finish current attack")
         # Slam advances the player. Avoid charging at an inferred position.
         # W lao về phía trước, chỉ dùng khi thấy địch và còn đủ máu.
-        near = math.hypot(x - w / 2, y - h * .48) < w * .12
-        priorities = ["r", "e", "w"] if near or len(bodies) > 1 else ["w", "r"]
+        cx, cy = w / 2, h * .47
+        distance = math.hypot(x - cx, y - cy)
+        near = distance < w * .14
+        pack = [t for t in bodies if math.hypot(t.x - cx, t.y - cy) < w * .11]
+        if not bodies:
+            # Motion alone is imprecise. Đỡ đòn sát chân bằng R khi chỉ biết hướng mất máu.
+            ratio = min(.26, .028 * w / max(distance, 1))
+            x, y = round(cx + ratio * (x - cx)), round(cy + ratio * (y - cy))
+            priorities = ["r"]
+        elif near:
+            priorities = ["r"] if len(pack) >= 3 else ["r", "e", "w"]
+        else:
+            priorities = ["w", "r"] if distance <= w * .16 else ["w"]
         # Recorded timings for the Oak Greathammer. Nhịp chậm hơn khi đổi chùy hai tay.
         slow = bool(tel.debug_meta.get("slow_mace"))
         for key in priorities:
@@ -627,9 +638,9 @@ class HybridTacticalBrain:
                 continue
             if key in ("w", "e") and (fire or (tel.hp_pct < 75 and tel.hp_delta <= -4)):
                 continue
-            if key == "e" and not bodies:
+            if key == "e" and distance > w * .133:
                 continue
-            if key == "w" and (not bodies or tel.hp_pct < (76 if slow else 60)):
+            if key == "w" and (distance > w * .24 or tel.hp_pct < (76 if slow else 60)):
                 continue
             if tel.resource_pct < (20 if key == "r" else 34):
                 continue
@@ -638,9 +649,14 @@ class HybridTacticalBrain:
                 delay = {"r": 1.15, "e": 1.35, "w": 1.96}[key]
             self._warrior_busy_until = now + delay
             self._warrior_next[key] = now + cooldown
+            if key in ("r", "e") and len(pack) > 1:
+                # Aim inside the close pack. Nhắm vùng giữa các quái sát bên.
+                x = round(sum(t.x for t in pack) / len(pack))
+                y = round(sum(t.y for t in pack) / len(pack))
+            reason = "Warrior area skill at observed threat" if bodies else "Earthquake near player after hit"
             return AgentAction(action="aim_and_key", state=state, x=x, y=y, key=key,
-                               hold_ms=65, reason="Warrior area skill at observed threat", confidence=.87)
-        if not bodies or fire:
+                               hold_ms=65, reason=reason, confidence=.87 if bodies else .72)
+        if not bodies or fire or distance > w * .214:
             return AgentAction(action="wait", state=state, reason="No safe strike target")
         if slow:
             self._warrior_busy_until = now + .95
