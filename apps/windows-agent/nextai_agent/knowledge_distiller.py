@@ -221,6 +221,10 @@ class StagePlaybookStore:
                     # Ưu tiên bộ phím đã thấy trong đúng hồ sơ, rồi mới đến mẹo chung.
                     if profile_id in it.get("profile_ids", []) and tag in tags:
                         score += 2
+                        # Keep the observed bindings visible even as more boss notes arrive.
+                        # Giữ bộ phím đã kiểm tra ở đầu danh sách khi có thêm bài về boss.
+                        if it.get("verified") and (it.get("mac_attack_slots") or it.get("combat_guard")):
+                            score += 3
                     text = f"{it.get('summary', '')} -> {it.get('recommended_action', '')}".strip(" ->")
                     if text:
                         scored.append((score, text))

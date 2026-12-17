@@ -620,6 +620,8 @@ class HybridTacticalBrain:
         # W lao về phía trước, chỉ dùng khi thấy địch và còn đủ máu.
         near = math.hypot(x - w / 2, y - h * .48) < w * .12
         priorities = ["r", "e", "w"] if near or len(bodies) > 1 else ["w", "r"]
+        # Recorded timings for the Oak Greathammer. Nhịp chậm hơn khi đổi chùy hai tay.
+        slow = bool(tel.debug_meta.get("slow_mace"))
         for key in priorities:
             if key not in tel.ready_skills or now < self._warrior_next.get(key, 0):
                 continue
@@ -627,17 +629,21 @@ class HybridTacticalBrain:
                 continue
             if key == "e" and not bodies:
                 continue
-            if key == "w" and (not bodies or tel.hp_pct < 60):
+            if key == "w" and (not bodies or tel.hp_pct < (76 if slow else 60)):
                 continue
             if tel.resource_pct < (20 if key == "r" else 34):
                 continue
             delay, cooldown = {"r": (.89, 4.0), "e": (1.0, 6.0), "w": (1.69, 2.0)}[key]
+            if slow:
+                delay = {"r": 1.15, "e": 1.35, "w": 1.96}[key]
             self._warrior_busy_until = now + delay
             self._warrior_next[key] = now + cooldown
             return AgentAction(action="aim_and_key", state=state, x=x, y=y, key=key,
                                hold_ms=65, reason="Warrior area skill at observed threat", confidence=.87)
         if not bodies or fire:
             return AgentAction(action="wait", state=state, reason="No safe strike target")
+        if slow:
+            self._warrior_busy_until = now + .95
         return AgentAction(action="hold_attack", state=state, x=x, y=y, button="left",
                            hold_ms=230, reason="Mace Strike at current enemy body", confidence=.85)
 

@@ -1,6 +1,6 @@
 {
   "profile_id": "poe2_campaign_wasd",
-  "version": "1.17",
+  "version": "1.18",
   "game": "Path of Exile 2",
   "distilled_from": "PoE 2 Research (TASK-049..053) + Real-Time 8-Sector Incoming Threat & Ground-Crawler Hyper-Reflex Engine (TASK-054)",
   "verified_rules": [
@@ -210,6 +210,57 @@
     }
   ],
   "stage_tactics": [
+    {
+      "lesson_id": "poe2_059_stash_space",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "grelwood",
+        "loot"
+      ],
+      "summary": "Oak Greathammer còn nằm dưới chân Una khi túi có nhiều ô rời. Phải có hai cột liền nhau và bốn hàng trống để đặt cây búa này.",
+      "recommended_action": "Khi vùng yên, mở cổng về Clearfell Encampment. Từ Well đi về phía trên trái đến Stash cạnh Finn, kiểm tra ô trống và cất đồ chưa dùng. Xác minh ô đồ trong kho, quay lại qua cổng đúng tên và kiểm tra vật phẩm trong túi.",
+      "evidence_frames": 6,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T12:05:35Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "BagUna.jpg",
+        "Stash1.jpg",
+        "StashBow.jpg",
+        "Stash6.jpg",
+        "BackTree.jpg",
+        "OakBag.jpg"
+      ]
+    },
+    {
+      "lesson_id": "poe2_059_una_hooded",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "grelwood",
+        "quest"
+      ],
+      "summary": "Trong The Grelwood, tín hiệu Summon Una xuất hiện ở gốc cây cạnh The Hooded One, Waypoint và checkpoint. Trong lượt này, phải vòng qua phải rồi xuống dưới tán cây để đến chỗ triệu hồi.",
+      "recommended_action": "Khi nhật ký yêu cầu triệu hồi Una, xác minh nhãn và bấm. Dọn quái bên cạnh, bấm lại đúng tên Una và chọn Continue trong hội thoại. Sau đó kiểm tra nhiệm vụ tìm lối vào Red Vale và các Obelisks of Rust.",
+      "evidence_frames": 7,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T12:05:35Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "SummonG.jpg",
+        "ToTree2.jpg",
+        "ToTree3.jpg",
+        "Una1.jpg",
+        "UnaTalk2.jpg",
+        "UT1.jpg",
+        "UT2.jpg"
+      ]
+    },
     {
       "lesson_id": "poe2_059_grel_quest",
       "kind": "stage_tactic",
@@ -763,6 +814,34 @@
     }
   },
   "errors_to_avoid": [
+    {
+      "lesson_id": "poe2_059_oak_binding",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "grelwood",
+        "combat"
+      ],
+      "summary": "Oak Greathammer ở bộ II làm mất khả năng đỡ bằng khiên, thời gian ra đòn của W, E, R lần lượt 1,96 / 1,35 / 1,15 giây. Lúc mới đổi, Mace Strike ở chuột trái vẫn ghi Weapon Set I.",
+      "recommended_action": "Kiểm tra cả ô trang bị và chú thích từng chiêu. Chọn Mace Strike của bộ II nếu đang dùng búa hai tay, chờ 0,95 giây giữa các đòn thường. Canh đòn kích hoạt đe sau E. Khi cần khiên, đổi lại bộ I và kiểm tra lại phím.",
+      "evidence_frames": 9,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T12:05:35Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "OakStat.jpg",
+        "OakII.jpg",
+        "Oakw.jpg",
+        "Oake.jpg",
+        "Oakr.jpg",
+        "Oakl.jpg",
+        "OakBind.jpg",
+        "OakBind2.jpg",
+        "OakChar.jpg"
+      ]
+    },
     {
       "lesson_id": "poe2_059_beira_gate",
       "kind": "error_to_avoid",

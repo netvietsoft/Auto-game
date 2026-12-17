@@ -225,6 +225,26 @@ class SessionTests(unittest.TestCase):
         img[40:160, 823:955] = [49, 63, 76]
         self.assertIsNone(direction(img))
 
+    def test_two_handed_mace_recovery(self):
+        """Changing sets alters the animation time. Đổi bộ vũ khí phải tính lại thời gian hồi chiêu đánh."""
+        img = np.zeros((540, 960, 3), dtype=np.uint8)
+        icon = np.array([[117, 200, 248, 220], [210, 134, 172, 202],
+                         [169, 227, 138, 173], [129, 177, 201, 194]])
+        img[479:495, 769:785, 0] = icon.repeat(4, 0).repeat(4, 1)
+        self.assertTrue(Tier1VisionPerception._mac_slow_mace(img))
+        self.assertFalse(Tier1VisionPerception._mac_slow_mace(img // 2))
+        self.assertFalse(Tier1VisionPerception._mac_slow_mace(img[::2]))
+        brain = HybridTacticalBrain(self.profile, enable_backend_vlm=False)
+        brain.load_session_lessons(mac_live=True)
+        tel = HudTelemetry(1, 960, 568, hp_pct=96, resource_pct=85, ready_skills=["r", "e", "w"],
+                           enemies=[DetectedTarget("enemy", 430, 240, label="enemy_healthbar")],
+                           debug_meta={"slow_mace": True}, detected_state=GameState.COMBAT)
+        for time_s, key in [(10., "r"), (11.2, "e"), (12.6, "w")]:
+            self.assertEqual(brain.decide(tel, now_s=time_s).key, key)
+            self.assertEqual(brain.decide(tel, now_s=time_s + 1.0).action, "wait")
+        tel.hp_pct = 46
+        self.assertEqual(brain.decide(tel, now_s=14).key, "1")
+
     def test_fire_warning_with_damage(self):
         """Ignore gold buffs and menu frames. Bỏ qua hiệu ứng tốt và màn hình tạm dừng."""
         hud = np.zeros((540, 960, 3), dtype=np.uint8)
@@ -262,10 +282,13 @@ class SessionTests(unittest.TestCase):
     def test_briefing_respects_the_observed_controls(self):
         """Avoid conflicting skill instructions. Không trộn phím của hồ sơ WASD."""
         book = StagePlaybookStore()
-        notes = "\n".join(briefing(book, self.pid))
+        lines = briefing(book, self.pid)
+        self.assertEqual(len(lines), len(set(lines)))
+        self.assertIn("Q chỉ đi", str(book.retrieve_stage_context(self.pid, "combat", max_errors=1)))
+        notes = "\n".join(lines)
         for tip in ("Q chỉ đi", "W Rolling Slam", "Miller", "Mud Burrow", "Mana Flask", "Control + Space", "Out of Flasks",
                     "Mud Simulacrum", "Travel to Mud Burrow", "R Earthquake", "Well", "Scroll of Wisdom",
-                    "Varric", "Forest Outpost", "Wretched Rattler", "Straw Sandals"):
+                    "Varric", "Forest Outpost", "Wretched Rattler", "Straw Sandals", "Oak Greathammer", "Red Vale"):
             self.assertIn(tip, notes)
         for key in ("WASD", "W/A/S/D", "Q/E/R/T", "Rolling Slam (Q)"):
             self.assertNotIn(key, notes)

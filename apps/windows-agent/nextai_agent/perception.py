@@ -363,6 +363,7 @@ class Tier1VisionPerception:
                 "playfield_stride": pf_stride,
                 "active_target_visible": window_target,
                 "fire_warning": bool(poe2 and hud is not arr_pf and self._mac_fire_warning(hud)),
+                "slow_mace": bool(poe2 and hud is not arr_pf and self._mac_slow_mace(hud)),
                 "viewport_crop": [vp_roi.x1, vp_roi.y1, vp_roi.x2, vp_roi.y2],
                 "minimap_roi": [mm_roi.x1, mm_roi.y1, mm_roi.x2, mm_roi.y2],
                 "coordinate_system": COORD_PLAYFIELD,
@@ -464,6 +465,19 @@ class Tier1VisionPerception:
         if hp_pct < 12.0 and right_dark > 0.62:
             return True, GameState.INVENTORY
         return False, GameState.NAVIGATION
+
+    @staticmethod
+    def _mac_slow_mace(hud: np.ndarray) -> bool:
+        """Match the observed two-handed Mace Strike slot. Chỉ dùng để kéo dài nhịp đánh.
+        The binding cannot identify an item's exact stats. Không suy ra chỉ số đồ từ biểu tượng.
+        """
+        if hud.shape != (540, 960, 3):
+            return False
+        # Compare mean red intensity in 4x4 blocks. Bỏ qua ô tối khi ở thị trấn.
+        icon = hud[479:495, 769:785, 0].reshape(4, 4, 4, 4).mean(axis=(1, 3))
+        observed = np.array([[120, 200, 249, 220], [208, 134, 172, 201],
+                             [165, 228, 139, 175], [126, 177, 201, 192]])
+        return bool(np.mean(np.abs(icon - observed)) < 12)
 
     @staticmethod
     def _mac_fire_warning(hud: np.ndarray) -> bool:

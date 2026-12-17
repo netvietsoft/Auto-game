@@ -24,7 +24,16 @@ def briefing(store: StagePlaybookStore, profile_id: str) -> List[str]:
                          or item.get("lesson_id") in common
                          or str(item.get("lesson_id", "")).startswith("poe2_episode_")]
     lines: List[str] = []
-    for stage in ("session_start", "combat", "navigation", "dead", "loot", "quest", "cave"):
+    stages = ["session_start", "combat", "navigation", "dead", "loot", "quest", "cave"]
+    if profile_id == "poe2_click_to_move":
+        # Include zone-only lessons once at startup. Keep combat requests short.
+        # Đọc cả bài riêng của từng vùng trước phiên. Khi đánh vẫn giới hạn số bài mỗi lần.
+        for key in ("verified_rules", "stage_tactics", "errors_to_avoid"):
+            for item in book[key]:
+                for tag in item.get("stage_tags", []):
+                    if isinstance(tag, str) and tag not in stages:
+                        stages.append(tag)
+    for stage in stages:
         ctx = store.retrieve_stage_context(profile_id, stage, max_errors=6, snapshot=book)
         for text in ctx["errors_to_avoid"] + ctx["best_practices"]:
             if text not in lines:
