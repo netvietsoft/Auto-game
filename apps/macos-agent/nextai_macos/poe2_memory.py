@@ -1,0 +1,76 @@
+"""Share PoE 2 lessons across controllers without sending inputs.
+Dùng chung sổ tay PoE 2 giữa các bộ điều khiển, không phát lệnh vào game.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from typing import Any, Dict, Iterable, List
+
+from .core_loader import StagePlaybookStore, load_macos_profile
+
+
+def briefing(store: StagePlaybookStore, profile_id: str) -> List[str]:
+    """Build a compact brief with no model/network. Tóm tắt ngoại tuyến, không gọi mô hình."""
+    book = store.session_playbook(profile_id)
+    # Keep this handoff short and independent of unrelated campaign acts.
+    # Chỉ truyền bài học của hồ sơ và mẹo dùng chung cần thiết cho phiên hiện tại.
+    if profile_id == "poe2_click_to_move":
+        common = {"poe2_bp_01_dual_flask_hotkeys", "poe2_bp_06_checkpoint_before_boss"}
+        for key in ("verified_rules", "stage_tactics", "errors_to_avoid"):
+            book[key] = [item for item in book[key] if profile_id in item.get("profile_ids", [])
+                         or item.get("lesson_id") in common
+                         or str(item.get("lesson_id", "")).startswith("poe2_episode_")]
+    lines: List[str] = []
+    for stage in ("combat", "navigation", "dead"):
+        ctx = store.retrieve_stage_context(profile_id, stage, max_errors=5, snapshot=book)
+        for text in ctx["errors_to_avoid"] + ctx["best_practices"]:
+            if text not in lines:
+                lines.append(text)
+    return lines
+
+
+def read_observations(lines: Iterable[str]) -> List[Dict[str, Any]]:
+    """Import structured signals, never raw text as a rule. Chỉ nhận tín hiệu, không học lệnh từ chữ trên màn hình."""
+    observations = []
+    for line in lines:
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        if not isinstance(row, dict) or "state" not in row:
+            raise ValueError("Expected one observation with state per line")
+        hp = float(row.get("hp_pct", 100))
+        if not 0 <= hp <= 100:
+            raise ValueError("Invalid hp_pct")
+        observations.append({
+            "state": str(row["state"]).upper(), "hp_pct": hp,
+            **{name: row.get(name) is True for name in ("is_dead", "is_loading", "is_modal_open", "is_stuck")},
+        })
+    return observations
+
+
+def main() -> None:
+    """Print before play or import after play. In trước phiên hoặc ghi dữ liệu sau phiên."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--profile", default="poe2_click_to_move")
+    parser.add_argument("--record", type=Path, help="One completed session of HUD observations (JSONL)")
+    args = parser.parse_args()
+    profile = load_macos_profile(args.profile)
+    if profile.genre != "POE2_ARPG":
+        parser.error("Expected a PoE 2 profile")
+    store = StagePlaybookStore()
+    if args.record:
+        with args.record.open(encoding="utf-8") as stream:
+            rows = read_observations(stream)
+        if not rows:
+            parser.error("Empty session")
+        result = store.distill_episode_reflection(profile.profile_id, rows, persist=True)
+        print(json.dumps({"observations": len(rows), "reflections": result}, ensure_ascii=False))
+    else:
+        print("\n".join(briefing(store, profile.profile_id)))
+
+
+if __name__ == "__main__":
+    main()

@@ -9,7 +9,7 @@ import json
 import time
 from collections import Counter
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 from PIL import Image
 
@@ -192,6 +192,7 @@ class MacOSGameAgentRunner:
     ) -> Dict[str, Any]:
         """Run deterministic Dry-Run replay on MP4 video or extracted frame folder (works on macOS & CI)."""
         t0 = time.monotonic()
+        source: Union[VideoReplayCapture, FrameFolderCapture]
         if video_path is not None:
             source = VideoReplayCapture(
                 video_path=video_path,
@@ -234,7 +235,7 @@ class MacOSGameAgentRunner:
                 action_counts[action.action] += 1
                 source_counts[action.decision_source] += 1
 
-                c_state = self.controller.get_telemetry_state()
+                c_state: Dict[str, Any] = self.controller.get_telemetry_state()
                 snap = ActionTelemetrySnapshot(
                     timestamp=time.time(),
                     control_mode=self.control_mode,
@@ -338,6 +339,11 @@ class MacOSGameAgentRunner:
                     "permissions": perms,
                 }
 
+        # Reload before control, including repeated runs. Đọc lại kinh nghiệm trước mỗi lượt chơi.
+        learn = self.mode == "live" and self.profile.genre == "POE2_ARPG"
+        self.brain.load_session_lessons(mac_live=learn)
+        reflections: List[Dict[str, Any]] = []
+        memory_error = None
         capture = capture_override or MacOSWindowCapture(crop_roi=self.profile.viewport_crop)
         self.control_mode = ControlMode.AI_CONTROLLING if start_active else ControlMode.HUMAN_CONTROL
         frame_interval = 1.0 / self.target_fps
@@ -376,6 +382,8 @@ class MacOSGameAgentRunner:
                 if not focused and self.control_mode == ControlMode.AI_CONTROLLING:
                     unfocused_cycles += 1
                 rect = win_info["rect"]
+                if not isinstance(rect, tuple) or len(rect) != 4 or not all(isinstance(n, int) for n in rect):
+                    raise ValueError("Invalid target window bounds")
                 self.controller.set_viewport(rect[0], rect[1], rect[2], rect[3])
                 if focused and self.control_mode == ControlMode.AI_CONTROLLING and not synced_once:
                     self.controller.sync_cursor_from_os()
@@ -406,13 +414,18 @@ class MacOSGameAgentRunner:
                             "window_title": last_fg_title[:90],
                             "state": gstate.value,
                             "motion_delta": tel.motion_delta,
+                            "hp_pct": tel.hp_pct,
+                            "is_stuck": tel.is_stuck,
+                            "is_loading": tel.is_loading,
+                            "is_dead": tel.is_dead,
+                            "is_modal_open": tel.is_modal_open,
                             "action": last_action.to_dict(),
                             "os_events_total": self.controller.os_events_sent,
                         })
                     except Exception as exc:
                         self.mission_guard.record_error(str(exc))
 
-                c_state = self.controller.get_telemetry_state()
+                c_state: Dict[str, Any] = self.controller.get_telemetry_state()
                 snap = ActionTelemetrySnapshot(
                     timestamp=time.time(),
                     control_mode=self.control_mode,
@@ -449,6 +462,14 @@ class MacOSGameAgentRunner:
             self.controller.release_all()
             if self.ui is not None:
                 self.ui.close()
+            # Never save a simulation or an idle session. Không ghi phát lại hoặc phiên không có dữ liệu.
+            if learn and action_log:
+                try:
+                    reflections = self.playbook_store.distill_episode_reflection(
+                        self.profile.profile_id, action_log, persist=True
+                    )
+                except (OSError, ValueError, KeyError, TypeError) as exc:
+                    memory_error = type(exc).__name__
 
         preview_saved: Optional[str] = None
         if preview_png_out is not None and best_preview is not None:
@@ -456,7 +477,9 @@ class MacOSGameAgentRunner:
             preview_saved = str(saved_p)
 
         report: Dict[str, Any] = {
-            "ok": True,
+            "ok": memory_error is None,
+            "distilled_reflections": reflections,
+            "memory_error": memory_error,
             "platform": "macos",
             "mode": self.mode.upper(),
             "profile_id": self.profile.profile_id,

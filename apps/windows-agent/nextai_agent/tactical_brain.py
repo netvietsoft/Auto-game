@@ -17,6 +17,7 @@ import io
 import json
 import math
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.error import URLError
@@ -102,9 +103,10 @@ class HybridTacticalBrain:
             diagnostic_dir=diagnostic_dir,
         )
 
-        self._last_potion_ts = 0.0
-        self._last_mana_flask_ts = 0.0
-        self._last_evade_ts = 0.0
+        # No cooldown before the first reflex. Phản xạ đầu tiên chưa có thời gian hồi.
+        self._last_potion_ts = -math.inf
+        self._last_mana_flask_ts = -math.inf
+        self._last_evade_ts = -math.inf
         self._last_skill_ts = 0.0
         self._last_kite_ts = 0.0
         self._last_vlm_ts = 0.0
@@ -120,6 +122,35 @@ class HybridTacticalBrain:
         self.backend_successes = 0
         self.student_hits = 0
         self.dagger_escalations = 0
+
+        # Load a snapshot before any decision. Nạp một lần trước khi quyết định, kể cả ngoại tuyến.
+        self._session_book: Optional[Dict[str, Any]] = None
+        self._mac_attack_slots: Optional[set[str]] = None
+        self._guard_hp = 0.0
+        self.load_session_lessons()
+
+    def load_session_lessons(self, *, mac_live: bool = False) -> None:
+        """Read verified, bounded constraints only. Chỉ dùng ràng buộc đã kiểm chứng và có giới hạn."""
+        if self.profile.genre != "POE2_ARPG":
+            return
+        self._session_book = self.playbook_store.session_playbook(self.profile.profile_id)
+        self._guard_hp = 0.0
+        self._mac_attack_slots = None
+        for rule in self._session_book["verified_rules"]:
+            guard = rule.get("combat_guard", {})
+            threshold = guard.get("life_flask_below_pct")
+            if mac_live and isinstance(threshold, (float, int)) and 0 < threshold <= 65:
+                self._guard_hp = max(self._guard_hp, threshold)
+        if mac_live:
+            for lesson in self._session_book["errors_to_avoid"]:
+                if "mac_attack_slots" in lesson:
+                    self._mac_attack_slots = set(lesson["mac_attack_slots"]).intersection(self.profile.skill_slots)
+
+    def stage_context(self, state: GameState) -> Dict[str, List[str]]:
+        """Use the same offline and online notes. Dùng chung bài học ngoại tuyến và trực tuyến."""
+        return self.playbook_store.retrieve_stage_context(
+            self.profile.profile_id, state.value, snapshot=self._session_book
+        )
 
     def decide(
         self,
@@ -173,10 +204,22 @@ class HybridTacticalBrain:
                 )
             )
 
+        # Loading and pauses supersede any stale action. Màn tải và tạm dừng chặn lệnh cũ.
+        if self.profile.genre == "POE2_ARPG":
+            if telemetry.is_loading or telemetry.detected_state == GameState.LOADING or telemetry.pause_menu_open or telemetry.checkpoints_modal_open or telemetry.is_modal_open:
+                return self._finalize(AgentAction(action="wait", state=telemetry.detected_state.value,
+                                                  reason="PoE2 transition or pause"), telemetry, frame)
+            if self._mac_attack_slots is not None:
+                telemetry = replace(telemetry, ready_skills=[
+                    key for key in telemetry.ready_skills if key in self._mac_attack_slots
+                ])
+
         # 0b. Death Screen Recovery (Path of Exile 2 'YOU HAVE DIED' -> Click 'RESURRECT AT CHECKPOINT')
         # Tự động hồi sinh tại Checkpoint khi nhân vật tử vong trong Path of Exile 2
         if telemetry.is_dead or telemetry.detected_state == GameState.DEAD:
             rx, ry = int(w * 0.515), int(h * 0.745)
+            if telemetry.debug_meta.get("checkpoint_xy"):
+                rx, ry = telemetry.debug_meta["checkpoint_xy"]
             return self._remember(
                 AgentAction(
                     action="move_click",
@@ -195,7 +238,7 @@ class HybridTacticalBrain:
         # Phản xạ sinh tồn Tầng 1 (không bao giờ chờ mạng khi máu nguy hiểm!)
         th = self.profile.thresholds
         hp_evade = th.get("hp_evade_pct", 35.0)
-        hp_potion = th.get("hp_potion_pct", 55.0)
+        hp_potion = max(self._guard_hp, th.get("hp_potion_pct", 55.0))
         potion_cd = th.get("potion_cooldown_s", 2.5)
         evade_cd = th.get("evade_cooldown_s", 3.5)
         is_wasd = self.profile.hotkeys.get("movement_mode", "click") == "wasd"
@@ -258,7 +301,9 @@ class HybridTacticalBrain:
             mana_key = self.profile.hotkeys.get("mana_flask")
             mana_thresh = th.get("mana_flask_pct", 25.0)
             mana_cd = th.get("mana_flask_cooldown_s", 2.8)
-            if mana_key and telemetry.resource_pct <= mana_thresh and (now - self._last_mana_flask_ts) >= mana_cd:
+            # Hovering a skill in town can obscure the orb. Tooltip che cầu mana khi xem chiêu.
+            mana_needed = self._mac_attack_slots is None or telemetry.detected_state == GameState.COMBAT
+            if mana_key and mana_needed and telemetry.resource_pct <= mana_thresh and (now - self._last_mana_flask_ts) >= mana_cd:
                 self._last_mana_flask_ts = now
                 return self._remember(
                     AgentAction(
@@ -377,6 +422,13 @@ class HybridTacticalBrain:
         """Pass ANY proposed action (FSM / Student / Backend) through the unified P0 Safety Gate before returning.
         Đưa mọi đề xuất hành động qua cổng kiểm duyệt cuối P0 trước khi trả về thực thi.
         """
+        # Reject shield/unknown slot proposals too. Không cho Student hoặc VLM chọn khiên làm đòn đánh.
+        if self._mac_attack_slots is not None and action.state == GameState.COMBAT.value:
+            if (action.action == "hold_attack" and action.button == "right") or (
+                action.action in ("aim_and_key", "key_tap", "hold_attack")
+                and action.key in self.profile.skill_slots and action.key not in telemetry.ready_skills
+            ):
+                action = AgentAction(action="wait", state=action.state, reason="Unverified attack binding")
         validated = self.safety_gate.validate(
             action,
             telemetry,
@@ -761,9 +813,7 @@ class HybridTacticalBrain:
             small.save(buf, format="JPEG", quality=68)
             frame_b64 = base64.b64encode(buf.getvalue()).decode("ascii")
 
-        stage_ctx = self.playbook_store.retrieve_stage_context(
-            self.profile.profile_id, telemetry.detected_state.value
-        )
+        stage_ctx = self.stage_context(telemetry.detected_state)
         body: Dict[str, Any] = {
             "game_profile": self.profile.profile_id,
             "screen_width": telemetry.screen_width,

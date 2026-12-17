@@ -115,6 +115,18 @@ class Tier1VisionPerception:
 
         loading_max = self.profile.thresholds.get("loading_luma_max", 12.0)
         is_loading = mean_luma <= loading_max
+        # Normalize macOS title bars for HUD-only checks, preserving all world coordinates.
+        # Bỏ thanh tiêu đề khi đo HUD, giữ nguyên tọa độ điều khiển và bản đồ.
+        poe2 = self.profile.genre == "POE2_ARPG"
+        hud = arr_pf
+        if poe2:
+            ph, pw = arr_pf.shape[:2]
+            extra = ph - round(pw * 9 / 16)
+            if 0 < extra <= ph * 0.08 and arr_pf[:extra, :pw // 5].mean() > 130:
+                hud = arr_pf[extra:]
+            if not is_loading:
+                is_loading = self._poe2_loading_art(hud)
+
 
         # P0 OCR Invalidation on Scene Transition: clear stale OCR & start a fresh map session immediately!
         # Xóa ngay kết quả OCR cũ khi vào màn tải cảnh để không bao giờ rò rỉ tên khu cũ sang phiên mới
@@ -137,9 +149,13 @@ class Tier1VisionPerception:
         hp_pct = self._measure_orb_fill(arr_pf, self.profile.hp_orb_roi, color="red")
         resource_pct = self._measure_orb_fill(arr_pf, self.profile.resource_orb_roi, color=self.profile.resource_color)
         life_flask_pct = self._measure_poe2_life_flask(arr_pf) if self.profile.genre == "POE2_ARPG" else 100.0
-        is_dead = self._detect_poe2_death_screen(arr_pf, hp_pct) if self.profile.genre == "POE2_ARPG" else False
+        if poe2 and hud is not arr_pf:
+            hp_pct = self._poe2_window_life(hud)
+        is_dead = poe2 and not is_loading and self._detect_poe2_death_screen(hud, hp_pct)
+        if is_loading or is_dead:
+            self._prev_hp_pct = None
         hp_delta = round(hp_pct - self._prev_hp_pct, 1) if self._prev_hp_pct is not None else 0.0
-        self._prev_hp_pct = hp_pct
+        self._prev_hp_pct = None if is_loading or is_dead else hp_pct
 
         # 2b. Fast <2ms 8-sector incoming threat / hit-effect / ground-crawler directional detector (TASK-054/056)
         # Cảm biến hướng lực đánh tới / hiệu ứng đòn đánh / quái nhỏ sát mặt đất siêu nhanh (<2ms CPU kể cả 4K)
@@ -155,7 +171,7 @@ class Tier1VisionPerception:
 
         # 4. Modal / Blacksmith / Inventory UI detection (strided fast path)
         # Nhận diện màn hình cửa hàng thợ rèn / túi đồ
-        is_modal_open, modal_state = (False, GameState.DEAD) if is_dead else self._detect_town_modal(arr_pf, hp_pct)
+        is_modal_open, modal_state = (False, GameState.NAVIGATION) if is_loading or is_dead else self._detect_town_modal(arr_pf, hp_pct)
 
         # 5. Enemy healthbars (boss top bar + playfield red health bars on strided view, scaled back to native coords!)
         # Quét thanh máu đỏ của boss và quái vật trên chiến trường (nhân lại về tọa độ gốc)
@@ -231,9 +247,11 @@ class Tier1VisionPerception:
         minimap_heading: Optional[Tuple[float, float]] = None
 
         if self.profile.genre == "POE2_ARPG" and not is_loading and not is_dead:
-            pause_menu_open = self.detect_poe2_pause_menu_open(arr_pf)
+            pause_menu_open = self.detect_poe2_pause_menu_open(hud)
             checkpoints_modal_open = self.detect_poe2_checkpoints_modal_open(arr_pf)
-            if self.detect_poe2_side_panel_open(arr_ro):
+            if self.detect_poe2_side_panel_open(hud) or (
+                hud is not arr_pf and self._mac_poe2_panel(hud)
+            ):
                 is_modal_open = True
                 modal_state = GameState.INVENTORY
             tab_overlay_open = (not is_modal_open) and self.detect_poe2_tab_overlay_open(arr_ro)
@@ -338,6 +356,7 @@ class Tier1VisionPerception:
                 "viewport_crop": [vp_roi.x1, vp_roi.y1, vp_roi.x2, vp_roi.y2],
                 "minimap_roi": [mm_roi.x1, mm_roi.y1, mm_roi.x2, mm_roi.y2],
                 "coordinate_system": COORD_PLAYFIELD,
+                "checkpoint_xy": (w // 2, h - round(hud.shape[0] * pf_stride * 0.255)) if is_dead else None,
                 "ocr_status": ocr_status,
             },
         )
@@ -410,6 +429,9 @@ class Tier1VisionPerception:
         """Detect full-height UI panels (Blacksmith / Inventory / Fullscreen Map) obscuring the game HUD.
         Nhận diện giao diện bảng (Thợ rèn / Túi đồ / Bản đồ toàn màn hình) che khuất bình máu HUD.
         """
+        # PoE 2 uses its own panel detector. Không nhận hang tối lúc máu thấp thành thợ rèn.
+        if self.profile.genre == "POE2_ARPG":
+            return False, GameState.NAVIGATION
         h, w, _ = arr.shape
         left_panel = arr[int(h * 0.15):int(h * 0.78), int(w * 0.03):int(w * 0.26)]
         right_panel = arr[int(h * 0.15):int(h * 0.78), int(w * 0.65):int(w * 0.96)]
@@ -419,11 +441,6 @@ class Tier1VisionPerception:
         # 1. Blacksmith / Vendor modal: BOTH left & right dark side panels covering bottom-left HP orb
         if hp_pct < 12.0 and left_dark > 0.58 and right_dark > 0.62:
             return True, GameState.BLACKSMITH
-
-        # PoE 2 dark zones (Riverbank/Dungeons) naturally have dark top/bottom edges even in live combat;
-        # Low HP (e.g. 32/70) MUST NEVER false-trigger INVENTORY modal and spam Esc while being attacked! (TASK-054 hotfix)
-        if self.profile.genre == "POE2_ARPG":
-            return False, GameState.NAVIGATION
 
         # 2. Fullscreen World Map / Season / Collections overlay (Diablo IV): solid dark top & bottom nav ribbons
         top_nav_bar = arr[0:int(h * 0.065), int(w * 0.05):int(w * 0.95)]
@@ -661,6 +678,43 @@ class Tier1VisionPerception:
         return round(max(0.0, min(100.0, pct)), 1)
 
     @staticmethod
+    def _mac_poe2_panel(hud: np.ndarray) -> bool:
+        """Require both a gold heading and close button. Cần cả tiêu đề vàng và nút đóng bảng."""
+        h, w = hud.shape[:2]
+        for title_x, close_x in ((.17, .328), (.83, .981)):
+            title = hud[int(.045*h):int(.080*h), int((title_x-.06)*w):int((title_x+.06)*w)]
+            close = hud[int(.052*h):int(.076*h), int((close_x-.006)*w):int((close_x+.006)*w)]
+            if not title.size or not close.size:
+                continue
+            r, g, b = title.astype(np.int16).transpose(2, 0, 1)
+            cr, cg, _ = close.astype(np.int16).transpose(2, 0, 1)
+            gold = (r > 125) & (g > 95) & (b < 105) & (r-b > 42)
+            if gold.mean() > .08 and ((cr > 85) & (cr-cg > 20)).mean() > .07:
+                return True
+        return False
+
+    @staticmethod
+    def _poe2_window_life(hud: np.ndarray) -> float:
+        """Read the dark lower half too. Đo cả phần tối ở đáy cầu máu trên cửa sổ Mac."""
+        h, w = hud.shape[:2]
+        strip = hud[round(.835*h):round(.970*h), round(.054*w):round(.080*w)].astype(np.int16)
+        if not strip.size:
+            return 0.0
+        r, g, b = strip.transpose(2, 0, 1)
+        red = r - np.maximum(g, b) > np.linspace(34, 19, len(strip))[:, None]
+        return round(float((red.mean(axis=1) >= .45).mean()) * 100, 1)
+
+    @staticmethod
+    def _poe2_loading_art(hud: np.ndarray) -> bool:
+        """Loading artwork has no orbs or hotbar. Màn tải có tranh nhưng thiếu cả hai cầu và thanh chiêu."""
+        h, w = hud.shape[:2]
+        base = hud[int(h * .87):]
+        left, right = base[:, :int(w * .12)], base[:, int(w * .88):]
+        hotbar = base[:, int(w * .74):int(w * .88)]
+        return bool(left.size and right.size and hotbar.size and left.mean() < 18 and
+                    right.mean() < 18 and hotbar.std() < 10 and hotbar.mean() < 20)
+
+    @staticmethod
     def _detect_poe2_death_screen(arr: np.ndarray, hp_pct: float) -> bool:
         """Detect PoE 2 'YOU HAVE DIED' crimson banner when Life Globe is empty.
         Nhận diện màn hình tử vong 'YOU HAVE DIED' của Path of Exile 2 để tự hồi sinh tại Checkpoint.
@@ -675,7 +729,13 @@ class Tier1VisionPerception:
         g = banner[:, :, 1].astype(np.int16)
         b = banner[:, :, 2].astype(np.int16)
         crimson = ((r - np.maximum(g, b)) > 45) & (r > 95)
-        return float(crimson.mean()) > 0.03
+        # Require pale gold checkpoint text below the red banner. Xác nhận cả nhãn nút hồi sinh.
+        button = arr[int(h * .726):int(h * .765), int(w * .435):int(w * .575)]
+        if not button.size or crimson.mean() < .016:
+            return False
+        r, g, b = button.astype(np.int16).transpose(2, 0, 1)
+        text = (r > 119) & (g > 94) & (b > 60) & (r - b > 12)
+        return bool(.008 <= text.mean() < .30 and text.mean(axis=1).max() >= .08)
 
     @staticmethod
     def detect_poe2_tab_overlay_open(arr: np.ndarray) -> bool:
@@ -1199,7 +1259,17 @@ class Tier1VisionPerception:
         g = ref_btn[:, :, 1].astype(np.int16)
         b = ref_btn[:, :, 2].astype(np.int16)
         orange_btn = (r > 65) & (g > 32) & (b < 48) & ((r - b) > 36)
-        return dark_ratio > 0.58 and float(orange_btn.mean()) > 0.28
+        if dark_ratio > 0.58 and float(orange_btn.mean()) > 0.28:
+            return True
+        # Short and tall menu variants share evenly spaced dividers. Hai menu có các vạch cách đều.
+        if dark_ratio <= .58:
+            return False
+        panel = arr[int(.23*h):int(.53*h), int(.425*w):int(.575*w)].astype(np.int16)
+        pr, pg, pb = panel.transpose(2, 0, 1)
+        lines = ((pr > 44) & (pg > 34) & (pr - pb > 12)).mean(axis=1) > .67
+        rows = np.flatnonzero(lines & ~np.roll(lines, 1))
+        gaps = np.diff(rows)
+        return bool(np.sum((gaps > .031*h) & (gaps < .049*h)) >= 4)
 
     @staticmethod
     def detect_poe2_red_flash_telegraph(arr: np.ndarray) -> bool:

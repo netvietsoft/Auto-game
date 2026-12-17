@@ -13,6 +13,8 @@ Design Principles / Nguyên tắc thiết kế:
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 import re
 import time
 from dataclasses import asdict, dataclass, field
@@ -118,7 +120,15 @@ class StagePlaybookStore:
         """Persist playbook atomically in UTF-8 JSON / Lưu sổ tay chiến thuật dưới dạng JSON chuẩn."""
         self.playbooks_dir.mkdir(parents=True, exist_ok=True)
         fp = self._playbook_path(profile_id)
-        fp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        # Readers see either complete version. Không để lần ghi lỗi làm hỏng sổ tay.
+        with tempfile.NamedTemporaryFile(dir=fp.parent, delete=False, mode="w", encoding="utf-8") as tmp:
+            try:
+                json.dump(data, tmp, indent=2, ensure_ascii=False, allow_nan=False)
+                tmp.write("\n")
+                tmp.close()
+                os.replace(tmp.name, fp)
+            finally:
+                Path(tmp.name).unlink(missing_ok=True)
         return fp
 
     def propose_lesson(
@@ -167,17 +177,38 @@ class StagePlaybookStore:
             "lesson_id": lesson.lesson_id,
         }
 
+    def session_playbook(self, profile_id: str) -> Dict[str, Any]:
+        """Merge the shared book and verified profile experience once per session.
+        Nạp sổ tay chung và kinh nghiệm đã kiểm chứng của đúng hồ sơ vào đầu phiên.
+        """
+        book = self.load_playbook(profile_id)
+        history: Dict[str, Any] = {}
+        if "poe2" in profile_id.lower():
+            path = self.playbooks_dir / "episodes" / self._playbook_path(profile_id).name
+            if path.is_file():
+                history = json.loads(path.read_text(encoding="utf-8-sig"))
+        for bucket in ("verified_rules", "errors_to_avoid", "stage_tactics"):
+            book[bucket] = [
+                row for row in history.get(bucket, []) + book.get(bucket, [])
+                if row.get("verified") is True
+                and (not row.get("profile_ids") or profile_id in row["profile_ids"])
+                and profile_id not in row.get("excluded_profile_ids", [])
+            ]
+        return book
+
     def retrieve_stage_context(
         self,
         profile_id: str,
         state_name: str,
         max_rules: int = 4,
         max_errors: int = 3,
+        *,
+        snapshot: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, List[str]]:
         """Selectively retrieve top-K verified rules & errors_to_avoid relevant to the current game state.
         Truy xuất chọn lọc Top-K quy tắc và lỗi cần tránh phù hợp trạng thái hiện tại để tiết kiệm token VLM.
         """
-        pb = self.load_playbook(profile_id)
+        pb = snapshot if snapshot is not None else self.session_playbook(profile_id)
         tag = state_name.strip().lower()
 
         def _score_and_pick(items: Sequence[Dict[str, Any]], limit: int) -> List[str]:
@@ -186,17 +217,22 @@ class StagePlaybookStore:
                 tags = [str(t).lower() for t in (it.get("stage_tags") or [])]
                 score = 2 if tag in tags else (1 if ("global" in tags or not tags) else 0)
                 if score > 0:
+                    # Prefer observed controls over generic tactics for other zones.
+                    # Ưu tiên bộ phím đã thấy trong đúng hồ sơ, rồi mới đến mẹo chung.
+                    if profile_id in it.get("profile_ids", []) and tag in tags:
+                        score += 2
                     text = f"{it.get('summary', '')} -> {it.get('recommended_action', '')}".strip(" ->")
                     if text:
                         scored.append((score, text))
             scored.sort(key=lambda x: -x[0])
             return [text for _, text in scored[:limit]]
 
-        rules = _score_and_pick(pb.get("verified_rules") or [], max_rules)
-        tactics = _score_and_pick(pb.get("stage_tactics") or [], max(1, max_rules - len(rules)))
+        # Rank tactics with rules so generic tips do not hide the current stage.
+        # Xếp chung chiến thuật và quy tắc để mẹo chung không che mất bài học đúng ải.
+        rules = _score_and_pick((pb.get("stage_tactics") or []) + (pb.get("verified_rules") or []), max_rules)
         errors = _score_and_pick(pb.get("errors_to_avoid") or [], max_errors)
         return {
-            "best_practices": (rules + tactics)[:max_rules],
+            "best_practices": rules,
             "errors_to_avoid": errors[:max_errors],
         }
 
@@ -211,6 +247,9 @@ class StagePlaybookStore:
         """
         if not episode_records:
             return []
+
+        if 'poe2' in profile_id.lower():
+            return self._reflect_poe2(profile_id, episode_records, persist)
 
         low_hp_hits = sum(1 for r in episode_records if float(r.get("hp_pct", 100.0)) <= 45.0)
         stuck_hits = sum(1 for r in episode_records if bool(r.get("is_stuck", False)))
@@ -283,3 +322,65 @@ class StagePlaybookStore:
             proposed.append(res)
 
         return proposed
+
+    def _reflect_poe2(
+        self, profile_id: str, records: Sequence[Dict[str, Any]], persist: bool
+    ) -> List[Dict[str, Any]]:
+        """Store counters and reviewed tips only. Chỉ lưu bộ đếm và bài học đã qua kiểm định."""
+        # Separate file per profile. Không sao chép sổ tay chung vào tệp riêng làm mất bản cập nhật.
+        history = StagePlaybookStore(self.playbooks_dir / "episodes", self.critic.min_evidence_frames)
+        path = history._playbook_path(profile_id)
+        data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {
+            "profile_id": profile_id, "sessions": 0, "totals": {},
+            "verified_rules": [], "stage_tactics": [], "errors_to_avoid": [], "candidates": [],
+        }
+        counts = dict(frames=0, combat=0, low_hp=0, stuck=0, deaths=0)
+        was_dead = False
+        for row in records:
+            state = str(row.get("state", "")).upper()
+            counts["frames"] += 1
+            if row.get("is_loading") or state in ("LOADING", "INVENTORY", "BLACKSMITH", "CAPTCHA_HOLD"):
+                continue
+            if row.get("is_dead") or state == "DEAD":
+                counts["deaths"] += int(not was_dead)
+                was_dead = True
+                continue
+            if row.get("is_modal_open") or state not in ("COMBAT", "NAVIGATION", "LOOT", "WAIT_TARGET"):
+                continue
+            was_dead = False
+            counts["combat"] += int(state == "COMBAT")
+            counts["low_hp"] += int(state == "COMBAT" and 0 < float(row.get("hp_pct", 100)) <= 45)
+            counts["stuck"] += int(state == "NAVIGATION" and bool(row.get("is_stuck")))
+
+        data["sessions"] += 1
+        data["last_session"] = counts
+        for name, count in counts.items():
+            data["totals"][name] = data["totals"].get(name, 0) + count
+        # Frame counts cannot prove a kill. Số khung hình không chứng minh đã hạ quái.
+        patterns = [
+            ("low_hp", "combat", "Máu xuống thấp khi giao tranh.",
+             "Kiểm tra bình máu phím 1 và né bằng Space khi gặp đòn mạnh."),
+            ("stuck", "navigation", "Chuyển động thấp khi dò đường.",
+             "Dừng lặp hướng cũ, đối chiếu vật cản và nhánh chưa khám phá trên bản đồ."),
+            ("deaths", "dead", "Đã gặp màn hình tử vong.",
+             "Chỉ hồi sinh khi thấy nút checkpoint. Đợi tải xong rồi kiểm tra lại máu."),
+        ]
+        results = []
+        for name, tag, summary, tip in patterns:
+            if not counts[name]:
+                continue
+            lid = "poe2_episode_" + name
+            lesson = DistilledLesson(lid, "error_to_avoid", [tag], summary, tip, data["totals"][name])
+            lesson.verified, verdict = self.critic.review(lesson)
+            if verdict.startswith("REJECTED_"):
+                continue
+            bucket = "errors_to_avoid" if lesson.verified else "candidates"
+            # Promote in place across sessions. Thăng hạng theo bằng chứng tích lũy, tránh bản sao.
+            for key in ("candidates", "errors_to_avoid"):
+                data[key] = [item for item in data[key] if item["lesson_id"] != lid]
+            data[bucket].append(lesson.to_dict())
+            results.append(dict(lesson_id=lid, accepted=True, promoted=lesson.verified, bucket=bucket,
+                                verdict=verdict, evidence_frames=lesson.evidence_frames))
+        if persist:
+            history.save_playbook(profile_id, data)
+        return results
