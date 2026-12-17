@@ -133,3 +133,9 @@ Ruff và mypy kiểm tra sáu tệp Python. Có 42 kiểm thử Windows và 19 k
 - Sau 88 mẫu ở mép rừng, kiểm tra Options → UI → Gameplay. Giao diện hiện Enemies Only. Giữ nguyên tùy chọn, bỏ đoạn xem cài đặt khỏi thống kê chiến đấu. Cờ show_enemy_mini_life_bars riêng lẻ trong tệp cấu hình không đủ để suy ra trạng thái này.
 - Trong đoạn 144 mẫu, quái ngắt hai lần mở cổng khi bình đã cạn. Nhân vật chết và hồi sinh ở Checkpoint. Ghi nhận hai lần R còn hướng theo vị trí cũ của quái. Chỉ dùng hướng chuyển động khi vừa mất máu, giới hạn điểm R gần chân. Nếu có ít nhất ba quái sát người, lấy tâm nhóm gần để đặt R, tránh W và E. W, E và đòn thường cần xác nhận lại mục tiêu. Theo dõi riêng hiệu quả sau thay đổi.
 - Chạy lại bộ kiểm thử sau khi thêm bài học, 72 ca đạt, hai ca Diablo IV thiếu dữ liệu. Ruff và mypy đạt.
+
+### Hồi bình và trang bị tại The Grelwood
+
+- Lượt 288 mẫu có 38 lệnh dùng kỹ năng. Hai chuyến về trại qua cổng, dùng giếng và trở lại rừng đều ghi nhận khoảng 96% máu và mức bình cao trên chỉ báo hình ảnh. Chuyến cuối bị ngắt khi 19% máu. Vừa mở cổng vừa chịu đòn có thể khiến nhân vật chết trước khi thấy màn hồi sinh. Màn chết và lệnh hồi sinh được ghi ở lượt 18 mẫu tiếp theo. Theo dõi lần thử mở cổng sớm hơn khi bình giảm và còn đủ máu.
+- Cấp 6 đạt 39%, tổng cộng 15.038 XP, 206 vàng và 10 Scrolls of Wisdom. Túi có hai đôi Straw Sandals, một Rusted Greathelm chưa nhận dạng và một Leather Buckler. Lượt 12 mẫu sau đó đã đặt một đôi dép vào ô chân trống bằng hai lần bấm trái. Xác nhận trong Character có 118 Life, 14 Energy Shield, 68 Mana, 27% Armour, 12% Evasion và 0% Block khi dùng chùy hai tay. Không tiêu cuộn nhận dạng.
+- Khi bảng trang bị đóng, vị trí hình ảnh thế giới dịch ngang. Kiểm tra lại nhãn ở khung mới trước khi tương tác. Nếu chuột bị điều khiển ngoài game, nhả phím và chuột rồi chờ.

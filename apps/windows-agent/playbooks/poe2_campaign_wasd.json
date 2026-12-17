@@ -1,6 +1,6 @@
 {
   "profile_id": "poe2_campaign_wasd",
-  "version": "1.19",
+  "version": "1.20",
   "game": "Path of Exile 2",
   "distilled_from": "PoE 2 Research (TASK-049..053) + Real-Time 8-Sector Incoming Threat & Ground-Crawler Hyper-Reflex Engine (TASK-054)",
   "verified_rules": [
@@ -210,6 +210,30 @@
     }
   ],
   "stage_tactics": [
+    {
+      "lesson_id": "poe2_059_grelwood_well",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "grelwood",
+        "flasks"
+      ],
+      "summary": "Hai lần vào trại và trở ra cùng cổng thành công khi còn 78% và 93% máu. Lần mở lúc 19% gặp quái và chết. Khoảng trống ngắn trong giao tranh chưa bảo đảm an toàn.",
+      "recommended_action": "Chọn nơi vừa dọn sạch khi sắp hết bình. Chờ cổng xanh có tên Clearfell Encampment. Vào trại, dùng Well, kiểm tra bình và tên The Grelwood trước khi trở lại. Hủy nếu bị đánh.",
+      "evidence_frames": 5,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-17T12:33:00Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "inTownVerified.jpg",
+        "wellVerified.jpg",
+        "campVerified.jpg",
+        "grove07/portal.jpg",
+        "grove07/events.jsonl"
+      ]
+    },
     {
       "lesson_id": "poe2_059_enemy_ui",
       "kind": "stage_tactic",
