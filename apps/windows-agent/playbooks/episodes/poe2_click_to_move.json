@@ -1,30 +1,17 @@
 {
   "profile_id": "poe2_click_to_move",
-  "sessions": 50,
+  "sessions": 51,
   "totals": {
-    "frames": 9872,
-    "combat": 3377,
-    "low_hp": 373,
-    "stuck": 24,
-    "deaths": 43,
+    "frames": 9963,
+    "combat": 3392,
+    "low_hp": 380,
+    "stuck": 44,
+    "deaths": 44,
     "possible_respawns": 1
   },
   "verified_rules": [],
   "stage_tactics": [],
   "errors_to_avoid": [
-    {
-      "lesson_id": "poe2_episode_stuck",
-      "kind": "error_to_avoid",
-      "stage_tags": [
-        "navigation"
-      ],
-      "summary": "Chuyển động thấp khi dò đường.",
-      "recommended_action": "Dừng lặp hướng cũ, đối chiếu vật cản và nhánh chưa khám phá trên bản đồ.",
-      "evidence_frames": 24,
-      "source": "episode_reflection",
-      "verified": true,
-      "created_at": "2026-12-17T11:23:59Z"
-    },
     {
       "lesson_id": "poe2_episode_low_hp",
       "kind": "error_to_avoid",
@@ -33,10 +20,23 @@
       ],
       "summary": "Máu xuống thấp khi giao tranh.",
       "recommended_action": "Kiểm tra bình máu phím 1 và né bằng Space khi gặp đòn mạnh.",
-      "evidence_frames": 373,
+      "evidence_frames": 380,
       "source": "episode_reflection",
       "verified": true,
-      "created_at": "2026-12-18T02:59:59Z"
+      "created_at": "2026-12-18T03:04:49Z"
+    },
+    {
+      "lesson_id": "poe2_episode_stuck",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "navigation"
+      ],
+      "summary": "Chuyển động thấp khi dò đường.",
+      "recommended_action": "Dừng lặp hướng cũ, đối chiếu vật cản và nhánh chưa khám phá trên bản đồ.",
+      "evidence_frames": 44,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-18T03:04:49Z"
     },
     {
       "lesson_id": "poe2_episode_deaths",
@@ -46,18 +46,18 @@
       ],
       "summary": "Đã gặp màn hình tử vong.",
       "recommended_action": "Chỉ hồi sinh khi thấy nút checkpoint. Đợi tải xong rồi kiểm tra lại máu.",
-      "evidence_frames": 43,
+      "evidence_frames": 44,
       "source": "episode_reflection",
       "verified": true,
-      "created_at": "2026-12-18T02:59:59Z"
+      "created_at": "2026-12-18T03:04:49Z"
     }
   ],
   "candidates": [],
   "last_session": {
-    "frames": 104,
-    "combat": 21,
-    "low_hp": 5,
-    "stuck": 0,
+    "frames": 91,
+    "combat": 15,
+    "low_hp": 7,
+    "stuck": 20,
     "deaths": 1,
     "possible_respawns": 0
   }
