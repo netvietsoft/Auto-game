@@ -985,6 +985,42 @@
   },
   "errors_to_avoid": [
     {
+      "lesson_id": "poe2_060_last_rune",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "red_vale_runes",
+        "red_vale",
+        "quest"
+      ],
+      "summary": "Ở The Red Vale đã thấy Collect the last Rune of Power bên trên Travel to Mud Burrow. Trước khi vá, AutoGame chọn đường tới Mud Burrow. Sau khi hồi sinh, dòng nhiệm vụ có thể quay về Investigate the Obelisks of Rust và Collect the Rune of Power.",
+      "recommended_action": "Kiểm tra lại dòng Secrets in the Dark khi vào khu, sau hồi sinh và sau trận. Dùng mốc trụ, nhãn vật phẩm và nhiệm vụ kế tiếp để xác nhận tiến độ. Không tính lần chuyển checkpoint hoặc việc chữ cuối xuất hiện là đã lấy được rune.",
+      "evidence_frames": 4,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-18T07:56:05Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ]
+    },
+    {
+      "lesson_id": "poe2_060_skydive_usage_pause",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "skydive",
+        "mac_input",
+        "red_vale_recovery"
+      ],
+      "summary": "Trong một phiên, Skydive hiện Paused at 50% weekly usage khi game vẫn ở màn hình tử vong. Nhân vật trở về checkpoint sau khi tiếp tục. Nhiều ảnh màn hình chết liên tiếp chỉ ghi nhận một lần bị hạ.",
+      "recommended_action": "Đối chiếu thanh trạng thái Skydive với game trước khi kết luận treo. Loại thời gian chờ khỏi đồng hồ chơi. Đếm một lần tử vong khi thấy tiêu đề và nút hồi sinh, rồi chờ máu trở lại. Chỉ giao phím cho AutoGame sau khi Skydive đã nhả điều khiển.",
+      "evidence_frames": 3,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-18T07:56:05Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ]
+    },
+    {
       "lesson_id": "poe2_060_rust_king",
       "kind": "error_to_avoid",
       "stage_tags": [
