@@ -142,6 +142,13 @@ Ruff và mypy kiểm tra sáu tệp Python. Có 42 kiểm thử Windows và 19 k
 
 ### The Brambleghast
 
-- Đã hạ boss tại The Grelwood. Thanh máu giảm từ 98,4% xuống 0,5% rồi biến mất, xuất hiện +61 vàng. Hai lần chết trước đó khi thử né đòn tím. Đã nhặt Uncut Skill Gem cấp 2, Rawhide Belt, Broadsword và Hewn Mask. Cấp 6 đạt 50%.
+- Đã hạ boss tại The Grelwood. Thanh máu giảm từ 98,4% xuống 0,5% rồi biến mất, xuất hiện +61 vàng. Trước khi thắng, nhân vật chết một lần ở lượt đầu và hai lần trong thử nghiệm né đòn tím. Đã nhặt Uncut Skill Gem cấp 2, Rawhide Belt, Broadsword và Hewn Mask. Cấp 6 đạt 50%.
 - Thêm nhận diện tên và thân Brambleghast cùng phản ứng lăn khi thấy chớp tím. Kiểm thử trên ảnh lưu nhận thân ở 49/52 ảnh giao tranh, không nhận nhầm trên 139 ảnh đối chứng. Bản vá có 73 ca đạt, 2 ca thiếu dữ liệu.
-- Chưa tìm được Red Vale. Lượt cuối dừng tại menu sau ba lần hồi sinh. Phiên có các khoảng gián đoạn để kiểm tra và sửa lỗi.
+- Chưa tìm được Red Vale. Lượt tự động cuối dừng tại menu sau ba lần hồi sinh. Phiên có các khoảng gián đoạn để kiểm tra và sửa lỗi.
+
+### Đối chiếu phiên ngày 17–18/12/2026
+
+- Sau khi dừng bộ điều khiển tự động tại menu, đã tiếp tục bằng lệnh tương tác ở checkpoint phía đông nam. Đã nhập 34 mẫu cuối của lượt này một lần. Mở thùng Supplies thấy +14 vật tư, hai rương bên cạnh có đồ rơi. Chưa xác nhận nhận hết đồ vào túi.
+- Theo giờ Việt Nam, phiên bắt đầu lúc 16 giờ 16 phút 30 ngày 17/12. Lệnh bấm cuối ghi lúc 20 giờ 10 phút 23, mẫu HUD cuối lúc 20 giờ 10 phút 27. Tiến trình chờ lệnh đến 08 giờ 16 phút 30 ngày 18/12. Không tính khoảng chờ đó là thời gian chơi. Không xác nhận trạng thái game sau mẫu cuối.
+- Sổ tích lũy có 49 lượt nhập và 9.768 mẫu. Trừ 1.152 mẫu và một lần chết từ trước mốc bắt đầu, còn 8.616 mẫu và 41 lần chết đã ghi nhận trong phiên này. Một trường hợp có thể hồi sinh được tách riêng.
+- Bản bàn giao cho hồ sơ click-to-move đã bổ sung The Brambleghast, New Recruits và thùng Supplies. Kiểm tra lại hướng dẫn Mud Burrow và Molten Forge khi có nhiều bài cùng vùng. Giới hạn bài đọc trong một lần quyết định vẫn giữ nguyên. Có 74 kiểm thử đạt, hai kiểm thử Diablo IV thiếu dữ liệu. Ruff và mypy đạt.

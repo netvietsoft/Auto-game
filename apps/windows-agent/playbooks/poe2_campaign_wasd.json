@@ -1,6 +1,6 @@
 {
   "profile_id": "poe2_campaign_wasd",
-  "version": "1.20",
+  "version": "1.21",
   "game": "Path of Exile 2",
   "distilled_from": "PoE 2 Research (TASK-049..053) + Real-Time 8-Sector Incoming Threat & Ground-Crawler Hyper-Reflex Engine (TASK-054)",
   "verified_rules": [
@@ -210,6 +210,75 @@
     }
   ],
   "stage_tactics": [
+    {
+      "lesson_id": "poe2_059_eastern_supply",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "grelwood_supplies",
+        "grelwood"
+      ],
+      "summary": "Ở mép rừng cạnh checkpoint, thùng Supplies nằm giữa hai rương Chest. Lượt này mở thùng hiện +14 Supplies, Orb of Transmutation và Twig Circlet.",
+      "recommended_action": "Dọn quái trước khi nhặt đồ. Sau khi di chuyển, xác nhận lại nhãn Supplies, mở thùng rồi kiểm tra số vật tư tăng. Phân biệt vật rơi với vật đã vào túi.",
+      "evidence_frames": 4,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-18T02:08:37Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "East4.jpg",
+        "East6.jpg",
+        "East7.jpg",
+        "East10.jpg"
+      ]
+    },
+    {
+      "lesson_id": "poe2_059_vanguard",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "new_recruits",
+        "varric"
+      ],
+      "summary": "Sau khi đọc Count’s Messenger, xuất hiện New Recruits. Trong Missions của Varric, Scattered Vanguard có 8 Ezomyte Soldier, giá hiển thị 40 vàng.",
+      "recommended_action": "Kiểm tra nhiệm vụ, dấu trên bản đồ Missions và tổng chi phí hiện tại. Phân biệt xem thông tin với bấm Hire. Chưa xác minh sức mạnh sau khi tuyển.",
+      "evidence_frames": 4,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-18T02:08:37Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "CheckMap62.jpg",
+        "News63.jpg",
+        "Icon63.jpg",
+        "Unit63.jpg"
+      ]
+    },
+    {
+      "lesson_id": "poe2_059_brambleghast",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "brambleghast",
+        "grelwood"
+      ],
+      "summary": "Tại The Grelwood, đã hạ The Brambleghast sau ba lần chết. Hai lần trước khi thắng, thanh máu boss còn khoảng 23% và 18%.",
+      "recommended_action": "Đối chiếu tên boss và thân cây tím. Dùng R sát người, W khi thấy thân và đủ máu. Khi xuất hiện chớp tím, lăn ngang đường đạn rồi xác định lại mục tiêu. Kiểm tra chiến lợi phẩm khi thanh máu biến mất.",
+      "evidence_frames": 4,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-18T02:08:37Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ],
+      "evidence": [
+        "briar02/pulse03.jpg",
+        "briar02/hp00.jpg",
+        "briar02/finishCheck.jpg",
+        "BriarPack.jpg"
+      ]
+    },
     {
       "lesson_id": "poe2_059_grelwood_well",
       "kind": "stage_tactic",

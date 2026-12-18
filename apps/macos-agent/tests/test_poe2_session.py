@@ -354,6 +354,23 @@ class SessionTests(unittest.TestCase):
             self.assertNotIn(key, notes)
         self.assertIn("WASD", str(book.session_playbook("poe2_campaign_wasd")))
 
+    def test_handoff_includes_every_verified_profile_lesson(self):
+        """Retain older zone notes at handoff. Giữ cả bài cũ khi cùng vùng có thêm chiến thuật."""
+        store = StagePlaybookStore()
+        snapshot = store.session_playbook(self.pid)
+        lines = briefing(store, self.pid)
+        for bucket in ("verified_rules", "errors_to_avoid", "stage_tactics"):
+            for item in snapshot[bucket]:
+                if self.pid in item.get("profile_ids", []):
+                    with self.subTest(lesson=item["lesson_id"]):
+                        self.assertEqual(sum(item["summary"] in line for line in lines), 1)
+        for stage, text in (("brambleghast", "chớp tím"), ("new_recruits", "Ezomyte"),
+                            ("grelwood_supplies", "14 Supplies")):
+            ctx = store.retrieve_stage_context(self.pid, stage, snapshot=snapshot)
+            self.assertIn(text, " ".join(ctx["best_practices"]))
+            self.assertNotIn(text, " ".join(briefing(store, "poe2_campaign_wasd")))
+        self.assertLessEqual(len(store.retrieve_stage_context(self.pid, "clearfell")["best_practices"]), 4)
+
     def test_mac_runner_writes_session_when_active_only(self):
         """Exercise the production lifecycle with mock input. Thử vòng đời thật bằng đầu vào giả."""
         runner = MacOSGameAgentRunner(self.profile, mode="live", enable_backend=False,

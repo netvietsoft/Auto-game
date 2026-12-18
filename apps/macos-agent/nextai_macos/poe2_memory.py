@@ -33,8 +33,14 @@ def briefing(store: StagePlaybookStore, profile_id: str) -> List[str]:
                 for tag in item.get("stage_tags", []):
                     if isinstance(tag, str) and tag not in stages:
                         stages.append(tag)
+    # The shared handoff runs once. Do not drop older lessons when a zone has more than four.
+    # Đọc đủ bài đã lọc lúc bàn giao, giữ nguyên giới hạn truy vấn trong vòng chiến đấu.
+    rules, errors = 4, 6
+    if profile_id == "poe2_click_to_move":
+        rules = len(book["stage_tactics"]) + len(book["verified_rules"])
+        errors = len(book["errors_to_avoid"])
     for stage in stages:
-        ctx = store.retrieve_stage_context(profile_id, stage, max_errors=6, snapshot=book)
+        ctx = store.retrieve_stage_context(profile_id, stage, max_rules=rules, max_errors=errors, snapshot=book)
         for text in ctx["errors_to_avoid"] + ctx["best_practices"]:
             if text not in lines:
                 lines.append(text)
