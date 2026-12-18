@@ -76,7 +76,21 @@ Mục tiêu là đo ba giờ chơi thực tế với hồ sơ `poe2_click_to_mov
 | Skydive lượt cuối | 00:05:13,82 | Kết thúc với Game Paused khi đang giao chiến với The Rust King ở The Red Vale. |
 | **Tổng** | **03:00:06,48** | Có 4 lượt điều khiển. Thời lượng được ước tính từ các mẫu quan sát. |
 
-Trong 9.427 mẫu đã lọc, bộ nhận diện xếp 1.997 mẫu vào trạng thái giao tranh. Nhật ký ghi nhận ít nhất 20 lần hiện màn hình tử vong, trong đó một lần xảy ra lúc bàn giao. Số mẫu giao tranh không cho biết số quái bị hạ. Chưa có đủ bằng chứng xác nhận hạ The Rust King, The Devourer hay lấy rune cuối.
+### Đối chiếu sau phiên với nhật ký PoE 2
+
+| Chỉ số | Kết quả đã kiểm tra |
+| --- | --- |
+| Cấp nhân vật | Từ cấp 7 lên cấp 8 tại The Red Vale. Chưa đo được số điểm kinh nghiệm tăng thêm. |
+| Khu chiến đấu | 4 khu gồm The Red Vale, The Grelwood, Clearfell và Mud Burrow. Cả bốn đã xuất hiện trong nhật ký trước phiên. |
+| Khu trại | Clearfell Encampment. Có 55 lượt chuyển vào trại, cho thấy việc đi lại lặp nhiều. |
+| Tử vong | Game ghi 26 lần cho cùng nhân vật, gồm 25 lần ở The Red Vale và 1 lần ở The Grelwood. Bộ đếm màn hình ghi 20 lần, thiếu 6 lần. |
+| Vàng và ngọc nhặt được | Chưa xác định. Có 130 mẫu ở trạng thái LOOT. Một món có thể xuất hiện nhiều lần trên đất và chưa được nhặt. |
+| Dữ liệu AutoGame | Thêm 9.427 mẫu, từ 13.852 lên 23.279 mẫu. Trong đó có 1.997 mẫu giao tranh. |
+| Sổ tay PoE 2 | Từ 79 lên 81 mục đã xác minh. Hai bài học mới liên quan đến ưu tiên rune cuối và xử lý Skydive tạm dừng. |
+
+Đối chiếu trên máy bằng các sự kiện tải khu, lên cấp và tử vong trong khoảng từ lúc bắt đầu đến lần tạm dừng cuối. Hai tệp Client.txt và LatestClient.txt trùng sự kiện nên chỉ tính một lần. Dùng tên khu đã tải để đếm bản đồ. Không dùng số sơ đồ trong bộ nhớ, số lần tải lại hay tên khu hiện trên bảng nhiệm vụ. Chưa xác nhận hạ The Rust King, The Devourer hay lấy rune cuối.
+
+Lần thử sau nên ghi số dư vàng và số ngọc từng loại đầu và cuối phiên, cùng các lần tiêu, dùng, chuyển kho hoặc nhận thưởng. Chênh lệch số dư chỉ cho biết mức tăng ròng. Để đo riêng đồ nhặt, cần xác nhận từng lần vật phẩm vào túi hoặc vàng được cộng.
 
 ### Những lần cần can thiệp
 
