@@ -159,13 +159,18 @@ class Sky:
         self.pid = 0
 
 
-def verify_scene(sky: Sky) -> None:
+def verify_scene(sky: Sky, *, wait_for_hud: bool = False) -> None:
     """Only transfer a lost route with a fresh game HUD or confirmed checkpoint.
     Chỉ chuyển khi mất hướng nếu xác minh được game hoặc nút hồi sinh trên hai ảnh mới.
     """
     vision = Tier1VisionPerception(load_macos_profile(PROFILE))
     previous = None
-    for i in range(2):
+    # Only the lost-route handoff may wait for a fading HUD. Chỉ chờ HUD khi chuyển lượt vì mất định vị.
+    deadline = time.monotonic() + 6
+    field = (GameState.LOOT, GameState.COMBAT, GameState.WAIT_TARGET, GameState.NAVIGATION)
+    for i in range(12):
+        if sky.stop.is_set():
+            raise Review("operator_stop")
         status = sky.call("status")
         if sky.stop.is_set() or status["state"] != "closed" or status["rect"] != sky.anchor:
             raise Review("game_not_exclusive")
@@ -179,15 +184,26 @@ def verify_scene(sky: Sky) -> None:
             raise Review("scene_obscured")
         if tel.is_dead and tel.detected_state == GameState.DEAD and tel.debug_meta.get("checkpoint_xy"):
             scene = ("checkpoint", tel.debug_meta["checkpoint_xy"])
-        elif (not tel.is_dead and tel.hp_pct > 0 and tel.ready_skills and tel.detected_state in (
-                GameState.LOOT, GameState.COMBAT, GameState.WAIT_TARGET, GameState.NAVIGATION)):
+        elif not tel.is_dead and tel.detected_state in field and tel.hp_pct > 0 and tel.ready_skills:
             scene = ("field", None)
+        elif (wait_for_hud and previous is None and not tel.is_dead and tel.detected_state in field
+              and (tel.hp_pct == 0 or not tel.ready_skills) and i < 10 and time.monotonic() + .4 < deadline):
+            if sky.stop.wait(.4):
+                raise Review("operator_stop")
+            continue
         else:
             raise Review("unverified_scene")
-        if i and previous != scene:
-            raise Review("scene_changed")
+        # An interrupted pair is never reused. Không ghép hai ảnh bị gián đoạn.
+        if previous is not None:
+            if previous != scene:
+                raise Review("scene_changed")
+            if sky.stop.is_set():
+                raise Review("operator_stop")
+            return
         previous = scene
-        time.sleep(.2)
+        if sky.stop.wait(.2):
+            raise Review("operator_stop")
+    raise Review("unverified_scene")
 
 
 class Rotation:
@@ -289,7 +305,7 @@ class Rotation:
                 return False
             raise Review("auto_review")
         if report.get("safety_pause") == LOST:
-            verify_scene(self.sky)
+            verify_scene(self.sky, wait_for_hud=True)
         return True
 
     def watch(self, seconds: float) -> float:
@@ -335,7 +351,7 @@ class Rotation:
     def run(self) -> None:
         """Use AutoGame alone if Sky is unavailable. Tiếp tục AutoGame nếu Skydive không khởi động."""
         while not self.stop.is_set() and self.end-time.monotonic() > 10:
-            if not self.auto() or self.end-time.monotonic() < 75:
+            if not self.auto() or self.stop.is_set() or self.end-time.monotonic() < 75:
                 break
             seconds = min(self.turn, self.end-time.monotonic()-10)
             if self.sky.start(seconds, self.turns[-1].get("well_issue", "") != ""):

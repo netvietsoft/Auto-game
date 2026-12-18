@@ -147,6 +147,53 @@ class HybridTests(unittest.TestCase):
                 with self.assertRaises(Review):
                     verify_scene(self.sky)
 
+    @patch("nextai_macos.poe2_hybrid.grab_poe2")
+    @patch("nextai_macos.poe2_hybrid.Tier1VisionPerception")
+    def test_fading_hud_only_before_first_confirmed_frame(self, vision, grab):
+        """Allow one bounded grace period, never merge interrupted pairs. Chỉ chờ trước cặp ảnh đầu tiên."""
+        fading = dict(is_dead=False, detected_state=GameState.NAVIGATION, hp_pct=0, ready_skills=[],
+                      is_loading=False, captcha_detected=False, tab_overlay_open=False, pause_menu_open=False,
+                      checkpoints_modal_open=False, is_modal_open=False)
+        dead = dict(fading, is_dead=True, detected_state=GameState.DEAD, debug_meta={"checkpoint_xy": (480, 430)})
+        read = vision.return_value.analyze
+        with patch.object(self.sky, "call", return_value=dict(self.status, pid=0, state="closed")):
+            read.side_effect = [Mock(**fading), Mock(**dead), Mock(**dead)]
+            verify_scene(self.sky, wait_for_hud=True)
+            self.assertEqual(grab.call_count, 3)
+            for seq, grace, reason in [
+                    ([fading], False, "unverified_scene"),
+                    ([dead, fading], True, "unverified_scene"),
+                    ([fading, dict(fading, captcha_detected=True)], True, "scene_obscured"),
+                    ([fading, dict(fading, is_loading=True)], True, "scene_obscured"),
+                    ([fading, dict(dead, debug_meta={})], True, "unverified_scene"),
+                    ([fading, dead, dict(dead, debug_meta={"checkpoint_xy": (1, 1)})], True, "scene_changed"),
+                    ([fading] * 11, True, "unverified_scene")]:
+                read.side_effect = [Mock(**row) for row in seq]
+                with self.assertRaisesRegex(Review, reason):
+                    verify_scene(self.sky, wait_for_hud=grace)
+            read.side_effect = [Mock(**fading)]
+            self.sky.stop.wait.return_value = True
+            with self.assertRaisesRegex(Review, "operator_stop"):
+                verify_scene(self.sky, wait_for_hud=True)
+
+    @patch("nextai_macos.poe2_hybrid.grab_poe2")
+    @patch("nextai_macos.poe2_hybrid.Tier1VisionPerception")
+    def test_hud_grace_checks_time_and_focus(self, vision, grab):
+        """A stale frame or another window ends polling. Dừng ngay khi quá giờ hoặc đổi cửa sổ."""
+        vision.return_value.analyze.return_value = Mock(
+            is_dead=False, detected_state=GameState.COMBAT, hp_pct=80, ready_skills=[], is_loading=False,
+            captcha_detected=False, tab_overlay_open=False, pause_menu_open=False,
+            checkpoints_modal_open=False, is_modal_open=False)
+        closed = dict(self.status, state="closed", pid=0)
+        with patch.object(self.sky, "call", return_value=closed), patch(
+                "nextai_macos.poe2_hybrid.time.monotonic", side_effect=[0., 6.1]):
+            with self.assertRaisesRegex(Review, "unverified_scene"):
+                verify_scene(self.sky, wait_for_hud=True)
+        with patch.object(self.sky, "call", side_effect=[closed, dict(closed, rect=[])]):
+            with self.assertRaisesRegex(Review, "game_not_exclusive"):
+                verify_scene(self.sky, wait_for_hud=True)
+        self.assertEqual(grab.call_count, 2)
+
     @patch("nextai_macos.poe2_hybrid.Journal")
     def test_stop_reason_preserved_across_cleanup(self, journal):
         """Do not overwrite the initiating reason. Bảo toàn nguyên nhân khi thu dọn."""

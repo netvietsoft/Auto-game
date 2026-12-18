@@ -40,3 +40,7 @@ Lượt AutoGame gặp `localization_UNKNOWN` khi nhân vật đã bị hạ. Sa
 ### Nguyên nhân dừng phiên
 
 Lượt Skydive thứ hai kết thúc trước hạn. Cờ dừng cũ không phân biệt F8 hoặc F9 với tín hiệu từ tiến trình. Từ bản vá sau, trường `stop_reason` lưu nguồn đầu tiên của lệnh dừng. Bảng tổng hợp hiển thị mã phím hoặc tín hiệu, tách riêng trường hợp hết giờ. Không suy ngược nguyên nhân khi thiếu dữ liệu ở phiên đã kết thúc.
+
+### Chờ HUD khi mất định vị
+
+Trong một lượt ở The Red Vale, game ghi nhận nhân vật bị hạ, bộ điều phối báo `unverified_scene` và lần đọc sau thấy cùng nút hồi sinh trên hai ảnh. Chưa xác định được chính xác hình ảnh ở thời điểm lỗi. Sau `localization_UNKNOWN`, nếu cảnh chơi thiếu máu hoặc thanh kỹ năng, bộ điều phối có thể chờ tối đa 10 nhịp, mỗi nhịp 0,4 giây trong khoảng 6 giây trước ảnh hợp lệ đầu tiên. Không gửi phím trong lúc chờ. Vẫn cần hai ảnh mới liên tiếp khớp nhau. Dừng nếu có bảng che, cần xác minh, mất tiêu điểm, màn hình chết thiếu nút hoặc người chơi yêu cầu dừng. Không áp dụng khi tự mở lượt Skydive đầu tiên.
