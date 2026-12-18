@@ -1,13 +1,13 @@
 {
   "fights": {
     "pack": {
-      "burst_losses": 5,
+      "burst_losses": 6,
       "burst_wins": 0,
-      "dodge_losses": 5,
+      "dodge_losses": 6,
       "dodge_wins": 0,
-      "e_losses": 2,
+      "e_losses": 3,
       "e_wins": 0,
-      "losses": 5,
+      "losses": 6,
       "r_losses": 3,
       "r_wins": 0,
       "w_losses": 1,
