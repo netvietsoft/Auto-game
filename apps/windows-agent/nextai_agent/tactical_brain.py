@@ -591,7 +591,19 @@ class HybridTacticalBrain:
         """Only aim at measured bodies or a recent incoming hit. Chỉ nhắm quái thấy rõ hoặc hướng vừa trúng đòn."""
         state = GameState.COMBAT.value
         w, h = tel.screen_width, tel.screen_height
-        bodies = [t for t in tel.enemies if t.label == "enemy_healthbar" and t.confidence >= 0.70
+        # Roll across the purple volley even during a slam. Cắt ngang đường đạn tím, tránh bấm liên tiếp.
+        flash = tel.debug_meta.get("bramble_flash")
+        if flash and now - self._last_evade_ts > 1.04:
+            dx, dy = flash[0] - w / 2, flash[1] - h * .47
+            side = 1 if dx >= 0 else -1
+            angle = math.atan2(dy, dx) + side * 1.85
+            self._last_evade_ts = now
+            self._warrior_busy_until = now + .53
+            return AgentAction(action="aim_and_key", state=state, key="space", hold_ms=55,
+                               x=round(w * (.5 + .14 * math.cos(angle))),
+                               y=round(h * (.47 + .185 * math.sin(angle))),
+                               reason="Roll across Brambleghast volley", confidence=.82)
+        bodies = [t for t in tel.enemies if t.label in ("enemy_healthbar", "brambleghast_body") and t.confidence >= 0.70
                   and w * .15 <= t.x <= w * .82 and h * .14 <= t.y <= h * .81]
         if bodies:
             closest = min(bodies, key=lambda t: math.hypot(t.x - w / 2, t.y - h * .48))

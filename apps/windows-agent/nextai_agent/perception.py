@@ -286,6 +286,19 @@ class Tier1VisionPerception:
         else:
             minimap_heading = self._compute_minimap_heading(arr_ro)
 
+        bramble_flash = None
+        if (hud is not arr_pf and self.profile.profile_id == "poe2_click_to_move"
+                and not (is_loading or is_dead or is_modal_open or pause_menu_open
+                         or checkpoints_modal_open or tab_overlay_open)):
+            tree, bramble_flash = self.bramble_signals(arr_pf)
+            if tree is not None:
+                tree.x *= pf_stride
+                tree.y *= pf_stride
+                tree.distance_to_center *= pf_stride
+                enemies.insert(0, tree)
+            if bramble_flash is not None:
+                bramble_flash = (bramble_flash[0] * pf_stride, bramble_flash[1] * pf_stride)
+
         # 8. Classify high-level GameState
         # Phân loại trạng thái FSM hiện tại của game
         if is_loading:
@@ -294,7 +307,7 @@ class Tier1VisionPerception:
             state = GameState.DEAD
         elif is_modal_open or pause_menu_open or checkpoints_modal_open:
             state = modal_state if is_modal_open else GameState.INVENTORY
-        elif enemies or window_target:
+        elif enemies or window_target or bramble_flash:
             state = GameState.COMBAT
         elif loot_items:
             state = GameState.LOOT
@@ -362,6 +375,7 @@ class Tier1VisionPerception:
                 "frame_size": [w, h],
                 "playfield_stride": pf_stride,
                 "active_target_visible": window_target,
+                "bramble_flash": bramble_flash,
                 "fire_warning": bool(poe2 and hud is not arr_pf and self._mac_fire_warning(hud)),
                 "slow_mace": bool(poe2 and hud is not arr_pf and self._mac_slow_mace(hud)),
                 "viewport_crop": [vp_roi.x1, vp_roi.y1, vp_roi.x2, vp_roi.y2],
@@ -596,6 +610,52 @@ class Tier1VisionPerception:
                     distance_to_center=round(math.hypot(x - w / 2, body - h * 0.48), 1),
                 ))
         return sorted(found, key=lambda t: t.distance_to_center)[:6]
+
+    # Contrast across the boss name, measured at 960 x 568. Độ tương phản tên theo từng cặp cột.
+    _BRAMBLE_LABEL = (57, 54, 38, 71, 82, 25, 78, 21, 11, 79, 65, 38, 102, 53, 67, 70, 65, 67, 71,
+                      31, 75, 61, 37, 51, 41, 57, 57, 48, 56, 59, 59, 77, 39, 85, 49, 73, 32, 78)
+
+    @classmethod
+    def bramble_signals(cls, frame: np.ndarray) -> Tuple[Optional[DetectedTarget], Optional[Tuple[int, int]]]:
+        """Locate body and bright volleys separately. Chỉ dò chớp tím và thân cây sau khi khớp tên boss."""
+        if frame.shape != (568, 960, 3):
+            return None, None
+        name = frame[40:50, 442:518, 1].reshape(10, 38, 2).mean(axis=2)
+        contrast = np.ptp(name, axis=0)
+        if contrast.std() < 4 or np.corrcoef(contrast, cls._BRAMBLE_LABEL)[0, 1] < .78:
+            return None, None
+
+        r, g, b = frame[128:398, 315:645].astype(np.int16).transpose(2, 0, 1)
+        flash = (b > 142) & (b > r + 42) & (r > g + 8) & (r > 58) & (r * 2.5 > b)
+        fy, fx = np.nonzero(flash)
+        warning = None
+        if 33 <= len(fx) <= 9000:
+            warning = (315 + int(np.median(fx)), 128 + int(np.median(fy)))
+
+        # Score clusters away from the quest log. Loại góc nhiệm vụ và chớp tím quá sáng.
+        r, g, b = frame[93:414, 175:766].astype(np.int16).transpose(2, 0, 1)
+        purple = (b > 48) & (b > g + 13) & (r > g + 4) & (b < r * 1.9) & (r > 31) & (b > r + 3) & (b < 150)
+        purple[:196, 520:] = False
+        yy, xx = np.nonzero(purple)
+        if not 24 < len(xx) < 15800:
+            return None, warning
+        best = 58.0
+        target: Optional[DetectedTarget] = None
+        for i in range(0, len(xx), max(1, len(xx) // 56)):
+            local = (np.abs(xx - xx[i]) < 66) & (np.abs(yy - yy[i]) < 52)
+            u, v = xx[local], yy[local]
+            if len(u) < 26 or min(np.ptp(u), np.ptp(v)) < 9:
+                continue
+            weights = np.maximum(1., (b[v, u] - g[v, u]) / 13) ** 1.3
+            score = float(weights.sum())
+            if score <= best:
+                continue
+            best = score
+            x = 175 + round(float(np.average(u, weights=weights)))
+            y = 102 + round(float(np.average(v, weights=weights)))
+            target = DetectedTarget("boss", x, y, label="brambleghast_body", confidence=.79,
+                                    distance_to_center=round(math.hypot(x - 480, y - 265), 1))
+        return target, warning
 
     def _active_target_bar(self, arr: np.ndarray) -> bool:
         """Top strip is a status indicator. Chỉ nhận diện thanh trạng thái trên cùng."""

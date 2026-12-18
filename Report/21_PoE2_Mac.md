@@ -139,3 +139,9 @@ Ruff và mypy kiểm tra sáu tệp Python. Có 42 kiểm thử Windows và 19 k
 - Lượt 288 mẫu có 38 lệnh dùng kỹ năng. Hai chuyến về trại qua cổng, dùng giếng và trở lại rừng đều ghi nhận khoảng 96% máu và mức bình cao trên chỉ báo hình ảnh. Chuyến cuối bị ngắt khi 19% máu. Vừa mở cổng vừa chịu đòn có thể khiến nhân vật chết trước khi thấy màn hồi sinh. Màn chết và lệnh hồi sinh được ghi ở lượt 18 mẫu tiếp theo. Theo dõi lần thử mở cổng sớm hơn khi bình giảm và còn đủ máu.
 - Cấp 6 đạt 39%, tổng cộng 15.038 XP, 206 vàng và 10 Scrolls of Wisdom. Túi có hai đôi Straw Sandals, một Rusted Greathelm chưa nhận dạng và một Leather Buckler. Lượt 12 mẫu sau đó đã đặt một đôi dép vào ô chân trống bằng hai lần bấm trái. Xác nhận trong Character có 118 Life, 14 Energy Shield, 68 Mana, 27% Armour, 12% Evasion và 0% Block khi dùng chùy hai tay. Không tiêu cuộn nhận dạng.
 - Khi bảng trang bị đóng, vị trí hình ảnh thế giới dịch ngang. Kiểm tra lại nhãn ở khung mới trước khi tương tác. Nếu chuột bị điều khiển ngoài game, nhả phím và chuột rồi chờ.
+
+### The Brambleghast
+
+- Đã hạ boss tại The Grelwood. Thanh máu giảm từ 98,4% xuống 0,5% rồi biến mất, xuất hiện +61 vàng. Hai lần chết trước đó khi thử né đòn tím. Đã nhặt Uncut Skill Gem cấp 2, Rawhide Belt, Broadsword và Hewn Mask. Cấp 6 đạt 50%.
+- Thêm nhận diện tên và thân Brambleghast cùng phản ứng lăn khi thấy chớp tím. Kiểm thử trên ảnh lưu nhận thân ở 49/52 ảnh giao tranh, không nhận nhầm trên 139 ảnh đối chứng. Bản vá có 73 ca đạt, 2 ca thiếu dữ liệu.
+- Chưa tìm được Red Vale. Lượt cuối dừng tại menu sau ba lần hồi sinh. Phiên có các khoảng gián đoạn để kiểm tra và sửa lỗi.

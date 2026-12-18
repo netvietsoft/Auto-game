@@ -237,6 +237,37 @@ class SessionTests(unittest.TestCase):
         tel.enemies = [DetectedTarget("enemy", 723, 353, label="enemy_healthbar")]
         self.assertEqual(brain.decide(tel, now_s=19).action, "wait")
 
+    def test_bramble_body_requires_label_and_roll_needs_a_flash(self):
+        """No attack on a bar or violet light alone. Cần cả tên và cụm thân để nhắm."""
+        frame = np.zeros((568, 960, 3), dtype=np.uint8)
+        frame[209:238, 534:568] = (63, 45, 87)
+        detect = Tier1VisionPerception.bramble_signals
+        self.assertEqual(detect(frame), (None, None))
+        frame[42, 442:518, 1] = np.repeat(Tier1VisionPerception._BRAMBLE_LABEL, 2)
+        body, flash = detect(frame)
+        self.assertIsNone(flash)
+        assert body is not None
+        self.assertEqual((body.label, body.x, body.y), ("brambleghast_body", 550, 232))
+        brain = HybridTacticalBrain(self.profile, enable_backend_vlm=False)
+        brain.load_session_lessons(mac_live=True)
+        tel = HudTelemetry(1, 960, 568, hp_pct=92, resource_pct=85, enemies=[body],
+                           ready_skills=["w", "e", "r"], detected_state=GameState.COMBAT)
+        first = brain.decide(tel, now_s=12)
+        self.assertEqual((first.key, first.x, first.y), ("r", body.x, body.y))
+        frame[209:238, 534:568] = 0
+        self.assertEqual(detect(frame), (None, None))
+        frame[189:202, 511:526] = (103, 49, 203)
+        self.assertEqual(detect(frame), (None, (518, 195)))
+        tel.enemies.clear()
+        tel.debug_meta["bramble_flash"] = detect(frame)[1]
+        evade = brain.decide(tel, now_s=12.3)
+        self.assertEqual((evade.action, evade.key), ("aim_and_key", "space"))
+        self.assertGreater(evade.y, 265)
+        self.assertEqual(brain.decide(tel, now_s=12.6).action, "wait")
+        self.assertEqual(detect(frame[::2, ::2]), (None, None))
+        frame[40:50] = 0
+        self.assertEqual(detect(frame), (None, None))
+
     def test_frontier_needs_a_consistent_direction(self):
         """Skip small icons and opposing edges. Không theo chấm xanh hoặc hai viền đối xứng."""
         img = np.zeros((568, 960, 3), dtype=np.uint8)
