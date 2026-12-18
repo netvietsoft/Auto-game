@@ -1,12 +1,12 @@
 {
   "profile_id": "poe2_click_to_move",
-  "sessions": 63,
+  "sessions": 64,
   "totals": {
-    "frames": 23005,
-    "combat": 6067,
-    "low_hp": 717,
+    "frames": 23279,
+    "combat": 6183,
+    "low_hp": 722,
     "stuck": 522,
-    "deaths": 83,
+    "deaths": 85,
     "possible_respawns": 6
   },
   "verified_rules": [],
@@ -33,10 +33,10 @@
       ],
       "summary": "Máu xuống thấp khi giao tranh.",
       "recommended_action": "Kiểm tra bình máu phím 1 và né bằng Space khi gặp đòn mạnh.",
-      "evidence_frames": 717,
+      "evidence_frames": 722,
       "source": "episode_reflection",
       "verified": true,
-      "created_at": "2026-12-18T08:19:46Z"
+      "created_at": "2026-12-18T08:28:58Z"
     },
     {
       "lesson_id": "poe2_episode_deaths",
@@ -46,19 +46,19 @@
       ],
       "summary": "Đã gặp màn hình tử vong.",
       "recommended_action": "Chỉ hồi sinh khi thấy nút checkpoint. Đợi tải xong rồi kiểm tra lại máu.",
-      "evidence_frames": 83,
+      "evidence_frames": 85,
       "source": "episode_reflection",
       "verified": true,
-      "created_at": "2026-12-18T08:19:46Z"
+      "created_at": "2026-12-18T08:28:58Z"
     }
   ],
   "candidates": [],
   "last_session": {
-    "frames": 136,
-    "combat": 57,
-    "low_hp": 17,
+    "frames": 274,
+    "combat": 116,
+    "low_hp": 5,
     "stuck": 0,
-    "deaths": 4,
+    "deaths": 2,
     "possible_respawns": 0
   }
 }
