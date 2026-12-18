@@ -24,6 +24,7 @@ BOSS_NAMES = {
     "devourer": "the devourer",
     "beira": "beira of the rotten pack",
     "miller": "the bloated miller",
+    "rust_king": "the rust king",
     "pack": "",
 }
 _SKILLS = ("r", "e", "w")
@@ -116,6 +117,7 @@ class _Encounter:
     """Transient evidence only. Bằng chứng đang xử lý chỉ tồn tại trong phiên."""
     name: str
     last_seen: float
+    frame_size: Tuple[int, int]
     samples: int = 0
     highest: float = 0
     hp: Optional[float] = None
@@ -210,7 +212,10 @@ class FightMemory:
         tel.debug_meta.pop("fight_tactics", None)
         if self._last is not None and (now < self._last or now - self._last > 5):
             self.interrupt()
+        # Do not join evidence across a resize. Không ghép kết quả khi kích thước cửa sổ đổi.
         if (tel.captcha_detected or tel.is_loading or tel.detected_state in (GameState.LOADING, GameState.CAPTCHA_HOLD)
+                or frame.size != (tel.screen_width, tel.screen_height)
+                or (self._fight and self._fight.frame_size != frame.size)
                 or (self._map and tel.map_session_id and self._map != tel.map_session_id)):
             self.interrupt()
             return
@@ -235,13 +240,14 @@ class FightMemory:
             self._fight = fight = None
         if boss or body:
             if fight is None:
-                self._fight = fight = _Encounter(boss or "pack", now, loot_before=self._had_loot)
+                self._fight = fight = _Encounter(boss or "pack", now, frame.size, loot_before=self._had_loot)
             if boss or fight.name == "pack":
                 fight.last_seen = now
                 fight.samples += 1
+                # An unreadable bar cancels stale depletion. Thanh bị khuất hủy bằng chứng cạn máu cũ.
+                fight.hp = hp
                 if hp is not None:
                     fight.highest = max(fight.highest, hp)
-                    fight.hp = hp
                     fight.last_bar = now
             fight.loot_before |= loot
             fight.reward_frames = 0
@@ -290,7 +296,7 @@ def fight_briefing(root: Path) -> List[str]:
     memory = FightMemory(root, persist=False)
     lines: List[str] = []
     names = {"brambleghast": "The Brambleghast", "miller": "The Bloated Miller", "devourer": "The Devourer",
-             "beira": "Beira of the Rotten Pack", "pack": "Nhóm quái thường"}
+             "beira": "Beira of the Rotten Pack", "rust_king": "The Rust King", "pack": "Nhóm quái thường"}
     for name, title in names.items():
         if name not in memory.history:
             continue

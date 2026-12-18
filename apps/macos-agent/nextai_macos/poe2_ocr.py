@@ -8,7 +8,9 @@ import time
 from pathlib import Path
 from typing import Any, List, Tuple
 
-from PIL import Image
+from PIL import Image, ImageOps
+
+from .poe2_fights import BOSS_NAMES
 
 
 Labels = List[Tuple[str, int, int]]
@@ -72,10 +74,38 @@ class HudReader:
             return []
         finally:
             self.api.Clear()
+        if frame.size == (960, 568) and time.monotonic() - start < 1.4:
+            self._read_boss_title(frame, labels)
         if time.monotonic() - start > 1.5:
             self.failures += 1
             return []
         return labels
+
+    def _read_boss_title(self, frame: Image.Image, labels: Labels) -> None:
+        """Recover a small title missed by sparse OCR. Đọc lại tên nhỏ bị OCR toàn khung bỏ sót."""
+        if "G" not in frame.getbands() or any(
+            365 <= x < 595 and 0 < y < 68 and " ".join(s.lower().split()) in BOSS_NAMES.values()
+            for s, x, y in labels
+        ):
+            return
+        # Green separates gold letters from the red bar. Kênh lục tách chữ vàng khỏi thanh đỏ.
+        title = frame.crop((442, 40, 518, 50)).getchannel("G")
+        samples = title.tobytes()
+        if max(samples) - min(samples) < 35:
+            return
+        view = title.resize((304, 40), Image.Resampling.LANCZOS)
+        view = view.point(lambda v: 255 - max(0, min(255, (v - 30) * 5)))
+        try:
+            self.api.SetImage(ImageOps.expand(view, 12, fill=255))
+            self.api.SetSourceResolution(210)
+            text = " ".join(self.api.GetUTF8Text().lower().split())
+            if text == BOSS_NAMES["rust_king"] and self.api.MeanTextConf() >= 80:
+                labels.append((text, 480, 45))
+        except (RuntimeError, OSError, ValueError, UnicodeError):
+            # Keep all main OCR labels. Giữ nguyên nhãn của lượt đọc chính.
+            return
+        finally:
+            self.api.Clear()
 
     def close(self) -> None:
         """Release OCR state. Giải phóng bộ nhớ ảnh và mô hình."""

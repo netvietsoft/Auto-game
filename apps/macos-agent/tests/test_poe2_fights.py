@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock
 
 from PIL import Image, ImageDraw
 
@@ -13,7 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from nextai_macos.core_loader import (
     AgentAction, DetectedTarget, GameState, HudTelemetry, HybridTacticalBrain, load_macos_profile,
 )
-from nextai_macos.poe2_fights import FightMemory, fight_briefing, valid_fights
+from nextai_macos.poe2_fights import FightMemory, _banner, fight_briefing, valid_fights
+from nextai_macos.poe2_ocr import HudReader
 
 
 class FightTests(unittest.TestCase):
@@ -78,6 +80,72 @@ class FightTests(unittest.TestCase):
         self.assertNotIn("The Devourer", self.memory.path.read_text())
         data["fights"]["devourer"]["wins"] = True
         self.assertFalse(valid_fights(data))
+
+    def test_rust_king_title_needs_exact_ocr_and_correct_location(self):
+        """Reject quest text and uncertain readings. Bỏ chữ nhiệm vụ và tên chưa chắc chắn."""
+        reader = HudReader()
+        reader.api = Mock()
+        reader.api.GetIterator.return_value = None
+        img = self.blank.copy()
+        ImageDraw.Draw(img).text((465, 38), "Boss", fill=(160, 110, 85))
+        reader.api.GetUTF8Text.return_value = "  THE   RUST KING\n"
+        reader.api.MeanTextConf.return_value = 94
+        self.assertEqual(reader.read(img), [("the rust king", 480, 45)])
+        reader.api.MeanTextConf.return_value = 70
+        self.assertEqual(reader.read(img), [])
+        reader.api.MeanTextConf.return_value = 95
+        reader.api.GetUTF8Text.return_value = "Defeat the Rust King"
+        self.assertEqual(reader.read(img), [])
+        tel = HudTelemetry(1, 960, 568, 86, 85)
+        self.assertEqual(_banner(img, [("The Rust King", 849, 199)], tel), (None, None))
+        self.assertEqual(_banner(img, [("The Rust King", 480, 45), ("The Devourer", 480, 44)], tel),
+                         (None, None))
+
+    def test_rust_king_wins_and_losses_use_only_the_fixed_id(self):
+        """Count verified outcomes once. Chỉ ghi một lần cho mỗi kết quả đủ bằng chứng."""
+        self.memory.adjust(self.boss(0, 85, "THE RUST KING"), self.cast, 0)
+        self.boss(1, 3, "The Rust King")
+        self.settle(2)
+        self.memory.interrupt()
+        death = HudTelemetry(3, 960, 568, 0, 50, is_dead=True)
+        for at in (5, 10):
+            self.boss(at, 94, "The Rust King")
+            self.boss(at + 1, 77, "The Rust King", damage=-18)
+            self.memory.observe(death, self.blank, [], at + 2)
+            self.memory.observe(death, self.blank, [], at + 3)
+        data = json.loads(self.memory.path.read_text())
+        self.assertTrue(valid_fights(data))
+        self.assertEqual(set(data["fights"]), {"rust_king"})
+        row = data["fights"]["rust_king"]
+        self.assertEqual((row["wins"], row["losses"], row["burst_losses"]), (1, 2, 2))
+        self.assertIn("The Rust King", fight_briefing(self.root)[0])
+        self.assertFalse(valid_fights({"version": 1, "fights": {"The Rust King": row}}))
+
+    def test_rust_king_unreadable_bar_cancels_stale_low_health(self):
+        """An unreadable bar invalidates prior HP. Không dùng máu cũ khi thanh bị che."""
+        self.memory.adjust(self.boss(0, 90, "The Rust King"), self.cast, 0)
+        self.boss(1, 2, "The Rust King")
+        tel = HudTelemetry(3, 960, 568, 80, 60, detected_state=GameState.COMBAT)
+        self.memory.observe(tel, self.blank, [("The Rust King", 480, 45)], 2)
+        self.settle(3)
+        self.assertEqual(self.memory.summary()["unresolved"], 1)
+        self.assertFalse(self.memory.path.exists())
+
+    def test_rust_king_wide_frame_cannot_resolve_prior_fight(self):
+        """Resize with missing OCR is ambiguous. Đổi khung mất tên không xác nhận thắng thua."""
+        wide = Image.new("RGB", (1920, 972))
+        reward = HudTelemetry(3, 1920, 972, 80, 60, detected_state=GameState.LOOT, loot_items=[self.drop])
+        death = HudTelemetry(3, 1920, 972, 0, 50, is_dead=True)
+        self.assertEqual(_banner(wide, [("The Rust King", 960, 60)], reward), ("rust_king", None))
+        for end in (reward, death):
+            with self.subTest(dead=end.is_dead):
+                self.memory = FightMemory(self.root, True)
+                self.memory.adjust(self.boss(0, 90, "The Rust King"), self.cast, 0)
+                self.boss(1, 2, "The Rust King")
+                self.memory.observe(end, wide, [], 2)
+                self.memory.observe(end, wide, [], 2.5)
+                self.assertEqual(self.memory.summary()["unresolved"], 1)
+                self.assertFalse(self.memory.path.exists())
 
     def test_boss_losses_change_next_session_without_cross_leakage(self):
         """Repeated heavy hits activate a guarded roll. Né sớm hơn đúng boss đã từng thua."""

@@ -15,7 +15,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from nextai_macos.core_loader import GameState, StagePlaybookStore, load_macos_profile
 from nextai_macos.macos_runner import MacOSGameAgentRunner
-from nextai_macos.poe2_memory import briefing, read_observations
+from nextai_macos.poe2_memory import _CHECKPOINT_TEXT, _DEATH_TEXT, briefing, passive_death, read_observations
 from nextai_agent.models import DetectedTarget, HudTelemetry
 from nextai_agent.perception import Tier1VisionPerception
 from nextai_agent.tactical_brain import HybridTacticalBrain
@@ -33,6 +33,23 @@ class SessionTests(unittest.TestCase):
         self.root = Path(tmp.name)
         self.store = StagePlaybookStore(self.root)
         self.path = self.root / "episodes" / (self.pid + ".json")
+
+    def test_passive_review_needs_empty_life_both_texts_and_the_right_layout(self):
+        """Only measured deaths enter the log. Đối chiếu cả nút và tiêu đề, loại cảnh tải."""
+        a = np.zeros((568, 960, 3), dtype=np.uint8)
+        a[390:407, 412:548, 0] = np.repeat(_DEATH_TEXT, 2) * 2
+        sample = dict(state="COMBAT", hp_pct=0.0)
+        self.assertFalse(passive_death(sample, Image.fromarray(a)))
+        a[423:438, 428:548, 0] = np.repeat(_CHECKPOINT_TEXT, 2) * 3
+        a[423:438, 428:548, 1] = np.repeat(_CHECKPOINT_TEXT, 2) * 2
+        frame = Image.fromarray(a)
+        self.assertTrue(passive_death(sample, frame))
+        for key, value in (("state", "LOADING"), ("is_loading", True), ("is_modal_open", True), ("hp_pct", 1)):
+            self.assertFalse(passive_death({**sample, key: value}, frame))
+        self.assertFalse(passive_death(sample, frame.resize((1920, 972))))
+        self.assertFalse(passive_death(sample, frame.convert("L")))
+        a[390:407, 412:548] = a[390:407, 412:548][:, ::-1].copy()
+        self.assertFalse(passive_death(sample, Image.fromarray(a)))
 
     def test_candidates_promote_without_duplicates_or_cross_profile_leaks(self):
         """Count real evidence, never prescribe the Diablo key. Không lẫn phím của Diablo."""

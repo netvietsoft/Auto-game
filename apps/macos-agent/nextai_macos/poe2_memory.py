@@ -9,6 +9,9 @@ import json
 from pathlib import Path
 from typing import Any, Dict, Iterable, List
 
+import numpy as np
+from PIL import Image
+
 from .core_loader import StagePlaybookStore, load_macos_profile
 from .poe2_fights import fight_briefing
 from .poe2_sync import ExperienceSync
@@ -49,6 +52,37 @@ def briefing(store: StagePlaybookStore, profile_id: str) -> List[str]:
     if profile_id == "poe2_click_to_move":
         lines.extend(fight_briefing(store.playbooks_dir / "episodes"))
     return lines
+
+
+# Mean channel intensity per two columns, measured on a dimmed 960 × 568 replay.
+# Mẫu độ sáng theo cặp cột trên cảnh hồi sinh bị tối khi thu nhỏ cửa sổ rộng.
+_DEATH_TEXT = (27, 34, 45, 56, 34, 28, 21, 38, 36, 29, 28, 30, 37, 21, 40, 28, 22, 22, 40, 17, 15, 14, 25,
+               49, 21, 20, 30, 45, 17, 20, 31, 32, 37, 32, 23, 23, 32, 41, 35, 33, 32, 28, 52, 48, 43, 39,
+               39, 30, 38, 71, 46, 42, 38, 47, 53, 30, 56, 29, 39, 58, 37, 31, 40, 57, 40, 44, 50, 56)
+_CHECKPOINT_TEXT = (7, 12, 24, 15, 17, 20, 36, 28, 32, 29, 31, 27, 31, 32, 30, 35, 23, 37, 33, 23, 39,
+                    31, 28, 28, 31, 36, 26, 30, 37, 27, 30, 34, 22, 33, 28, 28, 35, 36, 35, 33, 33,
+                    30, 30, 42, 29, 34, 35, 32, 27, 33, 37, 32, 29, 38, 25, 41, 27, 24, 20, 29)
+
+
+def passive_death(row: Dict[str, Any], frame: Image.Image) -> bool:
+    """Review a masked observer sample only. Chỉ đối chiếu mẫu đã che chat, không cấp quyền bấm."""
+    if (row.get("state") not in {"NAVIGATION", "COMBAT", "WAIT_TARGET", "LOOT", "DEAD"}
+            or row.get("hp_pct") != 0 or row.get("is_loading") or row.get("is_modal_open")
+            or frame.size != (960, 568) or frame.mode != "RGB"):
+        return False
+    # Require both text patterns and colors. Cần khớp đồng thời chữ và màu của hai vùng.
+    banner = np.asarray(frame.crop((412, 390, 548, 407)), dtype=np.int16)
+    button = np.asarray(frame.crop((428, 423, 548, 438)), dtype=np.int16)
+    r, g, b = banner.transpose(2, 0, 1)
+    if ((r > 55) & (r - g > 22) & (r - b > 25)).mean() < .05:
+        return False
+    r2, g2, b2 = button.transpose(2, 0, 1)
+    if ((g2 > 52) & (r2 > g2) & (g2 - b2 > 6)).mean() < .04:
+        return False
+    title = r.mean(0).reshape(-1, 2).mean(1)
+    label = g2.mean(0).reshape(-1, 2).mean(1)
+    return bool(title.std() > 6 and label.std() > 3 and np.corrcoef(title, _DEATH_TEXT)[0, 1] >= .70
+                and np.corrcoef(label, _CHECKPOINT_TEXT)[0, 1] >= .82)
 
 
 def read_observations(lines: Iterable[str]) -> List[Dict[str, Any]]:
