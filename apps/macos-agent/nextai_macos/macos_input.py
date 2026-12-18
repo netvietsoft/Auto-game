@@ -210,8 +210,9 @@ class NativeQuartzBackend:
         if not ev:
             return False
         try:
-            if modifier_flags:
-                self._cg.CGEventSetFlags(ev, int(modifier_flags))
+            # Clear inherited modifiers on both edges. Fn + Q otherwise opens Quick Note.
+            # Đặt cả giá trị 0 khi nhấn và nhả, tránh kế thừa Fn khiến Q mở Ghi chú nhanh.
+            self._cg.CGEventSetFlags(ev, int(modifier_flags))
             self._cg.CGEventPost(kCGHIDEventTap, ev)
             return True
         finally:
@@ -316,6 +317,9 @@ class MacOSFocusGuard:
             return True, info
 
         rect = info.get("rect") or (0, 0, 0, 0)
+        # Reject missing or malformed geometry before indexing. Dừng nếu thiếu kích thước hợp lệ.
+        if not isinstance(rect, (tuple, list)) or len(rect) != 4 or not all(isinstance(v, int) for v in rect):
+            return False, info
         if int(rect[2]) < 500 or int(rect[3]) < 350:
             return False, info
 

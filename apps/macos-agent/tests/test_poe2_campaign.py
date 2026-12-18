@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from PIL import Image
 
@@ -16,6 +16,7 @@ from nextai_macos.__main__ import main
 from nextai_macos.core_loader import (
     ControlMode, GameState, HudTelemetry, HybridTacticalBrain, StagePlaybookStore, load_macos_profile,
 )
+from nextai_macos.macos_input import MACOS_KEYCODE_MAP, NativeQuartzBackend, kCGEventFlagMaskCommand
 from nextai_macos.macos_runner import MacOSGameAgentRunner
 from nextai_macos.poe2_ocr import HudReader
 from nextai_macos.poe2_recovery import ClientRestart, Recovery
@@ -162,6 +163,10 @@ class CampaignTests(unittest.TestCase):
         runner = MacOSGameAgentRunner(self.profile, mode="live", quartz_backend=Mock())
         with self.assertRaises(ValueError):
             runner.run_replay(frames_dir=self.path)
+        for malformed in [(), "960x568", (0, 0, 960), (0, 0, None, 568)]:
+            with patch.object(runner.focus_guard, "get_foreground_info",
+                              return_value=dict(rect=malformed, process_name="Path of Exile 2", title="Path of Exile 2")):
+                self.assertFalse(runner.focus_guard.is_target_foreground()[0])
         rect = (0, 0, 960, 568)
         for event in ("human_moved_mouse", "emergency_triggered", "toggle_triggered", "unfocused", "resized", "old"):
             runner.control_mode = ControlMode.AI_CONTROLLING
@@ -217,3 +222,17 @@ class CampaignTests(unittest.TestCase):
             action = run.decide(self.brain, self.tel, self.pic, 2)
             self.assertEqual(action.action, "wait")
             route.assert_not_called()
+
+    def test_quartz_explicitly_clears_inherited_fn_on_q(self):
+        """Reset modifiers before posting Q and keep real combos. Xóa Fn khi đi, giữ tổ hợp có chủ đích."""
+        driver = NativeQuartzBackend.__new__(NativeQuartzBackend)
+        cg = Mock()
+        driver._cg, driver._cf = cg, Mock()
+        cg.CGEventCreateKeyboardEvent.side_effect = [10, 11, 12]
+        self.assertTrue(driver.post_key(MACOS_KEYCODE_MAP["q"], True))
+        self.assertTrue(driver.post_key(MACOS_KEYCODE_MAP["q"], False))
+        self.assertTrue(driver.post_key(MACOS_KEYCODE_MAP["left"], True, kCGEventFlagMaskCommand))
+        sent = [c for c in cg.mock_calls if c[0] in ("CGEventSetFlags", "CGEventPost")]
+        self.assertEqual(sent, [call.CGEventSetFlags(10, 0), call.CGEventPost(0, 10),
+                                call.CGEventSetFlags(11, 0), call.CGEventPost(0, 11),
+                                call.CGEventSetFlags(12, kCGEventFlagMaskCommand), call.CGEventPost(0, 12)])
