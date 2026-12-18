@@ -1,0 +1,34 @@
+# TASK-063 · Điều phối phiên chơi giữa AutoGame và Skydive trên Mac
+
+## Phạm vi
+
+Theo yêu cầu kết nối và chơi tự động trong 12 giờ. Phạm vi files_allowed gồm các mô-đun điều phối, đầu vào, quan sát, Swift và kiểm thử liên quan trong apps/macos-agent, báo cáo này và ghi chú TASK-063 ở gốc. Tôn trọng khóa Docs và .ai. Dùng đúng nhánh hiện tại.
+
+Mục tiêu là xác nhận game nhận lệnh, tách lượt của hai bộ điều khiển và lưu bài học dùng chung. Không giữ ảnh hay văn bản màn hình trong Git. Đảm bảo nhả quyền trước khi đổi lượt, tôn trọng người tiếp quản, F9 và yêu cầu xác minh. Không tiêu ngọc hay mua bán.
+
+## Chạy trên Mac
+
+Mở đúng nhân vật PoE 2, để cửa sổ game 960 × 568 ở trước và không chạy lượt điều khiển khác. Bản này dùng phím tắt Control + Space của ChatGPT trên máy đã kiểm tra. Cần có Swift, quyền Trợ năng và quyền ghi màn hình của macOS. Giao diện Skydive được nhận diện theo đúng ứng dụng, ô Control computer, trạng thái bản nháp và cửa sổ tác vụ. Nếu thay phím tắt, ngôn ngữ hoặc giao diện, cần kiểm tra lại.
+
+Từ thư mục apps/macos-agent chạy lệnh dưới đây để bắt đầu một phiên mới.
+
+```sh
+/usr/bin/caffeinate -i -t 43200 .venv/bin/python -B -m nextai_macos.poe2_handoff --minutes 720 --turn-minutes 15
+```
+
+Khi không truyền tùy chọn `--sky-bridge`, bộ điều phối biên dịch và dùng trình hỗ trợ Swift trong repo. Đường dẫn cầu nối ngoài của TASK-062 vẫn là tùy chọn. F8 hoặc F9 yêu cầu dừng cả lượt phối hợp. Giới hạn phiên tính theo đồng hồ, gồm tải cảnh và chờ bàn giao.
+
+## Cách chuyển quyền
+
+- AutoGame đọc sổ tay trước lượt. Chỉ chụp đúng cửa sổ PoE, kiểm tra tiến trình và vị trí trước và sau khi chụp. Khi con trỏ đi từ ngoài vào cửa sổ, cho phép đọc lại vị trí cũ trong tối đa 20 ms, giữ nguyên hạn 450 ms và kiểm tra phím dừng.
+- Hết lượt, không có lệnh trong 65 giây, nhiều lần tử vong hoặc quá hạn khi đi giếng có thể dẫn đến đổi lượt. Chờ kiểm túi và hồi phục khi đang thao tác. Nhường quyền cho người chơi, mất tiêu điểm hay gặp yêu cầu xác minh sẽ dừng luồng tự động.
+- Chỉ mở Skydive khi AutoGame đã nhả phím và hoàn tất lưu kinh nghiệm. Gửi hướng dẫn ngắn từ danh sách chiến thuật cố định, kiểm tra từng đoạn và xác minh trạng thái chạy hai lần. Nếu Return đầu chưa gửi, chỉ thử lại một lần khi bản nháp vẫn khớp toàn bộ. Không tự nhấn nút đồng ý hoặc vượt hạn mức.
+- Trong lượt Skydive, bộ quan sát chỉ lấy tín hiệu HUD từ cửa sổ game đã kiểm tra. Bỏ ảnh không có thay đổi và cảnh chết lặp. Dùng nhật ký bổ sung khi màn hình phóng to làm nhận diện chết kém chính xác. Có thể đổi lượt sớm nếu đứng yên, bị hạ 3 lần hoặc vào trại 4 lần.
+- Chỉ dừng đúng tiến trình Skydive của lượt đang theo dõi. Sau khi xác nhận Skydive đã thoát, kiểm tra lại game và trả cửa sổ về kích thước ban đầu trước khi nhường cho AutoGame. Không tự mở lại khi có bản nháp khác hoặc không xác minh được quyền.
+- Xem `~/Library/Application Support/AutoGame/poe2_click_to_move/hybrid/index.html` và `summary.json`. Dữ liệu từng lượt AutoGame nằm ở `progress/sessions/`. Mỗi lượt có số liệu và trạng thái đồng bộ riêng. Tổng thời gian quan sát có thể thấp hơn thời gian đồng hồ. Mẫu giao tranh không chứng minh đã hạ quái.
+
+## Kiểm chứng ban đầu
+
+Ngày 18/12/2026 đã khôi phục nhân vật ở The Red Vale, mở Skydive từ ChatGPT, xác minh bản nháp đã được gửi, ghi 187 mẫu có 110 mẫu giao tranh và đồng bộ một bài học. Sau đó bộ điều phối nhả Skydive, khôi phục kích thước game từ 1920 × 972 về 960 × 568 và xác nhận AutoGame tiếp tục gửi lệnh. Đây là số liệu của lượt đầu. Kết quả đủ 12 giờ cần đọc ở báo cáo cuối.
+
+Bộ kiểm thử macOS và lõi có 240 ca đạt, 2 ca bỏ qua do thiếu ảnh Diablo IV. Ruff, mypy và biên dịch Swift đều đạt. Khi đọc kết quả cần phân biệt số lệnh, số quan sát có chuyển động và số lần vào khu được game ghi trong nhật ký.

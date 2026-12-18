@@ -156,7 +156,7 @@ def run(bridge: SkyAdapter, minutes: float, report_path: Path, turn_seconds: flo
 def main() -> None:
     """Start with a trusted bridge executable. Dùng cầu nối đã xác minh."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--sky-bridge", type=Path, required=True)
+    parser.add_argument("--sky-bridge", type=Path, help="Optional external bridge instead of the built-in Mac controller")
     parser.add_argument("--minutes", type=float, default=720)
     parser.add_argument("--turn-minutes", type=float, default=30)
     parser.add_argument("--report", type=Path, default=ROOT / "summary.json")
@@ -164,7 +164,11 @@ def main() -> None:
     if not 0 < args.minutes <= 720 or args.turn_minutes < 1:
         parser.error("invalid duration")
     try:
-        run(SkyAdapter(args.sky_bridge), args.minutes, args.report, args.turn_minutes*60)
+        if args.sky_bridge is None:
+            from .poe2_hybrid import launch
+            launch(args.minutes, args.turn_minutes)
+        else:
+            run(SkyAdapter(args.sky_bridge), args.minutes, args.report, args.turn_minutes*60)
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         raise SystemExit(type(exc).__name__) from exc
 

@@ -395,29 +395,49 @@ class MacOSHumanTakeoverMonitor:
         self.mouse_override_px = float(mouse_override_px)
         self._last_toggle_down = False
         self._last_ai_screen_pos: Optional[Tuple[int, int]] = None
+        self._entry: Optional[Tuple[Tuple[int, int], float]] = None
 
-    def record_ai_cursor(self, screen_x: int, screen_y: int) -> None:
-        """Record the last logical screen coordinates commanded by AI."""
+    def record_ai_cursor(self, screen_x: int, screen_y: int, *,
+                         viewport: Optional[Tuple[int, int, int, int]] = None) -> None:
+        """Recognize only a large first jump into the window. Chỉ theo dõi bước dài đầu tiên vào cửa sổ."""
+        previous = self._last_ai_screen_pos
         self._last_ai_screen_pos = (int(screen_x), int(screen_y))
+        self._entry = None
+        if viewport and previous and math.dist(previous, self._last_ai_screen_pos) >= self.mouse_override_px:
+            left, top, width, height = viewport
+            if (not (left <= previous[0] < left+width and top <= previous[1] < top+height)
+                    and left <= screen_x < left+width and top <= screen_y < top+height):
+                self._entry = (previous, time.monotonic() + .020)
 
     def reset_ai_cursor(self) -> None:
-        """Clear last AI cursor anchor when toggling control ownership."""
+        """Clear pending input on takeover. Xóa mốc chuột khi chuyển quyền."""
+        self._entry = None
         self._last_ai_screen_pos = None
 
     def poll_events(self, dry_run: bool = False) -> Dict[str, bool]:
-        """Poll F8 toggle, F9 emergency stop, and manual human mouse takeover."""
-        toggle_down = self.backend.is_keycode_pressed(self.toggle_keycode)
-        toggle_triggered = toggle_down and not self._last_toggle_down
-        self._last_toggle_down = toggle_down
-
-        emergency_triggered = self.backend.is_keycode_pressed(self.emergency_keycode)
-
+        """Check takeover without issuing any input. Kiểm tra quyền mà không phát thêm lệnh."""
+        entry, self._entry = self._entry, None
         human_moved_mouse = False
-        if not dry_run and self._last_ai_screen_pos is not None:
-            cur_x, cur_y = self.backend.get_cursor_pos()
-            dist = math.hypot(cur_x - self._last_ai_screen_pos[0], cur_y - self._last_ai_screen_pos[1])
-            if dist >= self.mouse_override_px:
-                human_moved_mouse = True
+        for attempt in range(9):
+            toggle_down = self.backend.is_keycode_pressed(self.toggle_keycode)
+            toggle_triggered = toggle_down and not self._last_toggle_down
+            self._last_toggle_down = toggle_down
+            emergency_triggered = self.backend.is_keycode_pressed(self.emergency_keycode)
+            if dry_run or self._last_ai_screen_pos is None:
+                break
+            actual = self.backend.get_cursor_pos()
+            if entry is None:
+                human_moved_mouse = math.dist(actual, self._last_ai_screen_pos) >= self.mouse_override_px
+                break
+            # A single Quartz sample may still show the exact old position. Never send while waiting.
+            # Quartz có thể còn báo đúng vị trí cũ. Chỉ đọc lại, không phát lệnh trong lúc chờ.
+            previous, deadline = entry
+            human_moved_mouse = actual != self._last_ai_screen_pos
+            remaining = deadline - time.monotonic()
+            if (actual != previous or remaining <= 0 or attempt == 8
+                    or toggle_triggered or emergency_triggered):
+                break
+            time.sleep(min(.002, remaining))
 
         return {
             "toggle_triggered": toggle_triggered,
@@ -507,7 +527,8 @@ class MacOSInputController:
                         complete = False
                         break
                     self.os_events_sent += 1
-                    self.takeover.record_ai_cursor(sx, sy)
+                    self.takeover.record_ai_cursor(
+                        sx, sy, viewport=(*self.viewport_origin, *self.viewport_size) if step_guard else None)
                     if step_sleep_s > 0:
                         time.sleep(step_sleep_s)
                 self._cursor_local = (px, py)

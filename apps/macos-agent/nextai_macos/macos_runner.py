@@ -478,6 +478,7 @@ class MacOSGameAgentRunner:
         preview_png_out: Optional[Path] = None,
         skip_permission_check: bool = False,
         capture_override: Optional[Any] = None,
+        handoff: Optional[Callable[[Campaign, bool], bool]] = None,
     ) -> Dict[str, Any]:
         """Run real-time macOS automation loop with TCC check, FocusGuard, F8/F9 & Human Takeover.
         Chạy vòng lặp tự động hóa trực tiếp trên macOS kèm kiểm tra quyền TCC, FocusGuard và F8/F9.
@@ -524,7 +525,7 @@ class MacOSGameAgentRunner:
         unfocused_cycles = 0
         last_fg_title = ""
 
-        if start_active:
+        if start_active and handoff is None:
             self.focus_guard.activate_target_window()
             time.sleep(0.25)
 
@@ -559,6 +560,10 @@ class MacOSGameAgentRunner:
                     campaign.control_status = self.control_mode.value
                     campaign.pause_reason = safety_pause
                     campaign.refresh(tick_start)
+                    # Hand off only between frames and finalize through the normal exit.
+                    # Chuyển quyền giữa hai khung, luôn kết thúc qua luồng lưu bài học.
+                    if handoff is not None and handoff(campaign, focused):
+                        break
                 if not focused and self.control_mode == ControlMode.AI_CONTROLLING:
                     unfocused_cycles += 1
                 if campaign:
@@ -597,7 +602,12 @@ class MacOSGameAgentRunner:
                         owner = win_info.get("pid")
                         self._capture_pid = owner if isinstance(owner, int) else None
                         captured_at = time.monotonic()
-                        captured_img = capture.grab(rect)
+                        if handoff is not None and campaign and real:
+                            # Capture only the verified game surface. Chỉ chụp đúng cửa sổ đã xác minh.
+                            from .poe2_observer import grab_poe2
+                            captured_img = grab_poe2(rect)
+                        else:
+                            captured_img = capture.grab(rect)
                         last_capture = time.monotonic()
                         tel = self.perception.analyze(captured_img, frame_index=cycles, captured_monotonic_s=captured_at)
                         hp_pct, res_pct = tel.hp_pct, tel.resource_pct

@@ -1,0 +1,134 @@
+"""Offline tests of both driver transitions. Mô phỏng chuyển lượt hai chiều, không gửi lệnh thật."""
+from __future__ import annotations
+
+from datetime import datetime
+import sys
+from pathlib import Path
+import threading
+import unittest
+from unittest.mock import Mock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from nextai_macos.poe2_hybrid import Review, Rotation, Sky, auto_row, decision, instruction, sky_row
+from nextai_macos.poe2_progress import render
+
+
+class HybridTests(unittest.TestCase):
+    """Use only mock drivers and a synthetic clock. Tách hoàn toàn khỏi game."""
+
+    def setUp(self):
+        """Never initialize the native driver in tests. Không tạo trình phát phím thật."""
+        self.sky = Sky(Path("nonexistent"), threading.Event())
+        self.sky.stop.wait = Mock(return_value=False)
+        self.sky.game = 9
+        self.sky.anchor = [10, 20, 960, 568]
+        self.status = dict(pid=88, game=9, rect=self.sky.anchor, state="empty")
+        self.note = dict(control_status="AI_CONTROLLING", pause_reason=None, journal={"deaths": 0})
+
+    def test_safe_stall_and_timebox(self):
+        """A pause takes precedence. Luôn ưu tiên nhường người chơi."""
+        self.assertEqual(decision(self.note, 64, 90, 100), "continue")
+        self.assertEqual(decision(self.note, 65, 90, 100), "switch")
+        self.assertEqual(decision(self.note, 0, 100, 100), "switch")
+        self.note["control_status"] = "HUMAN_CONTROL"
+        for reason in (None, "verification_required", "control_interrupted", "incomplete_dispatch"):
+            self.assertEqual(decision(dict(self.note, pause_reason=reason), 200, 200, 100), "stop")
+        self.assertEqual(decision(dict(self.note, pause_reason="well_timeout_prepare"), 0, 2, 100), "switch")
+
+    def test_wait_for_recovery_not_just_deadline(self):
+        """No ownership change mid-bag or refill. Không bàn giao giữa lúc đang mở túi."""
+        self.assertEqual(decision(dict(self.note, well={"phase": "portal"}), 80, 200, 100), "continue")
+        self.assertEqual(decision(dict(self.note, equipment={"phase": "inspect"}), 80, 200, 100), "continue")
+
+    def test_briefing_is_fixed_vocabulary(self):
+        """Exclude imported commands from prompts. Không sao chép lệnh hoặc tên riêng từ sổ tay."""
+        text = instruction(600, ["private-marker Rune", "Bloom", "Well"], False)
+        self.assertIn("10 phút", text)
+        self.assertIn("Rune", text)
+        self.assertIn("Bloom", text)
+        self.assertNotIn("private-marker", text)
+
+    def test_submit_must_confirm_two_fresh_readings(self):
+        """An open app or text field alone is insufficient. Cần hai lần báo đang chạy."""
+        with patch("nextai_macos.poe2_hybrid.StagePlaybookStore"), patch("nextai_macos.poe2_hybrid.briefing", return_value=[]), \
+                patch("nextai_macos.poe2_hybrid.sky_process_running", return_value=False):
+            for states, success in [
+                    (["empty", "submitted", "running", "running"], True),
+                    (["empty", "submitted", "draft_present", "retried", "running", "running"], True),
+                    (["empty", "submitted", "draft_present", "draft_changed"], False),
+                    (["empty", "submitted", "running", "needs_review"], False),
+                    (["draft_present"], False)]:
+                self.sky.pid = 0
+                with patch.object(self.sky, "call", side_effect=[dict(self.status, state=s) for s in states]) as call:
+                    if success:
+                        self.assertTrue(self.sky.start(600, False))
+                    else:
+                        with self.assertRaises(Review):
+                            self.sky.start(600, False)
+                    self.assertEqual(call.call_count, len(states))
+
+    def test_no_stop_on_other_pid_or_user_draft(self):
+        """Do not consume or modify another task. Không nhận bản nháp của người dùng."""
+        self.sky.pid = 88
+        for record in ('{"pid":77,"game":9,"state":"running"}', '{"pid":88,"game":9,"state":"draft_present"}'):
+            with patch("nextai_macos.poe2_hybrid.subprocess.run", return_value=Mock(stdout=record)) as call:
+                with self.assertRaises(Review):
+                    self.sky.release()
+                self.assertEqual(call.call_count, 1)
+
+    def test_restore_checks_release_and_geometry(self):
+        """Verify PID and restore size before AutoGame. Kiểm tra nhả quyền, khôi phục kích thước."""
+        closed = dict(self.status, pid=0, state="closed", rect=[0, 30, 1920, 972])
+        with patch.object(self.sky, "call", side_effect=[closed, {"state": "restored"}]) as call, \
+                patch("nextai_macos.poe2_hybrid.sky_process_running", return_value=False):
+            self.sky.restore()
+            self.assertEqual(call.call_count, 2)
+        with patch.object(self.sky, "call", return_value=closed), \
+                patch("nextai_macos.poe2_hybrid.sky_process_running", return_value=True):
+            with self.assertRaises(Review):
+                self.sky.restore()
+
+    @patch("nextai_macos.poe2_hybrid.Journal")
+    def test_both_directions_wait_for_release(self, journal):
+        """A completed Sky observation must be finalized before the next turn. Lưu trước khi đổi lượt."""
+        self.sky.pid = 88
+        journal.return_value.summary.return_value = {"deaths": 0, "town_loads": 0}
+        rotation = Rotation(self.sky, datetime.now(), 900, 120)
+        events = []
+        obs = Mock()
+        obs.sample.return_value = True
+        summary = dict(active_seconds=22, states={"COMBAT": 6}, samples=14, deaths=0, issue="", sync="published")
+        obs.summary.return_value = summary
+        obs.finish.side_effect = lambda: events.append("save") or summary
+        with patch("nextai_macos.poe2_hybrid.Observer", return_value=obs), patch.object(rotation, "publish"), \
+                patch.object(self.sky, "release", side_effect=lambda: events.append("stop")), \
+                patch.object(self.sky, "call", side_effect=[dict(self.status, state="running"), self.status]):
+            self.assertEqual(rotation.watch(120), 22.)
+        self.assertEqual(events, ["stop", "save"])
+        self.assertEqual(rotation.turns[0]["combat"], 6)
+        self.assertEqual(rotation.turns[0]["observed"], 22)
+        obs.sample.assert_called_once_with(tuple(self.sky.anchor))
+
+    @patch("nextai_macos.poe2_hybrid.Journal")
+    def test_journal_forces_switch_when_hud_misses_losses(self, journal):
+        """Count new deaths in this turn. Chỉ dùng lần chết mới của lượt hiện tại."""
+        self.sky.pid = 88
+        journal.return_value.summary.side_effect = [{"deaths": 5}, {"deaths": 7}, {"deaths": 8}]
+        rotation = Rotation(self.sky, datetime.now(), 900, 120)
+        obs = Mock()
+        obs.sample.return_value = True
+        obs.summary.return_value = obs.finish.return_value = dict(
+            active_seconds=27, states={"COMBAT": 3}, samples=10, deaths=0, issue="", sync="published")
+        with patch("nextai_macos.poe2_hybrid.Observer", return_value=obs), patch.object(rotation, "publish"), \
+                patch.object(self.sky, "release") as release, patch.object(self.sky, "call",
+                return_value=dict(self.status, state="running")):
+            self.assertEqual(rotation.watch(120), 27.)
+        self.assertEqual(obs.sample.call_count, 2)
+        release.assert_called_once()
+
+    def test_dashboard_shows_independent_evidence(self):
+        """Separate sent inputs from passive samples. Tách lệnh đã phát và quan sát thụ động."""
+        rows = [auto_row({"inputs": 7}), sky_row(dict(active_seconds=21, samples=3, states={}, deaths=0, sync="current"))]
+        page = render(dict(turns=rows, seconds_left=65), live=True)
+        for token in ("AutoGame", "Skydive", "00:01:05", "7 lệnh", "3 mẫu"):
+            self.assertIn(token, page)

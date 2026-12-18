@@ -1,0 +1,170 @@
+"""Offline observer tests. Kiểm thử quan sát bằng ảnh giả, không thao tác máy."""
+from __future__ import annotations
+
+import ctypes as c
+import json
+import plistlib
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from nextai_macos import poe2_observer as obs
+from nextai_macos.core_loader import GameState, HudTelemetry, StagePlaybookStore
+
+_RECT = (420, 80, 960, 568)
+_OK = (True, {"rect": _RECT, "pid": 10, "title": "Path of Exile", "process_name": "Path of Exile 2"})
+
+
+def _hud(state=GameState.NAVIGATION, hp=95, motion=0, **flags):
+    """Only synthetic measurements. Chỉ dùng giá trị mô phỏng."""
+    return HudTelemetry(1, 960, 568, hp, 85, ready_skills=["w"], motion_delta=motion,
+                        detected_state=state, ocr_text="excluded", **flags)
+
+
+class ObserverTests(unittest.TestCase):
+    """No native capture, real Git or player files. Không chụp thật, không dùng Git hoặc dữ liệu thật."""
+
+    def setUp(self):
+        """Isolate all external calls. Cách ly các hàm gọi ra ngoài."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.api = self.stub("_api").return_value
+        self.api.front.return_value = (10, 99)
+        self.api.grab.return_value = Image.new("RGB", (960, 568), "#444444")
+        self.clock = self.stub("time").monotonic
+        self.sync = self.stub("ExperienceSync").return_value
+        self.sync.enabled.return_value = False
+        self.store = self.stub("StagePlaybookStore")
+        self.store.return_value = StagePlaybookStore(self.root)
+        self.watcher = obs.Observer()
+        self.watcher.guard.is_target_foreground = Mock(return_value=_OK)
+        self.watcher.vision = Mock()
+
+    def stub(self, name):
+        """Automatically restore mocked dependencies. Tự khôi phục sau mỗi ca."""
+        obj = patch.object(obs, name)
+        self.addCleanup(obj.stop)
+        return obj.start()
+
+    def sample(self, t, *args, **kwargs):
+        """Supply a frame at a known instant. Mô phỏng thời điểm lấy mẫu."""
+        self.clock.return_value = t
+        self.watcher.vision.analyze.return_value = _hud(*args, **kwargs)
+        return self.watcher.sample(_RECT)
+
+    def test_guard_checks_true_owner_even_when_another_app_has_matching_title(self):
+        """Block ambiguous prompts. Loại cửa sổ trùng tên hoặc sai vùng."""
+        self.assertFalse(self.watcher.guard.exclusive_game)
+        self.assertTrue(self.watcher.guard.require_both)
+        for key, value in (("process_name", "Fake Path of Exile 2"), ("title", "Path of Exile notes"),
+                           ("rect", (0, 0, 960, 568)), ("pid", 12)):
+            self.watcher.guard.is_target_foreground.return_value = (True, {**_OK[1], key: value})
+            self.assertFalse(self.sample(1))
+        self.assertFalse(self.watcher.sample((0, 0, 0, 0)))
+        self.api.grab.assert_not_called()
+        self.watcher.vision.analyze.assert_not_called()
+
+    def test_no_learning_across_window_replacement(self):
+        """Recheck both sides of the capture. Kiểm tra cả trước và sau khi chụp."""
+        self.api.front.side_effect = [(10, 99), (10, 98), (10, 98)]
+        self.assertFalse(self.sample(1))
+        self.assertFalse(self.sample(2))
+        self.watcher.vision.analyze.assert_not_called()
+        self.assertEqual(self.watcher.finish()["samples"], 0)
+        self.store.assert_not_called()
+
+    def test_pause_and_warning_cannot_be_counted(self):
+        """Verification holds are sticky. Không ghi khi yêu cầu xác minh."""
+        self.assertTrue(self.sample(0))
+        self.assertFalse(self.sample(1, pause_menu_open=True))
+        self.assertFalse(self.sample(2, is_loading=True))
+        self.assertFalse(self.sample(3, is_modal_open=True))
+        self.assertFalse(self.sample(4, captcha_detected=True))
+        self.assertFalse(self.sample(5, GameState.COMBAT, 50))
+        self.assertEqual(self.watcher.finish()["issue"], "verification_required")
+        self.store.assert_not_called()
+
+    def test_death_and_idle_are_not_recounted(self):
+        """Require living HUD between deaths. Phải thấy nhân vật sống trước lần tử vong tiếp theo."""
+        self.assertFalse(self.sample(0, GameState.DEAD, 0, is_dead=True))
+        self.assertTrue(self.sample(1))
+        self.assertFalse(self.sample(2))
+        self.assertTrue(self.sample(3, GameState.COMBAT, 40))
+        self.assertTrue(self.sample(4, GameState.DEAD, 0))
+        self.assertFalse(self.sample(5, GameState.DEAD, 0))
+        self.assertFalse(self.sample(6, is_loading=True))
+        self.assertFalse(self.sample(7, GameState.DEAD, 0))
+        self.assertTrue(self.sample(8))
+        self.assertTrue(self.sample(16, GameState.COMBAT, 75))
+        self.assertTrue(self.sample(17, GameState.DEAD, 0))
+        report = self.watcher.finish()
+        self.assertEqual(report["active_seconds"], 2.)
+        self.assertEqual(report["deaths"], 2)
+        self.assertEqual(report["samples"], 6)
+        self.assertEqual(report["states"]["COMBAT"], 2)
+        self.assertEqual(report["sync"], "disabled")
+        self.assertNotIn("excluded", json.dumps(report))
+        history = (self.root / "episodes" / "poe2_click_to_move.json").read_text()
+        self.assertNotIn("excluded", history)
+        counts = json.loads(history)["last_session"]
+        self.assertEqual((counts["deaths"], counts["low_hp"], counts["stuck"]), (2, 1, 0))
+        self.sync.publish.assert_not_called()
+
+    def test_one_finish_and_one_sync(self):
+        """Only sync on explicit configuration. Chỉ đồng bộ khi được cấu hình."""
+        self.sync.enabled.return_value = True
+        self.sync.publish.return_value = {"status": "published", "head": "private"}
+        self.assertTrue(self.sample(1))
+        self.assertTrue(self.sample(2, motion=5))
+        first = self.watcher.finish()
+        self.assertEqual(first["sync"], "published")
+        self.assertEqual(self.watcher.finish(), first)
+        self.assertFalse(self.sample(3, motion=8))
+        self.assertNotIn("private", json.dumps(first))
+        self.sync.publish.assert_called_once()
+        self.store.assert_called_once()
+
+    def test_capture_failure_stops_credit(self):
+        """No desktop fallback or error detail. Không chụp vùng khác khi lỗi."""
+        self.api.grab.side_effect = RuntimeError("excluded")
+        self.assertFalse(self.sample(1))
+        self.assertEqual(self.watcher.summary()["issue"], "capture_failed")
+        self.assertNotIn("excluded", json.dumps(self.watcher.finish()))
+        self.store.assert_not_called()
+
+    def test_public_capture_checks_window_id_and_dimensions(self):
+        """Reject a different window or untrusted bounds. Loại cửa sổ khác và vùng ngoài giới hạn."""
+        self.assertIs(obs.grab_poe2(_RECT), self.api.grab.return_value)
+        self.api.grab.assert_called_once_with(99, _RECT)
+        self.api.front.side_effect = [(10, 99), None]
+        with self.assertRaises(RuntimeError):
+            obs.grab_poe2(_RECT)
+        with self.assertRaises(ValueError):
+            obs.grab_poe2((0, 0, 20000, 30000))
+        self.api.front.side_effect = AttributeError("unavailable")
+        with self.assertRaises(RuntimeError):
+            obs.grab_poe2(_RECT)
+
+    def test_window_server_includes_only_the_foremost_game(self):
+        """Verify synthetic window metadata and release. Kiểm tra danh sách giả và giải phóng tài nguyên."""
+        api = obs._Window.__new__(obs._Window)
+        api.cg, api.cf = Mock(), Mock()
+        api.cg.CGWindowListCopyWindowInfo.return_value = 123
+        api.cf.CFPropertyListCreateData.return_value = 124
+        game = dict(kCGWindowLayer=0, kCGWindowOwnerName="Path of Exile 2", kCGWindowIsOnscreen=True,
+                    kCGWindowOwnerPID=10, kCGWindowNumber=99, kCGWindowBounds=dict(zip(("X", "Y", "Width", "Height"), _RECT)))
+        for rows, expected in (([{"kCGWindowLayer": 9}, game], (10, 99)),
+                               ([{"kCGWindowLayer": 0}, game], None),
+                               ([{**game, "kCGWindowIsOnscreen": False}], None)):
+            raw = plistlib.dumps(rows)
+            buf = c.create_string_buffer(raw)
+            api.cf.CFDataGetLength.return_value = len(raw)
+            api.cf.CFDataGetBytePtr.return_value = c.addressof(buf)
+            self.assertEqual(api.front(_RECT), expected)
+        self.assertEqual(api.cf.CFRelease.call_count, 6)

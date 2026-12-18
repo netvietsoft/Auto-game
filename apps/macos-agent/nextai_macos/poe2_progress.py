@@ -97,6 +97,25 @@ def render(data: Dict[str, Any], live: bool = False) -> str:
         """Render only named numeric or fixed-code fields. Không chèn văn bản OCR."""
         return "".join(f'<div class="line"><span>{escape(t)}</span><b>{_display(value)}</b></div>' for t, value in items)
 
+    # Hybrid summaries cover a different measurement interval for each driver.
+    # Bảng tổng hợp tách riêng thời lượng đo được của mỗi bộ điều khiển.
+    timeline = ""
+    if "turns" in data:
+        rows = []
+        for i, entry in enumerate(data["turns"], 1):
+            owner = entry["owner"]
+            counts = entry.get("inputs") if owner == "AutoGame" else entry.get("samples")
+            unit = "lệnh" if owner == "AutoGame" else "mẫu"
+            rows.append((f"{i:02} · {owner}", f'{_duration(entry["observed"])} · {counts} {unit} · {entry["combat"]} mẫu giao tranh'))
+        title = "Các lượt điều khiển"
+        if live:
+            title += " · Còn " + _duration(data.get("seconds_left", 0))
+        timeline = f'<section><h2>{title}</h2>{details(rows)}</section>'
+        if data.get("issue"):
+            timeline += f'<p>Cần kiểm tra · {_display(data["issue"])}</p>'
+        timeline += ("<p>Thời gian Skydive chỉ tính các khoảng có thay đổi quan sát được. "
+                     "Số dư và XP dùng lần đọc AutoGame gần nhất. Thông báo nhận đồ hiển thị mức cao nhất "
+                     "đã xác minh trong một lượt để tránh đếm trùng.</p>")
     # Show local knowledge separately from results. Tách kinh nghiệm đã lưu khỏi kết quả riêng của phiên.
     advice = []
     equipment = data.get("equipment", {})
@@ -139,7 +158,7 @@ meter::-webkit-meter-bar{{background:#32444d;border:0}}meter::-webkit-meter-opti
 </style></head><body><main><header><div><small>AutoGame · {label}</small><h1>Path of Exile 2</h1>
 <span>{_display(data.get("period"))} · {status}</span></div><div><small>{escape(data.get("time_label","Thời gian quan sát"))}</small><br>
 <b>{_duration(data.get("observed_seconds", 0))}</b></div></header>
-<div class="tiles">{tiles}</div><section><h2>Hành trình</h2>
+<div class="tiles">{tiles}</div>{timeline}<section><h2>Hành trình</h2>
 <div class="bar"><span>Khu vực</span><span></span><span>Lượt tải</span><span>Bị hạ</span></div>{bars}
 <div class="line"><span>Khu lần đầu xuất hiện trong nhật ký</span><b>{escape(unseen)}</b></div></section>
 <div class="pair"><section><h2>Túi đồ và kinh nghiệm</h2>{details(pairs)}</section>
