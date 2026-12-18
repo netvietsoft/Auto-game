@@ -257,7 +257,21 @@ class HybridTacticalBrain:
         effective_hp_evade = min(hp_evade, 24.0) if (flask_empty and telemetry.enemies and self._mac_attack_slots is None) else hp_evade
 
         if not telemetry.is_loading and not telemetry.is_modal_open:
-            if telemetry.hp_pct <= effective_hp_evade and (now - self._last_evade_ts) >= evade_cd:
+            critical = telemetry.hp_pct <= effective_hp_evade
+            evade_ready = now - self._last_evade_ts >= evade_cd
+            # A bare Space follows the previous cursor, often still pointing at the attacker.
+            # Space đơn lẻ có thể lăn thẳng vào quái vì con trỏ vẫn ở chỗ vừa đánh.
+            pending_roll = None
+            if (critical and telemetry.debug_meta.get("mac_campaign") and not is_wasd
+                    and self.profile.profile_id == "poe2_click_to_move"):
+                if telemetry.tab_overlay_open or (telemetry.frame_age_ms or 0) > 450 or telemetry.hp_pct <= 0:
+                    return self._finalize(AgentAction("wait", state=GameState.COMBAT.value,
+                                                      reason="Verify current threat before rolling"), telemetry, frame)
+                if evade_ready:
+                    pending_roll = self._warrior_combat(telemetry, now, critical_roll=True)
+                    if pending_roll.action == "aim_and_key":
+                        return self._finalize(pending_roll, telemetry, frame)
+            elif critical and evade_ready:
                 self._last_evade_ts = now
                 evade_key = self.profile.hotkeys.get("evade", "space")
                 if is_wasd and telemetry.enemies:
@@ -307,6 +321,9 @@ class HybridTacticalBrain:
                         decision_source="tier1_reflex",
                     )
                 )
+            # No clear bearing: allow a life flask, otherwise hold. Thiếu hướng né thì hồi máu nếu còn bình.
+            if pending_roll is not None:
+                return self._finalize(pending_roll, telemetry, frame)
             # PoE 2 Dual-Flask Sustain: Mana Flask ('2') when blue Mana globe runs low
             mana_key = self.profile.hotkeys.get("mana_flask")
             mana_thresh = th.get("mana_flask_pct", 25.0)
@@ -590,7 +607,7 @@ class HybridTacticalBrain:
             decision_source="tier1_reflex",
         )
 
-    def _warrior_combat(self, tel: HudTelemetry, now: float) -> AgentAction:
+    def _warrior_combat(self, tel: HudTelemetry, now: float, *, critical_roll: bool = False) -> AgentAction:
         """Only aim at measured bodies or a recent incoming hit. Chỉ nhắm quái thấy rõ hoặc hướng vừa trúng đòn."""
         state = GameState.COMBAT.value
         w, h = tel.screen_width, tel.screen_height
@@ -624,17 +641,20 @@ class HybridTacticalBrain:
         # Repeated burst losses justify an earlier escape on another measured hit.
         # Sau nhiều trận thua vì đòn nặng, né sớm khi lại trúng đòn và xác định được hướng.
         burst = tactics.get("evade_burst") is True and tel.hp_delta <= -12
-        if ((fire and tel.hp_delta <= -4) or burst) and now - self._last_evade_ts >= 1.35:
+        if critical_roll or (((fire and tel.hp_delta <= -4) or burst) and now - self._last_evade_ts >= 1.35):
             dx, dy = w / 2 - x, h * .48 - y
             distance = math.hypot(dx, dy)
             if distance >= 5:
                 self._last_evade_ts = now
                 self._warrior_busy_until = now + .48
+                reason = "Evade repeated burst" if burst else "Roll away from fire and observed attacker"
                 return AgentAction(action="aim_and_key", state=state, key="space", hold_ms=55,
                                    x=round(w * .5 + .15 * w * dx / distance),
                                    y=round(h * .48 + .17 * h * dy / distance),
-                                   reason="Evade repeated burst" if burst else "Roll away from fire and observed attacker",
+                                   reason="Critical HP: roll away from attacker" if critical_roll else reason,
                                    confidence=.83)
+        if critical_roll:
+            return AgentAction(action="wait", state=state, reason="No clear escape direction")
         if now < self._warrior_busy_until:
             return AgentAction(action="wait", state=state, hold_ms=90, reason="Finish current attack")
         # Slam advances the player. Avoid charging at an inferred position.

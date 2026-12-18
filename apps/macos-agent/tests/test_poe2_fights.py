@@ -105,6 +105,57 @@ class FightTests(unittest.TestCase):
         tel.captcha_detected = True
         self.assertTrue(brain.decide(tel, now_s=17).safety_hold)
 
+    def test_critical_campaign_roll_aims_away_then_allows_healing(self):
+        """Aim away from the nearest real body. Né ngược hướng quái gần nhất rồi hồi máu."""
+        brain = HybridTacticalBrain(load_macos_profile("poe2_click_to_move"), enable_backend_vlm=False)
+        brain.load_session_lessons(mac_live=True)
+        tel = HudTelemetry(1, 960, 568, 22, 80, debug_meta={"mac_campaign": True},
+                           enemies=[DetectedTarget("enemy", 304, 272, label="enemy_healthbar"), self.foe],
+                           detected_state=GameState.COMBAT)
+        action = brain.decide(tel, now_s=10)
+        self.assertEqual((action.action, action.key), ("aim_and_key", "space"))
+        self.assertLess(action.x, 480)
+        self.assertAlmostEqual(action.y, 273, delta=3)
+        self.assertEqual(brain.decide(tel, now_s=10.2).key, "1")
+        self.assertEqual(brain.decide(tel, now_s=10.3).action, "wait")
+        tel.enemies.clear()
+        tel.hp_delta = -7
+        tel.incoming_threat = (401, 212, 90)
+        tel.detected_state = GameState.NAVIGATION
+        roll = brain.decide(tel, now_s=12)
+        self.assertEqual((roll.action, roll.key), ("aim_and_key", "space"))
+        self.assertGreater(roll.x, 480)
+        self.assertGreater(roll.y, 273)
+
+    def test_critical_roll_needs_fresh_direction_and_unobstructed_hud(self):
+        """Never roll into a stale cursor or a menu. Không lăn theo con trỏ cũ hoặc khi có bảng che."""
+        brain = HybridTacticalBrain(load_macos_profile("poe2_click_to_move"), enable_backend_vlm=False)
+        brain.load_session_lessons(mac_live=True)
+        tel = HudTelemetry(1, 960, 568, 18, 80, debug_meta={"mac_campaign": True},
+                           incoming_threat=(401, 212, 90), detected_state=GameState.COMBAT,
+                           enemies=[DetectedTarget("boss", 480, 42, label="boss_bar"),
+                                    DetectedTarget("enemy", 520, 254, confidence=.5, label="enemy_healthbar")])
+        self.assertEqual(brain.decide(tel, now_s=1).key, "1")
+        tel.life_flask_pct = 0
+        self.assertEqual(brain.decide(tel, now_s=2).action, "wait")
+        tel.hp_delta = -15
+        tel.incoming_threat = (40, 20, 90)
+        self.assertEqual(brain.decide(tel, now_s=3).action, "wait")
+        tel.enemies = [DetectedTarget("enemy", 480, 273, label="enemy_healthbar")]
+        self.assertEqual(brain.decide(tel, now_s=4).action, "wait")
+        tel.enemies = [self.foe]
+        for flag in ("is_loading", "is_modal_open", "tab_overlay_open", "pause_menu_open", "checkpoints_modal_open"):
+            setattr(tel, flag, True)
+            self.assertEqual(brain.decide(tel, now_s=5).action, "wait")
+            setattr(tel, flag, False)
+        tel.frame_age_ms = 500
+        self.assertEqual(brain.decide(tel, now_s=6).action, "wait")
+        tel.frame_age_ms = 20
+        self.assertEqual(brain.decide(tel, now_s=6.1).action, "aim_and_key")
+        tel.debug_meta.clear()
+        action = brain.decide(tel, now_s=10)
+        self.assertEqual((action.action, action.key), ("key_tap", "space"))
+
     def test_wins_only_reorder_ready_in_range_attacks(self):
         """Respect mana and range even after wins. Giữ điều kiện hồi chiêu và tầm đánh sau khi thắng."""
         for start in (1, 8):
