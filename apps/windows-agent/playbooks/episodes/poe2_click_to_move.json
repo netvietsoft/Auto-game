@@ -1,30 +1,17 @@
 {
   "profile_id": "poe2_click_to_move",
-  "sessions": 56,
+  "sessions": 57,
   "totals": {
-    "frames": 12006,
-    "combat": 3668,
-    "low_hp": 469,
+    "frames": 12751,
+    "combat": 3853,
+    "low_hp": 487,
     "stuck": 320,
-    "deaths": 58,
+    "deaths": 60,
     "possible_respawns": 1
   },
   "verified_rules": [],
   "stage_tactics": [],
   "errors_to_avoid": [
-    {
-      "lesson_id": "poe2_episode_low_hp",
-      "kind": "error_to_avoid",
-      "stage_tags": [
-        "combat"
-      ],
-      "summary": "Máu xuống thấp khi giao tranh.",
-      "recommended_action": "Kiểm tra bình máu phím 1 và né bằng Space khi gặp đòn mạnh.",
-      "evidence_frames": 469,
-      "source": "episode_reflection",
-      "verified": true,
-      "created_at": "2026-12-18T03:45:40Z"
-    },
     {
       "lesson_id": "poe2_episode_stuck",
       "kind": "error_to_avoid",
@@ -39,6 +26,19 @@
       "created_at": "2026-12-18T03:45:40Z"
     },
     {
+      "lesson_id": "poe2_episode_low_hp",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "combat"
+      ],
+      "summary": "Máu xuống thấp khi giao tranh.",
+      "recommended_action": "Kiểm tra bình máu phím 1 và né bằng Space khi gặp đòn mạnh.",
+      "evidence_frames": 487,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-18T04:25:29Z"
+    },
+    {
       "lesson_id": "poe2_episode_deaths",
       "kind": "error_to_avoid",
       "stage_tags": [
@@ -46,19 +46,19 @@
       ],
       "summary": "Đã gặp màn hình tử vong.",
       "recommended_action": "Chỉ hồi sinh khi thấy nút checkpoint. Đợi tải xong rồi kiểm tra lại máu.",
-      "evidence_frames": 58,
+      "evidence_frames": 60,
       "source": "episode_reflection",
       "verified": true,
-      "created_at": "2026-12-18T03:47:49Z"
+      "created_at": "2026-12-18T04:25:29Z"
     }
   ],
   "candidates": [],
   "last_session": {
-    "frames": 111,
-    "combat": 18,
-    "low_hp": 0,
+    "frames": 745,
+    "combat": 185,
+    "low_hp": 18,
     "stuck": 0,
-    "deaths": 1,
+    "deaths": 2,
     "possible_respawns": 0
   }
 }
