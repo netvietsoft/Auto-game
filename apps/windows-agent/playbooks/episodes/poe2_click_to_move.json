@@ -1,43 +1,17 @@
 {
   "profile_id": "poe2_click_to_move",
-  "sessions": 65,
+  "sessions": 66,
   "totals": {
-    "frames": 23280,
-    "combat": 6183,
-    "low_hp": 722,
-    "stuck": 522,
+    "frames": 23509,
+    "combat": 6206,
+    "low_hp": 734,
+    "stuck": 603,
     "deaths": 85,
     "possible_respawns": 6
   },
   "verified_rules": [],
   "stage_tactics": [],
   "errors_to_avoid": [
-    {
-      "lesson_id": "poe2_episode_stuck",
-      "kind": "error_to_avoid",
-      "stage_tags": [
-        "navigation"
-      ],
-      "summary": "Chuyển động thấp khi dò đường.",
-      "recommended_action": "Dừng lặp hướng cũ, đối chiếu vật cản và nhánh chưa khám phá trên bản đồ.",
-      "evidence_frames": 522,
-      "source": "episode_reflection",
-      "verified": true,
-      "created_at": "2026-12-18T08:13:57Z"
-    },
-    {
-      "lesson_id": "poe2_episode_low_hp",
-      "kind": "error_to_avoid",
-      "stage_tags": [
-        "combat"
-      ],
-      "summary": "Máu xuống thấp khi giao tranh.",
-      "recommended_action": "Kiểm tra bình máu phím 1 và né bằng Space khi gặp đòn mạnh.",
-      "evidence_frames": 722,
-      "source": "episode_reflection",
-      "verified": true,
-      "created_at": "2026-12-18T08:28:58Z"
-    },
     {
       "lesson_id": "poe2_episode_deaths",
       "kind": "error_to_avoid",
@@ -50,14 +24,40 @@
       "source": "episode_reflection",
       "verified": true,
       "created_at": "2026-12-18T08:28:58Z"
+    },
+    {
+      "lesson_id": "poe2_episode_low_hp",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "combat"
+      ],
+      "summary": "Máu xuống thấp khi giao tranh.",
+      "recommended_action": "Kiểm tra bình máu phím 1 và né bằng Space khi gặp đòn mạnh.",
+      "evidence_frames": 734,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-18T09:45:16Z"
+    },
+    {
+      "lesson_id": "poe2_episode_stuck",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "navigation"
+      ],
+      "summary": "Chuyển động thấp khi dò đường.",
+      "recommended_action": "Dừng lặp hướng cũ, đối chiếu vật cản và nhánh chưa khám phá trên bản đồ.",
+      "evidence_frames": 603,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-18T09:45:16Z"
     }
   ],
   "candidates": [],
   "last_session": {
-    "frames": 1,
-    "combat": 0,
-    "low_hp": 0,
-    "stuck": 0,
+    "frames": 229,
+    "combat": 23,
+    "low_hp": 12,
+    "stuck": 81,
     "deaths": 0,
     "possible_respawns": 0
   }
