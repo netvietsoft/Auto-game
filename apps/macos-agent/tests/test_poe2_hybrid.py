@@ -11,6 +11,7 @@ from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from nextai_macos.poe2_hybrid import Review, Rotation, Sky, auto_row, decision, instruction, sky_row
 from nextai_macos.poe2_progress import render
+from nextai_macos.macos_input import MacOSHumanTakeoverMonitor
 from nextai_macos.poe2_hybrid import LOST, GameState, verify_scene
 
 
@@ -25,6 +26,48 @@ class HybridTests(unittest.TestCase):
         self.sky.anchor = [10, 20, 960, 568]
         self.status = dict(pid=88, game=9, rect=self.sky.anchor, state="empty")
         self.note = dict(control_status="AI_CONTROLLING", pause_reason=None, journal={"deaths": 0})
+
+    def test_session_stop_keys_and_bridge(self):
+        """F9 has priority and the default stays intact. F9 luôn ưu tiên và cấu hình mặc định giữ nguyên."""
+        backend = Mock()
+        keys = {100}
+        backend.is_keycode_pressed.side_effect = keys.__contains__
+        other = Sky(Path("nonexistent"), threading.Event(), f9_only=True)
+        self.assertEqual(self.sky.stop_key(backend), "operator_f8")
+        self.assertEqual(other.stop_key(backend), "")
+        keys.add(101)
+        for sky in (self.sky, other):
+            self.assertEqual(sky.stop_key(backend), "operator_f9")
+            with patch("nextai_macos.poe2_hybrid.subprocess.run",
+                       return_value=Mock(stdout='{"pid":0,"game":9,"state":"closed"}')) as run:
+                sky.call("status")
+                self.assertEqual("--f9-only" in run.call_args.args[0], sky.f9_only)
+        keys.clear()
+        self.assertEqual(other.stop_key(backend), "")
+
+    @patch("nextai_macos.poe2_hybrid.Journal")
+    @patch("nextai_macos.poe2_hybrid.MacOSGameAgentRunner")
+    def test_optional_toggle_preserves_f9_and_mouse(self, runner, journal):
+        """One session only, mouse still works. Chỉ đổi phím trong phiên, vẫn nhường chuột."""
+        backend = Mock()
+        keys = {100}
+        backend.is_keycode_pressed.side_effect = keys.__contains__
+        monitor = MacOSHumanTakeoverMonitor(backend)
+        runner.return_value.takeover = monitor
+        runner.return_value.run_live.return_value = {"safety_pause": "emergency_stop"}
+        self.sky.f9_only = True
+        rotation = Rotation(self.sky, datetime.now(), 900, 120)
+        with patch.object(self.sky, "restore"), patch.object(rotation, "publish"):
+            self.assertFalse(rotation.auto())
+        self.assertFalse(monitor.poll_events()["toggle_triggered"])
+        keys.add(101)
+        self.assertTrue(monitor.poll_events()["emergency_triggered"])
+        keys.clear()
+        monitor.record_ai_cursor(200, 200)
+        backend.get_cursor_pos.return_value = (400, 400)
+        self.assertTrue(monitor.poll_events()["human_moved_mouse"])
+        keys.add(100)
+        self.assertTrue(MacOSHumanTakeoverMonitor(backend).poll_events()["toggle_triggered"])
 
     def test_safe_stall_and_timebox(self):
         """A pause takes precedence. Luôn ưu tiên nhường người chơi."""

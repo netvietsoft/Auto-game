@@ -72,9 +72,10 @@ def instruction(seconds: float, notes: Sequence[str], camp: bool) -> str:
 class Sky:
     """Use the installed ChatGPT interface. Điều khiển đúng bảng Skydive đã mở cho phiên này."""
 
-    def __init__(self, helper: Path, stop: threading.Event):
+    def __init__(self, helper: Path, stop: threading.Event, *, f9_only: bool = False):
         """Keep a single process ID per turn. Mỗi lượt gắn với một tiến trình."""
         self.helper, self.stop = helper, stop
+        self.f9_only = f9_only
         self.pid = 0
         self.game = 0
         self.anchor: list[int] = []
@@ -88,6 +89,8 @@ class Sky:
             if not self.pid:
                 raise Review("no_sky_owner")
             args.append(str(self.pid))
+        if self.f9_only:
+            args.append("--f9-only")
         result = subprocess.run(args, input=text, capture_output=True, text=True, check=True, timeout=24)
         data = json.loads(result.stdout)
         if not isinstance(data, dict) or "state" not in data or type(data.get("pid")) is not int:
@@ -97,6 +100,14 @@ class Sky:
         if self.game and data.get("game") != self.game and op not in ("stop", "quit"):
             raise Review("game_pid_changed")
         return data
+
+    def stop_key(self, backend: NativeQuartzBackend) -> str:
+        """Always prioritize F9 in either mode. Luôn ưu tiên phím dừng F9 ở cả hai chế độ."""
+        if backend.is_keycode_pressed(101):
+            return "operator_f9"
+        if not self.f9_only and backend.is_keycode_pressed(100):
+            return "operator_f8"
+        return ""
 
     def restore(self) -> None:
         """Restore the calibrated game after Sky zooms. Trả lại kích thước đã đo nếu game được phóng to."""
@@ -271,6 +282,10 @@ class Rotation:
         started = time.monotonic()
         runner = MacOSGameAgentRunner(load_macos_profile(PROFILE), mode="live", enable_backend=False,
                                       target_fps=6., max_duration_minutes=max(.1, (self.end-started)/60))
+        if self.sky.f9_only:
+            # This monitor belongs to one runner. Chỉ thay đổi bộ nhận phím của lượt này.
+            runner.takeover.toggle_keycode = None
+            runner.takeover.emergency_keycode = 101
         outcome = "stop"
 
         def check(game: Campaign, focused: bool) -> bool:
@@ -378,7 +393,8 @@ def sky_row(stats: dict[str, Any]) -> dict[str, Any]:
 
 def launch(minutes: float = 720, turn_minutes: float = 25, *, helper: Optional[Path] = None,
            start: Optional[datetime] = None, prior: Sequence[dict[str, Any]] = (),
-           owned: Optional[tuple[int, int, list[int]]] = None, sky_first: bool = False) -> None:
+           owned: Optional[tuple[int, int, list[int]]] = None, sky_first: bool = False,
+           f9_only: bool = False) -> None:
     """Acquire an exclusive local lock. Chỉ chạy một bộ điều phối cho hồ sơ này."""
     if not (0 < minutes <= 720 and 1 <= turn_minutes <= 720 and math.isfinite(minutes+turn_minutes)):
         raise ValueError("duration")
@@ -390,7 +406,7 @@ def launch(minutes: float = 720, turn_minutes: float = 25, *, helper: Optional[P
             subprocess.run(["/usr/bin/swiftc", "-module-cache-path", cache, str(Path(__file__).with_name("poe2_sky.swift")),
                             "-o", str(helper)], timeout=180, check=True)
         stop = threading.Event()
-        sky = Sky(helper, stop)
+        sky = Sky(helper, stop, f9_only=f9_only)
         initial = sky.call("status")
         # Refuse to compete with independent live workers. Không tranh quyền với một lượt độc lập.
         probe = subprocess.run(["/usr/bin/pgrep", "-f", r"^[^ ]*[Pp]ython[0-9.]* .*[-]m nextai_macos( .*--mode live|[.]poe2_handoff_worker)"],
@@ -412,10 +428,9 @@ def launch(minutes: float = 720, turn_minutes: float = 25, *, helper: Optional[P
         def listen() -> None:
             """Catch F8/F9 while observing as well. Nhận lệnh dừng kể cả trong lượt Skydive."""
             while not stop.wait(.05):
-                if backend.is_keycode_pressed(101):
-                    run.halt("operator_f9")
-                elif backend.is_keycode_pressed(100):
-                    run.halt("operator_f8")
+                reason = sky.stop_key(backend)
+                if reason:
+                    run.halt(reason)
 
         signal.signal(signal.SIGTERM, lambda *_: run.halt("system_sigterm"))
         signal.signal(signal.SIGINT, lambda *_: run.halt("system_sigint"))

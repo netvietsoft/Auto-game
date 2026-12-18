@@ -2,7 +2,9 @@
 import AppKit
 import ApplicationServices
 
-let arg = CommandLine.arguments
+// Per-invocation switch, with F9 always enabled. Chỉ áp dụng cho lượt gọi này, luôn giữ F9.
+let f9Only = CommandLine.arguments.last == "--f9-only"
+let arg = Array(CommandLine.arguments.dropLast(f9Only ? 1 : 0))
 let operation = arg.count > 1 ? arg[1] : "status"
 let expected = arg.count > 2 ? Int32(arg[2]) : nil
 let skyID = "com.openai.sky.dive"
@@ -42,7 +44,7 @@ func ax(_ n:AXUIElement, _ k:String) -> AnyObject? {
 }
 func interrupted() -> Bool {
     // Respect the operator's stop keys. Tôn trọng phím dừng.
-    return [100,101].contains{CGEventSource.keyState(.hidSystemState,key:CGKeyCode($0))}
+    return (f9Only ? [101] : [100,101]).contains{CGEventSource.keyState(.hidSystemState,key:CGKeyCode($0))}
 }
 if operation == "open" {
     guard running(skyID).isEmpty,gameBounds() != nil,!interrupted(),

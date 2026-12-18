@@ -390,7 +390,7 @@ class MacOSHumanTakeoverMonitor:
         mouse_override_px: float = 55.0,
     ):
         self.backend = backend
-        self.toggle_keycode = MACOS_KEYCODE_MAP.get(toggle_hotkey.lower(), 0x64)
+        self.toggle_keycode: Optional[int] = MACOS_KEYCODE_MAP.get(toggle_hotkey.lower(), 0x64)
         self.emergency_keycode = MACOS_KEYCODE_MAP.get(emergency_hotkey.lower(), 0x65)
         self.mouse_override_px = float(mouse_override_px)
         self._last_toggle_down = False
@@ -419,7 +419,8 @@ class MacOSHumanTakeoverMonitor:
         entry, self._entry = self._entry, None
         human_moved_mouse = False
         for attempt in range(9):
-            toggle_down = self.backend.is_keycode_pressed(self.toggle_keycode)
+            # The optional toggle is independent of emergency stop. Phím chuyển quyền tách biệt với dừng khẩn cấp.
+            toggle_down = self.toggle_keycode is not None and self.backend.is_keycode_pressed(self.toggle_keycode)
             toggle_triggered = toggle_down and not self._last_toggle_down
             self._last_toggle_down = toggle_down
             emergency_triggered = self.backend.is_keycode_pressed(self.emergency_keycode)

@@ -44,3 +44,7 @@ Lượt Skydive thứ hai kết thúc trước hạn. Cờ dừng cũ không ph�
 ### Chờ HUD khi mất định vị
 
 Trong một lượt ở The Red Vale, game ghi nhận nhân vật bị hạ, bộ điều phối báo `unverified_scene` và lần đọc sau thấy cùng nút hồi sinh trên hai ảnh. Chưa xác định được chính xác hình ảnh ở thời điểm lỗi. Sau `localization_UNKNOWN`, nếu cảnh chơi thiếu máu hoặc thanh kỹ năng, bộ điều phối có thể chờ tối đa 10 nhịp, mỗi nhịp 0,4 giây trong khoảng 6 giây trước ảnh hợp lệ đầu tiên. Không gửi phím trong lúc chờ. Vẫn cần hai ảnh mới liên tiếp khớp nhau. Dừng nếu có bảng che, cần xác minh, mất tiêu điểm, màn hình chết thiếu nút hoặc người chơi yêu cầu dừng. Không áp dụng khi tự mở lượt Skydive đầu tiên.
+
+### Phím dừng riêng cho một phiên
+
+Mặc định F8 và F9 vẫn dừng phiên. Khi người chơi chọn chỉ dùng F9, truyền `f9_only=True` vào `launch` và dùng trình hỗ trợ Swift biên dịch từ cùng phiên bản. Tùy chọn này áp dụng cho AutoGame, trình điều phối và cầu nối Skydive. F9 vẫn dừng cả phiên. AutoGame vẫn nhường chuột cho người chơi và dừng khi mất tiêu điểm. Mỗi lần khởi chạy mặc định trở về hai phím. Không sửa phím tắt hệ thống hay hồ sơ trò chơi.
