@@ -211,6 +211,24 @@
   ],
   "stage_tactics": [
     {
+      "lesson_id": "poe2_060_red_vale_bridge",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "red_vale_gate",
+        "red_vale",
+        "grelwood"
+      ],
+      "summary": "Từ The Grelwood, nhãn The Red Vale hiện trên cầu gỗ. Trước khi qua cửa có cả dòng tìm lối vào và dòng tìm Obelisks of Rust. Sau khi qua, mục tiêu còn lại là tìm trụ đá chứa Runes of Power.",
+      "recommended_action": "Xác minh hình dạng nhãn và biểu tượng cửa khi OCR nhầm Red thành Reo. Chờ hai lần đọc khớp rồi mới qua. Xác nhận màn tải The Red Vale và kiểm tra lại nhiệm vụ. Khi đang tìm trụ trong vùng, bỏ qua Travel to Mud Burrow bên dưới.",
+      "evidence_frames": 4,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-18T03:00:43Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ]
+    },
+    {
       "lesson_id": "poe2_059_eastern_supply",
       "kind": "stage_tactic",
       "stage_tags": [
@@ -930,6 +948,23 @@
     }
   },
   "errors_to_avoid": [
+    {
+      "lesson_id": "poe2_060_red_vale_respawn",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "red_vale_waypoint",
+        "red_vale"
+      ],
+      "summary": "Trong The Red Vale, hồi sinh có thể đưa nhân vật đến sát Waypoint và Checkpoint. Dấu nhân vật đôi khi tối màu trên bản đồ nhỏ. Đứng yên tại đó không bảo đảm an toàn vì quái có thể bắn tới từ ngoài tầm đánh.",
+      "recommended_action": "Kiểm tra thanh máu và bình sau khi hồi sinh. Khi nhận đúng nhiệm vụ và mốc, chỉ di chuyển ngắn bằng Q trên nền trống để lấy lại dấu. Dừng nếu bị đánh, xác định hướng và né. Không bấm Waypoint thay cho lệnh đi.",
+      "evidence_frames": 3,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-18T03:09:10Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ]
+    },
     {
       "lesson_id": "poe2_059_grelwood_tangle",
       "kind": "error_to_avoid",

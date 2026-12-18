@@ -100,6 +100,83 @@ class TestRouteMemory(unittest.TestCase):
         self.assertEqual(_doors(a, partial), [("Grelwood", (492, 193))])
         self.assertEqual(_doors(a, [("Grim Tang", 490, 193)]), [])
 
+    def test_red_vale_typo_requires_visual_confirmation(self):
+        """A plausible OCR typo alone cannot select an exit. Cần xác nhận nhãn dù OCR đọc gần đúng."""
+        a = np.asarray(_frame(gate=True)).copy()
+        label = ("THE REO VALE", 530, 201)
+        self.assertEqual(_doors(a, [label]), [])
+        a[201, 502:558, 1] = np.repeat(_PLATES["Red Vale"], 2)
+        self.assertEqual(_doors(a, [label]), [("Red Vale", (530, 201))])
+        self.assertEqual(_doors(a, [("THE", 530, 201)]), [])
+        im = Image.fromarray(a)
+        lines = [label, ("Find the entrance to the Red Vale", 840, 229),
+                 ("Search the Red Vak for Obelisks of Rust", 831, 238), ("Travel to Mud Burrow", 890, 198)]
+        acts = [self.step(i, im, lines) for i in range(4)]
+        self.assertEqual([(a.x, a.y) for a in acts if a.action == "move_click"], [(530, 201)])
+        self.assertEqual(self.nav.destination, "Red Vale")
+
+    def test_search_the_vale_suppresses_secondary_exits(self):
+        """Stay until the search changes. Giữ nhiệm vụ tìm kiếm khi dòng OCR bị cắt hoặc thiếu."""
+        side = [("Travel to Mud Burrow", 890, 235), ("Return to Clearfell Encampment", 850, 269)]
+        search = "Search the Red Vale for Obelisks of Rust"
+        self.assertIsNone(quest_destination(search + " Travel to Mud Burrow", "Red Vale"))
+        im = _frame(gate=True)
+        for i in range(6):
+            lines = side + [("Mud Burrow", 510, 198)]
+            if i == 0:
+                lines.append(("Search the Red Vale for oD", 847, 191))
+            if i == 4:
+                lines.append((search, 825, 191))
+            self.assertNotEqual(self.step(i, im, lines).action, "move_click")
+            self.assertIsNone(self.nav.destination)
+            self.assertEqual(self.nav.summary()["local_search"], "Red Vale")
+        self.step(6, im, [], is_loading=True)
+        self.step(7, im, side)
+        self.assertEqual(self.nav.destination, "Mud Burrow")
+        self.assertIsNone(self.nav.summary()["local_search"])
+
+    def test_search_template_and_dim_marker_need_steady_terrain(self):
+        """Only explore on a stable, corroborated marker. Chỉ đi khi dấu mờ có bằng chứng bổ sung."""
+        side = [("Travel to Mud Burrow", 890, 238)]
+        a = np.asarray(_frame()).copy()
+        a[96:102, 885:893] = 38
+        a[98:100, 888:890] = (72, 67, 63)
+        for i in range(4):
+            self.assertEqual(self.step(i, Image.fromarray(a), side).action, "wait")
+        y, label, ref = next(row for row in _TRACKER if "Obelisks" in row[1])
+        a[y, 934-4*len(ref):934, 1] += np.repeat(ref, 4).astype(np.uint8)
+        self.assertIn(label, _tracker(a))
+        for i in range(4, 8):
+            shifted = a.copy()
+            shifted[40:95, 823:955] = np.roll(a[40:95, 823:955], 7*i, axis=1)
+            self.assertEqual(self.step(i, Image.fromarray(shifted), side).action, "wait")
+        acts = [self.step(i, Image.fromarray(a), side) for i in range(8, 16)]
+        self.assertTrue(any(act.key == "q" for act in acts))
+        self.assertFalse(any(act.action == "move_click" for act in acts))
+        self.assertIsNone(self.nav.destination)
+        self.assertEqual(self.nav.summary()["local_search"], "Red Vale")
+        a[506:525, 767:789] = 0
+        for i in range(16, 20):
+            self.assertEqual(self.step(i, Image.fromarray(a), side).action, "wait")
+
+    def test_respawn_marker_needs_both_icons_and_a_pillar(self):
+        """A weak marker by itself is unsafe. Dấu tương phản thấp cần xác nhận trụ và hai biểu tượng."""
+        a = np.asarray(_frame()).copy()
+        y, _, ref = next(row for row in _TRACKER if "Obelisks" in row[1])
+        a[y, 934-4*len(ref):934, 1] += np.repeat(ref, 4).astype(np.uint8)
+        a[96:102, 885:893] = 48
+        a[98:100, 888:890] = (70, 60, 52)
+        a[103:106, 893:896] = (25, 70, 150)
+        a[95:99, 875:879] = (25, 70, 150)
+        for i in range(4):
+            self.assertEqual(self.step(i, Image.fromarray(a)).action, "wait")
+        a[266:294, 540:544] = (25, 95, 165)
+        acts = [self.step(i, Image.fromarray(a)) for i in range(4, 10)]
+        self.assertTrue(any(act.key == "q" for act in acts))
+        a[95:99, 875:879] = 35
+        for i in range(10, 14):
+            self.assertEqual(self.step(i, Image.fromarray(a)).action, "wait")
+
     def test_changed_quest_or_expired_label_clears_pending_gate(self):
         """The second reading must agree with a current quest. Hủy khi đổi nhiệm vụ hoặc chữ quá cũ."""
         im = _frame(gate=True)

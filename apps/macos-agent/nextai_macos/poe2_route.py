@@ -29,6 +29,7 @@ Point = Tuple[int, int]
 _NAV = (GameState.NAVIGATION, GameState.WAIT_TARGET, GameState.LOOT)
 _SIZE = (960, 568)
 _VECTORS = [(math.cos(i * math.pi / 8), math.sin(i * math.pi / 8)) for i in range(16)]
+_VALE_SEARCH = "Search the Red Vale for Obelisks of Rust"
 
 
 def _words(text: str) -> str:
@@ -44,6 +45,11 @@ def _name(text: str) -> Optional[str]:
 
 def quest_destination(text: str, priority: Optional[str] = None) -> Optional[str]:
     """Resolve travel instructions, not every mention of a place. Chỉ đọc yêu cầu di chuyển."""
+    return _quest_plan(text, priority)[0]
+
+
+def _quest_plan(text: str, priority: Optional[str]) -> Tuple[Optional[str], bool]:
+    """Distinguish travel from an in-zone search. Tách nhiệm vụ tìm kiếm trong vùng khỏi đi cổng."""
     line = _words(text)
     options = []
     for dest in DESTINATIONS:
@@ -54,7 +60,13 @@ def quest_destination(text: str, priority: Optional[str] = None) -> Optional[str
         elif dest == "Vile Nest" and "find the devourer" in line:
             options.append(dest)
     preferred = _name(priority or "")
-    return preferred if preferred in options else (options[0] if options else None)
+    if preferred in options:
+        return preferred, False
+    # Before entry both steps are present. After entry even a truncated search line
+    # must keep us in the Vale. Khi vào vùng, dòng tìm kiếm bị cắt vẫn ưu tiên hơn nhiệm vụ phụ.
+    if "Red Vale" not in options and re.search(r"\bsearch (?:the )?red va(?:le|k) for\b", line):
+        return None, True
+    return (options[0] if options else None), False
 
 
 def _tile(x: int, y: int) -> Point:
@@ -62,7 +74,21 @@ def _tile(x: int, y: int) -> Point:
     return round(x / 12), round(y / 12)
 
 
-def _field(a: np.ndarray) -> bool:
+def _near_checkpoint(a: np.ndarray) -> bool:
+    """Check two compact blue map icons and the pillar itself near the player.
+    Xác nhận cả hai biểu tượng xanh trên bản đồ và trụ trong tầm nhìn.
+    """
+    r, g, b = a[79:120, 869:910].astype(np.int16).transpose(2, 0, 1)
+    y, x = np.nonzero((b > 110) & (b > r * 1.3) & (b > g * 1.12))
+    radius = np.hypot(x - 20, y - 20)
+    for group, minimum in ((radius <= 10, 4), (radius > 10, 8)):
+        if not (minimum <= group.sum() <= 24 and np.ptp(x[group]) <= 6 and np.ptp(y[group]) <= 7):
+            return False
+    pillar = Vision.detect_poe2_checkpoint_pillar(a)
+    return pillar is not None and math.dist((480, 267), pillar) <= 125
+
+
+def _field(a: np.ndarray, *, allow_dim: bool = False) -> bool:
     """Require a distinct warm marker, terrain and combat slots. Kiểm tra dấu người, địa hình và phím."""
     if a.shape != (568, 960, 3) or not Vision._poe2_title_bar(a[:28]):
         return False
@@ -72,7 +98,14 @@ def _field(a: np.ndarray) -> bool:
     if (slot[:, :, 0] - slot[:, :, 2] > 32).mean() < .18:
         return False
     red, green, blue = a[98:100, 888:890].mean(axis=(0, 1))
-    if not (red >= 80 and red - blue >= 8 and red > green and red - a[96:102, 885:893, 0].mean() > 15):
+    contrast = red - a[96:102, 885:893, 0].mean()
+    bright = red >= 80 and contrast > 15
+    if red - blue < 8 or red <= green:
+        return False
+    dim = allow_dim and 64 <= red < 80 and (
+        contrast >= 24 or (contrast >= 14 and red - green >= 2 and _near_checkpoint(a))
+    )
+    if not (bright or dim):
         return False
     r, g, b = a[40:160, 823:955].astype(np.int16).transpose(2, 0, 1)
     return 55 < np.count_nonzero((b >= 40) & (b > g + 1) & (b > r + 1) & (r >= 30) & (b < 145)) < 6900
@@ -87,8 +120,10 @@ def _gate_offset(a: np.ndarray) -> Optional[Point]:
     return None
 
 
-# Two-column maxima of three independently identified doors. Dấu tương phản của ba nhãn đã xác nhận.
+# Two-column maxima of confirmed doors. Dấu tương phản của các nhãn đã xác nhận.
 _PLATES = {
+    "Red Vale": (12, 72, 114, 44, 114, 97, 46, 110, 44, 8, 88, 111, 59, 110, 42, 99, 100, 44, 26, 130,
+                 111, 96, 128, 96, 96, 49, 110, 46),
     "Grelwood": (66, 122, 90, 102, 92, 115, 80, 108, 52, 76, 114, 118, 84, 122, 88, 116, 75, 114, 70, 114, 112,
                  98, 96, 102, 124, 102, 106, 112, 104, 106, 93, 42),
     "Mud Burrow": (36, 67, 127, 108, 122, 74, 96, 108, 96, 94, 100, 65, 100, 107, 74, 106, 108, 83, 129, 83,
@@ -111,14 +146,18 @@ def _doors(a: np.ndarray, labels: Sequence[Label]) -> List[Tuple[str, Point]]:
             found[(x, y)] = name
             continue
         words = _words(text)
-        if not (words == "the" or "burrow" in words or "grim" in words or "grel" in words):
+        reo_vale = words.removeprefix("the ") == "reo vale"
+        if not (reo_vale or words == "the" or "burrow" in words or "grim" in words or "grel" in words):
             continue
         # An OCR fragment may be off-center. Compare both pixel alignments.
         # Bù sai số vị trí của đoạn chữ bằng cách so cửa sổ trượt quanh nhãn.
         strip = a[y-4:y+5, x-72:x+73, 1].max(axis=0)
         for gate, ref in _PLATES.items():
-            if words != "the" and not any(part in words and part in gate.lower()
-                                              for part in ("grim", "grel", "burrow")):
+            if gate == "Red Vale":
+                if not reo_vale:
+                    continue
+            elif words != "the" and not any(part in words and part in gate.lower()
+                                           for part in ("grim", "grel", "burrow")):
                 continue
             if words == "the" and gate == "Mud Burrow":
                 continue
@@ -211,6 +250,7 @@ class RouteMemory:
     def summary(self) -> Dict[str, Any]:
         """No OCR or images in reports. Không đưa ảnh và chữ thô vào báo cáo."""
         return dict(self.stats, destination=self.destination, zone=self.zone, maps=len(self.charts),
+                    local_search="Red Vale" if self.search_until else None,
                     visited=sum(len(c.visits) for c in self.charts),
                     gates=sorted({g for c in self.charts for g in c.gates}))
 
@@ -235,6 +275,8 @@ class RouteMemory:
         self.gate.reset_for_new_scene()
         self.doors: List[Tuple[str, Point]] = []
         self.last_quest = -math.inf
+        self.search_until = 0.
+        self.dim_marker = False
 
     def _locate(self, a: np.ndarray, now: float) -> None:
         """Motion via phase correlation, reattach only with a unique landmark.
@@ -243,6 +285,10 @@ class RouteMemory:
         sig = Vision.poe2_map_signature(a)
         shift = Vision.match_poe2_map(self.signature, sig) if self.signature is not None else None
         self.signature = sig
+        # Dim markers require a stationary match on two successive frames.
+        # Dấu mờ chỉ dùng được khi hai khung liên tiếp khớp bản đồ đứng yên.
+        if self.dim_marker and shift and (shift[0] < .85 or max(abs(shift[1]), abs(shift[2])) > 1):
+            shift = None
         if not shift or max(abs(shift[1]), abs(shift[2])) > 55:
             self.stable = 1
             self.pending = self.previous = None
@@ -319,7 +365,9 @@ class RouteMemory:
             self.signature = None
             return
         a = np.asarray(frame)
-        if not _field(a):
+        objectives = _tracker(a) if a.shape == (568, 960, 3) else ""
+        self.dim_marker = not _field(a)
+        if self.dim_marker and (_VALE_SEARCH not in objectives or not _field(a, allow_dim=True)):
             self.pending = self.loot = None
             self.signature = None
             return
@@ -336,8 +384,14 @@ class RouteMemory:
         tracker = " ".join(s for s, x, y in ordered if 708 <= x < 949 and 163 <= y <= 410)
         if tel.quest_confidence >= .85 and tel.ocr_age_ms is not None and tel.ocr_age_ms < 500:
             tracker = f"{tracker} {tel.quest_step}"
-        goal = quest_destination(f"{tracker} {_tracker(a)}", self.priority)
-        if goal or tracker or now - self.last_quest > 5:
+        goal, search = _quest_plan(f"{tracker} {objectives}", self.priority)
+        if search:
+            self.search_until = now + 5
+        elif goal == "Red Vale" or now >= self.search_until:
+            self.search_until = 0.
+        elif self.search_until:
+            goal = None
+        if goal or tracker or search or now - self.last_quest > 5:
             if goal != self.destination:
                 self.pending = None
             self.destination = goal
@@ -426,9 +480,15 @@ class RouteMemory:
             return _wait("verify transition")
         a = np.asarray(frame)
         offset = _gate_offset(a)
-        interaction = self._interaction(tel, frame, offset, now)
-        if interaction is not None:
-            return interaction
+        if self.dim_marker:
+            # A search marker can only justify exploration. Cấm bấm cổng hoặc nhặt đồ khi dấu mờ.
+            self.pending = self.loot = None
+            if not self.search_until or self.destination:
+                return _wait("dim marker without local search")
+        else:
+            interaction = self._interaction(tel, frame, offset, now)
+            if interaction is not None:
+                return interaction
         if now < self.next_step:
             return _wait("measure displacement")
         # Seek named exits or a fresh frontier. Never click a stored position or an orange icon.
@@ -499,6 +559,9 @@ _TRACKER = (
     (229, "Travel to the Grelwood", (43, 42, 68, 56, 70, 41, 47, 58, 58, 60, 56, 58, 64, 27, 52, 46,
                                     68, 70, 85, 58, 53, 18, 72, 38, 52, 72, 68, 26, 78, 66, 57, 58, 66, 58, 57, 55)),
     (199, "Travel to Mud Burrow", (22, 47, 52, 62, 56, 57, 30, 48, 36, 54, 56, 72, 68, 11, 65, 72, 60, 62, 64, 78)),
+    (199, _VALE_SEARCH, (40, 57, 44, 55, 18, 62, 56, 47, 46, 58, 53, 45, 33, 53, 58, 61, 15,
+                         51, 64, 17, 61, 57, 67, 52, 69, 65, 44, 20, 58, 41, 62, 57, 54, 58,
+                         12, 47, 63, 68, 49, 61, 64, 61, 65, 59)),
 )
 
 
