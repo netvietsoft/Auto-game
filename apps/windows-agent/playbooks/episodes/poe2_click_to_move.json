@@ -1,9 +1,9 @@
 {
   "profile_id": "poe2_click_to_move",
-  "sessions": 80,
+  "sessions": 81,
   "totals": {
-    "frames": 27930,
-    "combat": 7940,
+    "frames": 28536,
+    "combat": 8297,
     "low_hp": 1023,
     "stuck": 682,
     "deaths": 101,
@@ -54,9 +54,9 @@
   ],
   "candidates": [],
   "last_session": {
-    "frames": 160,
-    "combat": 82,
-    "low_hp": 25,
+    "frames": 606,
+    "combat": 357,
+    "low_hp": 0,
     "stuck": 0,
     "deaths": 0,
     "possible_respawns": 0
