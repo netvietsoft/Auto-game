@@ -158,11 +158,17 @@ class Campaign:
             if (tel.detected_state in (GameState.NAVIGATION, GameState.LOOT, GameState.WAIT_TARGET)
                     and not tel.enemies and tel.hp_delta > -1.2):
                 if tel.hp_pct < 65:
+                    # Recovery is not a failed navigation attempt. Chờ hồi máu không phải đi sai đường.
+                    wait = AgentAction("wait", reason="await safe recovery")
+                    if brain.safety_gate.is_paused_review:
+                        return brain.safety_gate.validate(wait, tel, frame=frame, is_poe2=True)
+                    if not tel.debug_meta.get("bramble_flash") and not brain.life_flask_ready(tel, now):
+                        return wait
                     # Permit survival actions only. Không để nhánh cũ tự bấm cửa lúc máu thấp.
                     emergency = brain.decide(tel, frame=frame, now_s=now)
                     if emergency.safety_hold or emergency.action == "pause_human" or emergency.key in ("1", "space"):
                         return emergency
-                    return AgentAction("wait", reason="await safe recovery")
+                    return wait
                 route = self.route.decide(tel, frame, labels, now)
                 if route is not None:
                     return route

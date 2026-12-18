@@ -14,7 +14,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from nextai_macos.__main__ import main
 from nextai_macos.core_loader import (
-    ControlMode, GameState, HudTelemetry, HybridTacticalBrain, StagePlaybookStore, load_macos_profile,
+    AgentAction, ControlMode, GameState, HudTelemetry, HybridTacticalBrain, StagePlaybookStore, load_macos_profile,
 )
 from nextai_macos.macos_input import MACOS_KEYCODE_MAP, NativeQuartzBackend, kCGEventFlagMaskCommand
 from nextai_macos.macos_runner import MacOSGameAgentRunner
@@ -131,6 +131,59 @@ class CampaignTests(unittest.TestCase):
             action = run.decide(self.brain, self.tel, self.pic, sec)
             self.assertEqual((action.x, action.y), (471, 353))
         self.assertTrue(run.decide(self.brain, self.tel, self.pic, 21).safety_hold)
+
+    def test_recovery_wait_does_not_consume_navigation_retries(self):
+        """Reproduce 19.2% HP with no charges. Chờ hồi máu không tiêu lượt kiểm tra bản đồ."""
+        run = Campaign(self.store, CampaignOptions(), False, self.path)
+        run.reader.read = Mock(return_value=[])
+        self.tel.hp_pct = 19.2
+        self.tel.life_flask_pct = 8.2
+        self.tel.localization_status = "UNKNOWN"
+        gate = self.brain.safety_gate
+        with patch.object(run.route, "decide", side_effect=AssertionError("unsafe navigation")):
+            for i in range(gate.max_wait_frames + 4):
+                self.tel.frame_index = i
+                if i == 8:
+                    self.tel.life_flask_pct = 10.2
+                    self.tel.is_stuck = True
+                action = run.decide(self.brain, self.tel, self.pic, i * .25)
+                self.assertEqual((action.action, action.key, action.safety_hold), ("wait", None, False))
+            self.assertEqual(gate.blocked_proposals, 0)
+            self.assertEqual(self.tel.localization_status, "UNKNOWN")
+            self.tel.life_flask_pct = 30
+            self.assertEqual(run.decide(self.brain, self.tel, self.pic, 5).key, "1")
+            self.tel.hp_pct = 44
+            self.assertEqual(run.decide(self.brain, self.tel, self.pic, 5.5).action, "wait")
+            self.assertEqual(gate.blocked_proposals, 0)
+            self.tel.hp_pct = 18
+            self.tel.hp_delta = -26
+            self.tel.incoming_threat = (535, 275, 90)
+            roll = run.decide(self.brain, self.tel, self.pic, 6)
+            self.assertEqual((roll.action, roll.key), ("aim_and_key", "space"))
+            self.assertLess(roll.x, 480)
+            self.tel.captcha_detected = True
+            self.assertTrue(run.decide(self.brain, self.tel, self.pic, 7).safety_hold)
+
+    def test_recovery_preserves_navigation_timeout_and_latched_pause(self):
+        """Fail closed on actual moves. Giữ giới hạn đi mù và lệnh dừng đã kích hoạt."""
+        run = Campaign(self.store, CampaignOptions(), False, self.path)
+        run.reader.read = Mock(return_value=[])
+        self.tel.hp_pct = 19.2
+        self.tel.life_flask_pct = 8.2
+        self.tel.localization_status = "UNKNOWN"
+        self.tel.detected_state = GameState.WAIT_TARGET
+        self.assertEqual(run.decide(self.brain, self.tel, self.pic, 0).action, "wait")
+        gate = self.brain.safety_gate
+        move = AgentAction("aim_and_key", state=GameState.NAVIGATION.value, key="q", x=595, y=290)
+        for i in range(gate.max_wait_frames - 1):
+            self.assertEqual(gate.validate(move, self.tel, is_poe2=True).action, "wait")
+        self.assertEqual(run.decide(self.brain, self.tel, self.pic, 1).action, "wait")
+        self.assertTrue(gate.validate(move, self.tel, is_poe2=True).safety_hold)
+        for charges in (8.2, 45):
+            self.tel.life_flask_pct = charges
+            action = run.decide(self.brain, self.tel, self.pic, 2)
+            self.assertTrue(action.safety_hold)
+            self.assertEqual(action.action, "pause_human")
 
     def test_replay_does_not_publish_or_input(self):
         """Use actual replay, mock transport. Phát lại qua vòng chính, cấm gửi phím và Git."""

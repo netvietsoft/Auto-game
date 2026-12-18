@@ -156,6 +156,15 @@ class HybridTacticalBrain:
             self.profile.profile_id, state.value, snapshot=self._session_book
         )
 
+    def _life_flask_empty(self, telemetry: HudTelemetry) -> bool:
+        """Use one charge threshold for both controllers. Dùng chung ngưỡng cạn bình máu."""
+        return self.profile.genre == "POE2_ARPG" and telemetry.life_flask_pct < 12.0
+
+    def life_flask_ready(self, telemetry: HudTelemetry, now: float) -> bool:
+        """Check charges and cooldown without spending a use. Xem lượng bình và hồi chiêu, không phát lệnh."""
+        return (not self._life_flask_empty(telemetry)
+                and now - self._last_potion_ts >= self.profile.thresholds.get("potion_cooldown_s", 2.5))
+
     def decide(
         self,
         telemetry: HudTelemetry,
@@ -249,10 +258,9 @@ class HybridTacticalBrain:
         if (self._mac_attack_slots is not None and telemetry.debug_meta.get("fire_warning")
                 and telemetry.hp_delta <= -4 and not telemetry.tab_overlay_open):
             hp_potion = max(hp_potion, 82.0)
-        potion_cd = th.get("potion_cooldown_s", 2.5)
         evade_cd = th.get("evade_cooldown_s", 3.5)
         is_wasd = self.profile.hotkeys.get("movement_mode", "click") == "wasd"
-        flask_empty = (self.profile.genre == "POE2_ARPG" and telemetry.life_flask_pct < 12.0)
+        flask_empty = self._life_flask_empty(telemetry)
         # When Life Flask '1' is empty in PoE 2, lower evade threshold so the character finishes mobs to refill charges
         effective_hp_evade = min(hp_evade, 24.0) if (flask_empty and telemetry.enemies and self._mac_attack_slots is None) else hp_evade
 
@@ -305,7 +313,7 @@ class HybridTacticalBrain:
                         decision_source="tier1_reflex",
                     )
                 )
-            if not flask_empty and telemetry.hp_pct <= hp_potion and (now - self._last_potion_ts) >= potion_cd:
+            if telemetry.hp_pct <= hp_potion and self.life_flask_ready(telemetry, now):
                 self._last_potion_ts = now
                 pot_key = self.profile.hotkeys.get("potion", "q")
                 return self._remember(
