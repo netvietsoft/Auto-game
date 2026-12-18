@@ -111,6 +111,11 @@ def render(data: Dict[str, Any], live: bool = False) -> str:
         if live:
             title += " · Còn " + _duration(data.get("seconds_left", 0))
         timeline = f'<section><h2>{title}</h2>{details(rows)}</section>'
+        reason = {"operator_f8": "Đã nhường quyền bằng F8", "operator_f9": "Đã dừng bằng F9",
+                  "system_sigterm": "Tiến trình nhận SIGTERM", "system_sigint": "Tiến trình nhận SIGINT",
+                  "time_limit": "Đã hết thời gian phiên"}.get(str(data.get("stop_reason", "")))
+        if reason:
+            timeline += f"<p>{reason}</p>"
         if data.get("issue"):
             timeline += f'<p>Cần kiểm tra · {_display(data["issue"])}</p>'
         timeline += ("<p>Thời gian Skydive chỉ tính các khoảng có thay đổi quan sát được. "

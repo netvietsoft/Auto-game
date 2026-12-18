@@ -36,3 +36,7 @@ Bộ kiểm thử macOS và lõi có 241 ca đạt, 2 ca bỏ qua do thiếu ả
 ### Kiểm tra khi mất định vị
 
 Lượt AutoGame gặp `localization_UNKNOWN` khi nhân vật đã bị hạ. Sau khi dừng và nhả quyền AutoGame, trình điều phối xác minh lại cùng cửa sổ game và hai ảnh mới. Chỉ cho phép Skydive kiểm tra đường hoặc hồi sinh khi cả hai lần xác nhận nhân vật đang ở khu chiến đấu hoặc có cùng tọa độ nút checkpoint. Giữ dừng khi người chơi tiếp quản, cần xác minh hoặc bằng chứng không khớp. Thử nghiệm trực tiếp đã xác nhận Skydive nhận lượt tiếp theo.
+
+### Nguyên nhân dừng phiên
+
+Lượt Skydive thứ hai kết thúc trước hạn. Cờ dừng cũ không phân biệt F8 hoặc F9 với tín hiệu từ tiến trình. Từ bản vá sau, trường `stop_reason` lưu nguồn đầu tiên của lệnh dừng. Bảng tổng hợp hiển thị mã phím hoặc tín hiệu, tách riêng trường hợp hết giờ. Không suy ngược nguyên nhân khi thiếu dữ liệu ở phiên đã kết thúc.

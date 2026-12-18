@@ -204,7 +204,14 @@ class Rotation:
         self.deadline = 0.
         self.current: dict[str, Any] = {}
         self.issue = ""
+        self.stop_reason = ""
         self.directory = HYBRID / start.strftime("%Y%m%d-%H%M%S")
+
+    def halt(self, reason: str) -> None:
+        """Preserve the first stop event. Giữ nguyên nguồn dừng đầu tiên, kể cả khi đang lưu bài học."""
+        if not self.stop_reason:
+            self.stop_reason = reason
+        self.stop.set()
 
     def publish(self, final: bool = False) -> None:
         """Keep cross-controller time and journal separate. Tách thời gian quan sát và sự kiện từ log."""
@@ -237,7 +244,8 @@ class Rotation:
                     inputs=sum(row.get("inputs", 0) for row in rows),
                     expired_frames=sum(row.get("expired", 0) for row in rows),
                     hud_deaths=sum(row.get("hud_deaths", 0) for row in rows),
-                    turns=rows, issue=self.issue, ledger=loot, seconds_left=max(0, round(self.end-now)))
+                    turns=rows, issue=self.issue, ledger=loot, seconds_left=max(0, round(self.end-now)),
+                    stop_reason=self.stop_reason or ("time_limit" if final and now >= self.end-10 else ""))
         publish_local(self.directory, data, live=not final)
         publish_local(HYBRID, data, live=not final)
 
@@ -276,6 +284,9 @@ class Rotation:
         if self.stop.is_set() or time.monotonic() >= self.end or outcome == "end":
             return False
         if outcome != "switch" or report.get("errors") or report.get("safety_pause") not in RETRY | {None}:
+            if report.get("safety_pause") == "emergency_stop":
+                self.halt("operator_f9")
+                return False
             raise Review("auto_review")
         if report.get("safety_pause") == LOST:
             verify_scene(self.sky)
@@ -385,11 +396,13 @@ def launch(minutes: float = 720, turn_minutes: float = 25, *, helper: Optional[P
         def listen() -> None:
             """Catch F8/F9 while observing as well. Nhận lệnh dừng kể cả trong lượt Skydive."""
             while not stop.wait(.05):
-                if backend.is_keycode_pressed(100) or backend.is_keycode_pressed(101):
-                    stop.set()
+                if backend.is_keycode_pressed(101):
+                    run.halt("operator_f9")
+                elif backend.is_keycode_pressed(100):
+                    run.halt("operator_f8")
 
-        signal.signal(signal.SIGTERM, lambda *_: stop.set())
-        signal.signal(signal.SIGINT, lambda *_: stop.set())
+        signal.signal(signal.SIGTERM, lambda *_: run.halt("system_sigterm"))
+        signal.signal(signal.SIGINT, lambda *_: run.halt("system_sigint"))
         threading.Thread(target=listen, daemon=True).start()
         try:
             if owned:

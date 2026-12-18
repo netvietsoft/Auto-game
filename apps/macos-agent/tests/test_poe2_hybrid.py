@@ -147,6 +147,18 @@ class HybridTests(unittest.TestCase):
                 with self.assertRaises(Review):
                     verify_scene(self.sky)
 
+    @patch("nextai_macos.poe2_hybrid.Journal")
+    def test_stop_reason_preserved_across_cleanup(self, journal):
+        """Do not overwrite the initiating reason. Bảo toàn nguyên nhân khi thu dọn."""
+        rotation = Rotation(self.sky, datetime.now(), 900, 120)
+        rotation.halt("operator_f9")
+        rotation.halt("system_sigterm")
+        self.assertTrue(self.sky.stop.is_set())
+        self.assertEqual(rotation.stop_reason, "operator_f9")
+        for reason, marker in (("operator_f9", "F9"), ("operator_f8", "F8"),
+                               ("system_sigint", "SIGINT"), ("system_sigterm", "SIGTERM")):
+            self.assertIn(marker, render(dict(turns=[], stop_reason=reason)))
+
     def test_dashboard_shows_independent_evidence(self):
         """Separate sent inputs from passive samples. Tách lệnh đã phát và quan sát thụ động."""
         rows = [auto_row({"inputs": 7}), sky_row(dict(active_seconds=21, samples=3, states={}, deaths=0, sync="current"))]
