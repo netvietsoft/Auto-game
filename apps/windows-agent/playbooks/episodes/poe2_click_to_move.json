@@ -1,12 +1,12 @@
 {
   "profile_id": "poe2_click_to_move",
-  "sessions": 58,
+  "sessions": 59,
   "totals": {
-    "frames": 12985,
-    "combat": 3896,
-    "low_hp": 501,
-    "stuck": 367,
-    "deaths": 61,
+    "frames": 13294,
+    "combat": 3951,
+    "low_hp": 537,
+    "stuck": 511,
+    "deaths": 64,
     "possible_respawns": 1
   },
   "verified_rules": [],
@@ -20,10 +20,10 @@
       ],
       "summary": "Máu xuống thấp khi giao tranh.",
       "recommended_action": "Kiểm tra bình máu phím 1 và né bằng Space khi gặp đòn mạnh.",
-      "evidence_frames": 501,
+      "evidence_frames": 537,
       "source": "episode_reflection",
       "verified": true,
-      "created_at": "2026-12-18T04:30:39Z"
+      "created_at": "2026-12-18T04:39:28Z"
     },
     {
       "lesson_id": "poe2_episode_stuck",
@@ -33,10 +33,10 @@
       ],
       "summary": "Chuyển động thấp khi dò đường.",
       "recommended_action": "Dừng lặp hướng cũ, đối chiếu vật cản và nhánh chưa khám phá trên bản đồ.",
-      "evidence_frames": 367,
+      "evidence_frames": 511,
       "source": "episode_reflection",
       "verified": true,
-      "created_at": "2026-12-18T04:30:39Z"
+      "created_at": "2026-12-18T04:39:28Z"
     },
     {
       "lesson_id": "poe2_episode_deaths",
@@ -46,19 +46,19 @@
       ],
       "summary": "Đã gặp màn hình tử vong.",
       "recommended_action": "Chỉ hồi sinh khi thấy nút checkpoint. Đợi tải xong rồi kiểm tra lại máu.",
-      "evidence_frames": 61,
+      "evidence_frames": 64,
       "source": "episode_reflection",
       "verified": true,
-      "created_at": "2026-12-18T04:30:39Z"
+      "created_at": "2026-12-18T04:39:28Z"
     }
   ],
   "candidates": [],
   "last_session": {
-    "frames": 234,
-    "combat": 43,
-    "low_hp": 14,
-    "stuck": 47,
-    "deaths": 1,
+    "frames": 309,
+    "combat": 55,
+    "low_hp": 36,
+    "stuck": 144,
+    "deaths": 3,
     "possible_respawns": 0
   }
 }
