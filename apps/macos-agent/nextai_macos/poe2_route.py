@@ -38,6 +38,10 @@ _VALE_STEPS = (
     "Collect the last Rune of Power",
     "Defeat the Rust King to obtain the final Rune of Power",
 )
+_MUD_KILL = "Kill the Devourer"
+_GUARDS, _INVESTIGATE, _COLLECT, _ALL_RUNES, _LAST_RUNE, _RUST_KING = _VALE_STEPS
+_MARK_LIMIT = 32
+_MARK_STEPS = 96
 
 
 def _words(text: str) -> str:
@@ -56,7 +60,7 @@ def quest_destination(text: str, priority: Optional[str] = None) -> Optional[str
     return _quest_plan(text, priority)[0]
 
 
-def _quest_plan(text: str, priority: Optional[str]) -> Tuple[Optional[str], bool]:
+def _quest_plan(text: str, priority: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
     """Distinguish travel from an in-zone search. Tách nhiệm vụ tìm kiếm trong vùng khỏi đi cổng."""
     line = _words(text)
     options = []
@@ -69,20 +73,50 @@ def _quest_plan(text: str, priority: Optional[str]) -> Tuple[Optional[str], bool
             options.append(dest)
     preferred = _name(priority or "")
     if preferred in options:
-        return preferred, False
+        return preferred, None
     # Before entry both steps are present. After entry even a truncated search line
     # must keep us in the Vale. Khi vào vùng, dòng tìm kiếm bị cắt vẫn ưu tiên hơn nhiệm vụ phụ.
     # A guard label sometimes reads "Rane". Chỉ sửa lỗi OCR này trong tên nhiệm vụ.
     local = line.replace("rane of power", "rune of power")
-    if "Red Vale" not in options and (re.search(r"\bsearch (?:the )?red va(?:le|k) for\b", line)
-                                      or any(step.lower() in local for step in _VALE_STEPS)):
-        return None, True
-    return (options[0] if options else None), False
+    if "Red Vale" not in options:
+        # A current subtask takes precedence over its heading. Ưu tiên nhiệm vụ con hơn tiêu đề.
+        for step in (_RUST_KING, _GUARDS, _COLLECT, _LAST_RUNE, _ALL_RUNES, _INVESTIGATE):
+            if f" {step.lower()} " in f" {local} ":
+                return None, step
+        if re.search(r"\bsearch (?:the )?red va(?:le|k) for\b", line):
+            return None, _VALE_SEARCH
+    # Stay in Mud Burrow when already hunting the boss. Giữ vùng hiện tại khi đang săn boss.
+    if "Mud Burrow" not in options and re.search(r"\b(?:kill|defeat|slay) the devourer\b", line):
+        return None, _MUD_KILL
+    return (options[0] if options else None), None
 
 
 def _tile(x: int, y: int) -> Point:
     """Quantize relative motion, ignoring jitter. Gom ô để bỏ rung bản đồ."""
     return round(x / 12), round(y / 12)
+
+
+def _quest_object(a: np.ndarray, labels: Sequence[Label], step: Optional[str]) -> Optional[Tuple[str, Point]]:
+    """Match a green field plate to the active subtask. Đối chiếu tên xanh trên sân với nhiệm vụ con."""
+    if step not in (_VALE_SEARCH, _INVESTIGATE, _COLLECT, _ALL_RUNES, _LAST_RUNE):
+        return None
+    plates = [(_words(s), (x, y)) for s, x, y in labels if 225 <= x <= 706 and 96 <= y <= 390
+              and _words(s) in ("rune of power", "obelisk of rust")]
+    if len(plates) != 1:
+        return None
+    name, (x, y) = plates[0]
+    if name == "rune of power" and step not in (_COLLECT, _ALL_RUNES, _LAST_RUNE):
+        return None
+    # Keep the chat pane and a covered label out of play. Loại vùng chat và nhãn bị che.
+    if (x < 360 and y >= 216) or any(
+        _words(s) != name and abs(lx - x) < 44 and abs(ly - y) < 9 for s, lx, ly in labels
+    ):
+        return None
+    r, g, b = a[y-5:y+6, x-36:x+37].astype(np.int16).transpose(2, 0, 1)
+    green = (g > 55) & (g > r + 9) & (g > b + 8)
+    if not (.045 < green.mean() < .39 and (g < 40).mean() > .45 and green.any(axis=0).sum() >= 26):
+        return None
+    return name, (x, y)
 
 
 def _near_checkpoint(a: np.ndarray) -> bool:
@@ -199,12 +233,40 @@ class _Chart:
     visits: Counter[Point] = field(default_factory=Counter)
     anchors: Dict[Point, int] = field(default_factory=dict)
     gates: Dict[str, Point] = field(default_factory=dict)
+    # Death tile and entry bearing -> count, remaining verified steps.
+    # Ô tử vong và hướng đi vào -> số lần, số bước còn giữ cảnh báo.
+    hazards: Dict[Tuple[int, int, int], Tuple[int, int]] = field(default_factory=dict)
+
+    def mark(self, cell: Point, bearing: int) -> None:
+        """Merge by local tile and direction. Gộp cảnh báo cùng vị trí và hướng."""
+        key = (*cell, bearing)
+        count, _ = self.hazards.pop(key, (0, 0))
+        self.hazards[key] = (min(3, count + 1), _MARK_STEPS)
+        if len(self.hazards) > _MARK_LIMIT:
+            del self.hazards[next(iter(self.hazards))]
+
+    def risk(self, cell: Point, dest: Point, heading: int) -> int:
+        """Discourage entering the hazard, keep retreats free. Giảm ưu tiên đường vào, giữ đường lui."""
+        danger = 0
+        midpoint = ((cell[0] + dest[0]) / 2, (cell[1] + dest[1]) / 2)
+        for (x, y, bearing), (count, _) in self.hazards.items():
+            distance = math.dist(cell, (x, y))
+            if distance > 4:
+                continue
+            turn = abs(heading - bearing)
+            if distance <= 1 and min(turn, 16 - turn) <= count:
+                danger = max(danger, count)
+            # A step may cross a tile and end beyond it. Không đi xuyên ô chết rồi dừng ở phía bên kia.
+            elif min(math.dist(midpoint, (x, y)), math.dist(dest, (x, y))) < min(distance - .45, 1.5 + .5 * count):
+                danger = max(danger, count)
+        return danger
 
     def public(self) -> Dict[str, Any]:
         """Bound the local file. Giới hạn ô và mốc lưu lại."""
         return dict(zone=self.zone, visits=[[x, y, n] for (x, y), n in self.visits.most_common(2048)],
                     anchors=[[x, y, f"{h:064x}"] for (x, y), h in list(self.anchors.items())[-48:]],
-                    gates={k: list(v) for k, v in self.gates.items()})
+                    gates={k: list(v) for k, v in self.gates.items()},
+                    hazards=[[*key, *value] for key, value in self.hazards.items()])
 
     @classmethod
     def read(cls, obj: Dict[str, Any]) -> _Chart:
@@ -221,6 +283,13 @@ class _Chart:
         for k, (x, y) in obj["gates"].items():
             if k in DESTINATIONS:
                 out.gates[k] = int(x), int(y)
+        # Older charts do not have hazards. Sơ đồ cũ chưa có ô nguy hiểm.
+        for row in obj.get("hazards", [])[-_MARK_LIMIT:]:
+            if not isinstance(row, list) or len(row) != 5 or any(type(n) is not int for n in row):
+                continue
+            x, y, direction, count, ttl = row
+            if max(abs(x), abs(y)) <= 100000 and 0 <= direction < 16 and 1 <= count <= 3 and 1 <= ttl <= _MARK_STEPS:
+                out.hazards[x, y, direction] = count, ttl
         return out
 
 
@@ -233,7 +302,7 @@ class RouteMemory:
         self.persist = persist
         self.priority = priority
         self.charts: List[_Chart] = []
-        self.stats: Counter[str] = Counter()
+        self.stats: Counter[str] = Counter(death_marks=0, danger_detours=0, confirmed_steps=0)
         if persist and self.path.is_file():
             try:
                 if self.path.stat().st_size > 1_500_000:
@@ -260,8 +329,9 @@ class RouteMemory:
 
     def summary(self) -> Dict[str, Any]:
         """No OCR or images in reports. Không đưa ảnh và chữ thô vào báo cáo."""
-        return dict(self.stats, destination=self.destination, zone=self.zone, maps=len(self.charts),
-                    local_search="Red Vale" if self.search_until else None,
+        return dict(self.stats, destination=self.destination,
+                    zone=self.zone, maps=len(self.charts), hazards=sum(len(c.hazards) for c in self.charts),
+                    local_search=self.search_zone, quest_step=self.quest_step,
                     visited=sum(len(c.visits) for c in self.charts),
                     gates=sorted({g for c in self.charts for g in c.gates}))
 
@@ -287,7 +357,38 @@ class RouteMemory:
         self.doors: List[Tuple[str, Point]] = []
         self.last_quest = -math.inf
         self.search_until = 0.
+        self.search_zone: Optional[str] = None
+        self.quest_step: Optional[str] = None
+        self._objective: Optional[Tuple[str, Point, float, int]] = None
+        self._plate: Optional[Tuple[str, Point]] = None
+        self._object_until = 0.
+        self._proposed_step: Optional[Tuple[AgentAction, int, float, bool]] = None
+        self._entry: Optional[Tuple[int, float]] = None
+        self._last_fix = -math.inf
+        self._blocked = 0
         self.dim_marker = False
+
+    def confirmed(self, action: AgentAction, now: float) -> None:
+        """Track only a dispatched route step. Chỉ học hướng từ bước đã gửi qua bộ điều khiển."""
+        proposal, self._proposed_step = self._proposed_step, None
+        if (not proposal or action is not proposal[0] or self.chart is None
+                or not 0 <= now - proposal[2] <= 2 or action.safety_hold
+                or action.action != "aim_and_key" or action.key != "q"):
+            return
+        self._entry = proposal[1], now
+        self.stats["confirmed_steps"] += 1
+        if proposal[3]:
+            self.stats["danger_detours"] += 1
+        self.chart.hazards = {k: (hits, ttl - 1) for k, (hits, ttl) in self.chart.hazards.items() if ttl > 1}
+
+    def _mark_death(self, tel: HudTelemetry, now: float) -> None:
+        """Use the last trusted fix before the banner. Chỉ ghi ô xác định trước màn hình tử vong."""
+        if (not tel.is_dead or not 0 <= tel.hp_pct <= 8 or self.chart is None or not self._entry
+                or self.stable < 2 or not 0 <= now - self._last_fix <= 4
+                or not 0 <= now - self._entry[1] <= 16):
+            return
+        self.chart.mark(_tile(*self.pos), self._entry[0])
+        self.stats["death_marks"] += 1
 
     def _locate(self, a: np.ndarray, now: float) -> None:
         """Motion via phase correlation, reattach only with a unique landmark.
@@ -303,6 +404,7 @@ class RouteMemory:
         if not shift or max(abs(shift[1]), abs(shift[2])) > 55:
             self.stable = 1
             self.pending = self.previous = None
+            self._entry = self._objective = None
             self.last_direction = None
             self.penalties.clear()
             self.recent.clear()
@@ -313,10 +415,17 @@ class RouteMemory:
             # Reuse map data as a hint only, never click from stored coordinates.
             # Chỉ dùng mốc cũ làm gợi ý, không bấm theo tọa độ đã lưu.
             key = _landmark(a)
+            # Reject sparse false matches even when the absolute bit distance is small.
+            # Không ghép hai mốc thưa chỉ vì chúng ít bit khác nhau.
             matches = sorted((bin(h ^ key).count("1"), i, xy)
-                             for i, c in enumerate(self.charts) if not self.zone or self.zone == c.zone
+                             for i, c in enumerate(self.charts) if self.zone == c.zone
                              for xy, h in c.anchors.items())
+            matched = False
             if matches and matches[0][0] <= 22 and (len(matches) == 1 or matches[1][0] > matches[0][0] + 9):
+                _, idx, xy = matches[0]
+                h = self.charts[idx].anchors[xy]
+                matched = bin(h & key).count("1") >= max(8., .6 * bin(h | key).count("1"))
+            if matched:
                 _, idx, self.pos = matches[0]
                 self.chart = self.charts.pop(idx)
                 self.stats["rejoined"] += 1
@@ -328,6 +437,7 @@ class RouteMemory:
         else:
             self.pos = (self.pos[0] + shift[1], self.pos[1] + shift[2])
         c = self.chart
+        self._last_fix = now
         if all(math.dist(xy, self.pos) > 28 for xy in c.anchors):
             c.anchors[self.pos] = _landmark(a)
             if len(c.anchors) > 48:
@@ -357,21 +467,30 @@ class RouteMemory:
     def observe(self, tel: HudTelemetry, frame: Image.Image, labels: Sequence[Label], now: float) -> None:
         """Read fresh evidence once per frame. Đọc mốc và nhiệm vụ một lần mỗi khung."""
         self.frame_id = -1
+        self._proposed_step = None
+        self._plate = None
         self.doors = []
-        if (tel.is_dead or tel.is_loading or tel.captcha_detected
-                or tel.detected_state in (GameState.DEAD, GameState.LOADING, GameState.CAPTCHA_HOLD)):
+        if (tel.is_loading or tel.captcha_detected
+                or tel.detected_state in (GameState.LOADING, GameState.CAPTCHA_HOLD)):
             self.reset()
             return
         zone = _name(tel.zone_name) if tel.zone_confidence >= .8 else None
         if ((self.session and tel.map_session_id and tel.map_session_id != self.session)
-                or (self.zone and zone and zone != self.zone)):
+                or (zone and zone != self.zone and (self.zone or self.chart is not None))):
             self.reset()
         self.session = tel.map_session_id or self.session
         if zone:
             self.zone = zone
-        if (tel.is_modal_open or tel.pause_menu_open or tel.checkpoints_modal_open or tel.tab_overlay_open
-                or frame.size != _SIZE or (tel.screen_width, tel.screen_height) != _SIZE
-                or (tel.frame_age_ms or 0) > 450):
+        obscured = (tel.is_modal_open or tel.pause_menu_open or tel.checkpoints_modal_open or tel.tab_overlay_open
+                    or frame.mode != "RGB" or frame.size != _SIZE or (tel.screen_width, tel.screen_height) != _SIZE
+                    or not 0 <= (tel.frame_age_ms or 0) <= 450)
+        if tel.is_dead or tel.detected_state == GameState.DEAD:
+            if not obscured:
+                self._mark_death(tel, now)
+            self.reset()
+            return
+        if obscured:
+            self._entry = self._objective = None
             self.pending = self.loot = None
             self.signature = None
             return
@@ -379,34 +498,47 @@ class RouteMemory:
         objectives = _tracker(a) if a.shape == (568, 960, 3) else ""
         ordered = sorted(labels, key=lambda item: (item[2], item[1]))
         tracker = " ".join(s for s, x, y in ordered if 708 <= x < 949 and 163 <= y <= 410)
-        if tel.quest_confidence >= .85 and tel.ocr_age_ms is not None and tel.ocr_age_ms < 500:
+        if tel.quest_confidence >= .85 and tel.ocr_age_ms is not None and 0 <= tel.ocr_age_ms < 500:
             tracker = f"{tracker} {tel.quest_step}"
-        goal, search = _quest_plan(f"{tracker} {objectives}", self.priority)
+        goal, step = _quest_plan(f"{tracker} {objectives}", self.priority)
         # Keep local goals through combat and lost markers without authorizing movement.
         # Ghi nhớ mục tiêu cả khi giao tranh hoặc mất dấu, vẫn phải kiểm tra trước khi đi.
-        if search:
+        if step:
+            if step != self.quest_step:
+                self._objective = None
+            self.quest_step = step
+            self.search_zone = "Mud Burrow" if step == _MUD_KILL else "Red Vale"
             self.destination = self.pending = None
             self.last_quest = -math.inf
             self.search_until = now + 5
+        elif now >= self.search_until or goal == self.search_zone:
+            self.search_until = 0.
+            self.search_zone = self.quest_step = self._objective = None
+        elif self.search_zone:
+            goal = None
         self.dim_marker = not _field(a)
         if self.dim_marker and (_VALE_SEARCH not in objectives or not _field(a, allow_dim=True)):
             self.pending = self.loot = None
+            self._objective = None
             self.signature = None
             return
         self.frame_id = tel.frame_index
         self._locate(a, now)
         if tel.detected_state not in _NAV or tel.enemies or tel.hp_delta < -1:
             self.pending = self.loot = None
+            self._objective = None
             self.previous = None
             return
         # Separate tracker language from floating gate labels. Không nhận chữ nhiệm vụ làm cổng.
         offset = _gate_offset(a) if labels else None
         self.doors = _doors(a, labels) if offset is not None else []
-        if goal == "Red Vale" or now >= self.search_until:
-            self.search_until = 0.
-        elif self.search_until:
-            goal = None
-        if goal or tracker or search or now - self.last_quest > 5:
+        if (step and not self.dim_marker and not offset and self.zone in ("", "Red Vale")
+                and (tel.ocr_age_ms is None or 0 <= tel.ocr_age_ms < 500)
+                and tel.localization_status == "OK" and not tel.incoming_threat and tel.hp_delta >= 0):
+            self._plate = _quest_object(a, labels, step)
+        if (labels and not self._plate) or tel.hp_delta < 0 or tel.incoming_threat or self.doors:
+            self._objective = None
+        if goal or tracker or step or now - self.last_quest > 5:
             if goal != self.destination:
                 self.pending = None
             self.destination = goal
@@ -430,6 +562,36 @@ class RouteMemory:
                                button="left" if click else None, key=None if click else "q",
                                hold_ms=90 if click else 110, reason=name, decision_source="poe2_route")
         return self.gate.validate(proposal, tel, frame, Vision.is_playfield_point_walkable, is_poe2=True)
+
+    def _objective_action(self, tel: HudTelemetry, frame: Image.Image, now: float) -> Optional[AgentAction]:
+        """Require two live readings and spare life before triggering a wave.
+        Chỉ chạm trụ khi đọc trùng hai lần và còn đủ máu.
+        """
+        if (not self.chart or not 85 <= tel.hp_pct <= 100 or not 35 <= tel.life_flask_pct <= 100 or tel.hp_delta < 0
+                or tel.incoming_threat or tel.debug_meta.get("bramble_flash") or now < self._object_until):
+            self._objective = None
+            return None
+        old = self._objective
+        if self._plate is None:
+            if old and 0 <= now - old[2] <= 2.5:
+                return _wait("await fresh objective label")
+            self._objective = None
+            return None
+        name, xy = self._plate
+        if math.dist(xy, (480, 267)) > 145:
+            self._objective = None
+            return None
+        if (old and old[0] == name and old[3] < tel.frame_index and .15 <= now - old[2] <= 2.5
+                and math.dist(xy, old[1]) <= 5):
+            action = self._checked(tel, frame, xy, f"quest/{name}", True)
+            if action.action == "move_click":
+                self._objective = None
+                self._object_until = now + 8
+                self.next_step = now + 1
+                self.stats["objective_attempts"] += 1
+            return action
+        self._objective = (name, xy, now, tel.frame_index)
+        return _wait("confirm objective label")
 
     def _interaction(self, tel: HudTelemetry, frame: Image.Image, offset: Optional[Point],
                      now: float) -> Optional[AgentAction]:
@@ -464,6 +626,11 @@ class RouteMemory:
             if now - self.pending[2] <= 5:
                 return _wait("await fresh exit label")
             self.pending = None
+        if offset is None and not names:
+            objective = self._objective_action(tel, frame, now)
+            if objective is not None:
+                self.loot = None
+                return objective
         # Loot needs a stable physical nameplate, separate from a gate or region labels.
         # Chỉ nhặt nhãn đồ đã ổn định, tách khỏi cổng và chữ tên vùng.
         items = [t for t in tel.loot_items if t.label == "magic_ground_label" and t.confidence >= .78
@@ -490,16 +657,23 @@ class RouteMemory:
                 or tel.enemies or tel.hp_delta < -1 or tel.debug_meta.get("active_target_visible")
                 or tel.captcha_detected or tel.tab_overlay_open or tel.pause_menu_open or tel.is_dead
                 or tel.is_loading or tel.checkpoints_modal_open or tel.is_modal_open):
+            self._objective = None
             return _wait("no current route evidence")
         if now < self.gate_until:
             return _wait("verify transition")
         a = np.asarray(frame)
         offset = _gate_offset(a)
+        close_to_danger = any(math.dist(_tile(*self.pos), (x, y)) <= 2 for x, y, _ in self.chart.hazards)
         if self.dim_marker:
             # A search marker can only justify exploration. Cấm bấm cổng hoặc nhặt đồ khi dấu mờ.
             self.pending = self.loot = None
+            self._objective = None
             if not self.search_until or self.destination:
                 return _wait("dim marker without local search")
+        elif close_to_danger:
+            # Never click a plate to bypass the danger check on movement.
+            # Không dùng thao tác bấm nhãn để vượt qua chốt tránh vùng nguy hiểm.
+            self.pending = self.loot = self._objective = self._plate = None
         else:
             interaction = self._interaction(tel, frame, offset, now)
             if interaction is not None:
@@ -511,7 +685,10 @@ class RouteMemory:
         chart = self.chart
         goal = chart.gates.get(self.destination or "")
         heading = Vision.poe2_frontier_heading(a)
-        if goal is not None:
+        if self._plate and tel.hp_pct >= 85 and tel.life_flask_pct >= 35 and now >= self._object_until:
+            _, (ox, oy) = self._plate
+            heading = ox - 480, oy - 267
+        elif goal is not None:
             delta = (goal[0] - self.pos[0], goal[1] - self.pos[1])
             if math.hypot(*delta) > 8:
                 heading = delta
@@ -523,6 +700,8 @@ class RouteMemory:
         # Xếp lối theo địa hình, lịch sử và hướng trước, rồi kiểm tra nền trên ảnh hiện tại.
         tile = a[40:160, 823:955, 1:].mean(2)
         choices = []
+        avoided = False
+        current = _tile(*self.pos)
         for i, (dx, dy) in enumerate(_VECTORS):
             if self.penalties.get(i, 0) > now:
                 continue
@@ -539,9 +718,13 @@ class RouteMemory:
             for name, gate_pos in chart.gates.items():
                 if self.destination != name and math.dist(gate_pos, dest) < 22:
                     score -= 3
-            choices.append((score, i, wall))
-        for _, direction, wall in sorted(choices, reverse=True):
+            choices.append((score, i, wall, cell))
+        for _, direction, wall, target in sorted(choices, reverse=True):
             vx, vy = _VECTORS[direction]
+            # Reject dangerous bearings before approving any movement. Loại hướng nguy hiểm trước khi duyệt.
+            if chart.risk(current, target, direction):
+                avoided = True
+                continue
             point = project_heading_to_playfield(vx, vy, 960, 568, step_fraction_min_dim=min(.23, wall*.011))
             ok, _ = verify_corridor_and_endpoint_walkable(
                 a, 480, 267, *point, point_checker=Vision.is_playfield_point_walkable)
@@ -549,12 +732,18 @@ class RouteMemory:
                 continue
             action = self._checked(tel, frame, point, "explore/verified", False)
             if action.action == "aim_and_key":
+                self._blocked = 0
                 self.stats["steps"] += 1
+                self._proposed_step = action, direction, now, avoided
                 self.previous = self.pos
                 self.last_direction = direction
                 self.next_step = now + .45
             return action
-        return _wait("no clear corridor")
+        # No blind retry when all alternatives are unsafe. Nhường quyền nếu không tìm được nhánh an toàn.
+        self._blocked = self._blocked + 1 if avoided else 0
+        if self._blocked >= 3:
+            return AgentAction("pause_human", reason="no safe route around death site", safety_hold=True)
+        return _wait("no safe alternative to marked route" if avoided else "no clear corridor")
 
 
 def _wait(reason: str) -> AgentAction:

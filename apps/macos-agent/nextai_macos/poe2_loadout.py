@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -27,6 +27,14 @@ class Item:
     cell: Point
     name: str
     score: int
+    stats: Tuple[Tuple[str, int], ...] = ()
+
+    @property
+    def wearable(self) -> bool:
+        """Scoring cannot grant equip rights. Điểm thưởng không mở rộng điều kiện tự trang bị."""
+        return bool(self.slot in SLOTS and (not self.stats or any(
+            key in ("armour", "evasion rating", "energy shield") or key == "recovery" and self.slot == "belt"
+            for key, _ in self.stats)))
 
 
 def _patch(frame: np.ndarray, xy: Point, width: int = 10, height: int = 10) -> np.ndarray:
@@ -104,6 +112,23 @@ def panel_open(frame: Image.Image) -> bool:
             or _match(view, 778, 366, _BINDING))
 
 
+def _defence(line: str, slot: str) -> Optional[Tuple[str, int]]:
+    """Only exact stat lines qualify. Chỉ đọc nguyên dòng chỉ số phòng thủ có giới hạn."""
+    base = re.fullmatch(r"(armour|evasion rating|energy shield)\s*:?\s*(\d{1,4})", line)
+    if base and slot != "belt" and int(base[2]) > 0:
+        return base[1], int(base[2])
+    life = re.fullmatch(r"\+\s*(\d{1,3}) to maximum life", line)
+    if life and 0 < int(life[1]) <= 500:
+        return "life", int(life[1])
+    resist = re.fullmatch(r"\+\s*(\d{1,3})% to (fire|cold|lightning|chaos|all elemental) resistances?", line)
+    if resist and 0 < int(resist[1]) <= 100:
+        return resist[2], int(resist[1])
+    recovery = re.fullmatch(r"(\d{1,3})% increased life recovery from flasks", line)
+    if recovery and 0 < int(recovery[1]) <= 100:
+        return "recovery", int(recovery[1])
+    return None
+
+
 def _tooltip(view: np.ndarray, labels: Labels, cell: Point) -> Optional[Item]:
     """Read only the aligned tooltip. Không lấy chỉ số từ món khác hoặc chat."""
     x, y = cell
@@ -116,6 +141,35 @@ def _tooltip(view: np.ndarray, labels: Labels, cell: Point) -> Optional[Item]:
             if any("to engrave" in t or ("creates a skill gem" in t and t.endswith("to level 2"))
                    for y2, t in near if v < y2 < v+44):
                 return Item("gem", cell, "uncut skill gem", 2)
+    # Rank only comparable stats for the same slot. Chỉ so các món cùng loại.
+    if sum(t in SLOTS and 16 <= y-v <= 108 for v, t in near) > 1:
+        return None
+    # Reject neighbouring columns and penalties. Không trộn thông số của ô bên cạnh hay bỏ qua dòng trừ điểm.
+    near = sorted((v, text) for text, u, v in labels if abs(u-x) < 24 and y-160 < v <= y-13)
+    if any(re.search(r"^[-−]\s*\d|\b(reduced|less)\b", text) for _, text in near):
+        return None
+    for i, (v, slot) in enumerate(near):
+        if not i or slot not in SLOTS or not 16 <= y-v <= 108:
+            continue
+        name_y, name = near[i-1]
+        if name == "equipped" or not 6 <= v-name_y <= 25 or not re.fullmatch(r"[a-z][a-z' -]{2,38}", name):
+            continue
+        if cell not in SLOTS.values() and any(t == "equipped" and 0 < name_y-j < 30 for j, t in near):
+            return None
+        stats: Dict[str, int] = {}
+        for line_y, line in near[i+1:]:
+            if line_y - v > 80 or line in SLOTS or line == "equipped":
+                break
+            stat = _defence(line, slot)
+            if stat:
+                if stat[0] in stats and stats[stat[0]] != stat[1]:
+                    return None
+                stats[stat[0]] = stat[1]
+        if stats:
+            # Heuristic only. Life has weight two, all-elemental covers three elements.
+            # Điểm tham khảo. Máu hệ số hai, kháng toàn nguyên tố tính cho ba loại.
+            score = sum(stats.values()) + stats.get("life", 0) + 2 * stats.get("all elemental", 0)
+            return Item(slot, cell, name, score, tuple(sorted(stats.items())))
     # Match the full stat line when OCR drops the item class. Kiểm tra toàn dòng chỉ số khi OCR thiếu chữ.
     for raw, u, v in labels:
         name = "straw sandals" if raw == "traw sandals" else raw
@@ -123,25 +177,6 @@ def _tooltip(view: np.ndarray, labels: Labels, cell: Point) -> Optional[Item]:
             kind, score, ref = _STATS[name]
             if any(_match(view, u+dx, v+29, ref, .81) for dx in range(-5, 6)):
                 return Item(kind, cell, name, score)
-    # Rank only comparable stats for the same slot. Chỉ so các món cùng loại.
-    for i, (v, slot) in enumerate(near):
-        if not i or slot not in SLOTS or not 16 <= y-v <= 108:
-            continue
-        name_y, name = near[i-1]
-        if not 6 <= v-name_y <= 25 or not re.fullmatch(r"[a-z][a-z' -]{2,38}", name):
-            continue
-        stats: Dict[str, int] = {}
-        for line_y, line in near[i+1:]:
-            if line_y - v > 80:
-                continue
-            hit = re.fullmatch(r"(armour|evasion rating|energy shield)\s*:?\s*(\d{1,4})", line)
-            if hit and slot != "belt":
-                stats[hit[1]] = int(hit[2])
-            belt = re.fullmatch(r"(\d{1,3})% increased life recovery from flasks", line)
-            if belt and slot == "belt":
-                stats["recovery"] = int(belt[1])
-        if sum(stats.values()) > 0:
-            return Item(slot, cell, name, sum(stats.values()))
     return None
 
 
@@ -170,6 +205,8 @@ class Loadout:
         self.cooldown = 0.0
         self.phase = "idle"
         self.last_issue = ""
+        self.gear_advice: Dict[str, Dict[str, Any]] = {}
+        self.skill_advice: Dict[str, Dict[str, Any]] = {}
         self.reset()
 
     @property
@@ -192,7 +229,42 @@ class Loadout:
     def summary(self) -> Dict[str, Any]:
         """Export only fixed values. Không xuất chữ trên màn hình hoặc tên nhân vật."""
         return {"equipped": list(self.equipped), "skill": self.upgrade, "attempted": self.attempted,
+                "gear_advice": dict(self.gear_advice), "skill_advice": dict(self.skill_advice),
                 "confirmed": self.confirmed, "probes": self.probes, "phase": self.phase, "issue": self.last_issue}
+
+    def _compare(self, view: np.ndarray, rows: Labels, item: Item) -> None:
+        """Compare visible same-slot tooltips only. Chỉ so hai bảng cùng loại trên cùng khung hình."""
+        dest = SLOTS[item.slot]
+        vacant = _vacant(_patch(view, dest, 20, 9))
+        worn = None if vacant else _tooltip(view, rows, dest)
+        if worn:
+            aligned = [(t, y) for t, x, y in rows if abs(x-dest[0]) < 24 and 13 <= dest[1]-y < 160]
+            markers = [y for t, y in aligned if t == "equipped"]
+            if (worn.slot != item.slot or not (worn.stats and item.stats and worn.wearable and item.wearable)
+                    or len(markers) != 1 or not any(t == worn.name and 0 < y-markers[0] < 30 for t, y in aligned)):
+                worn = None
+        delta = item.score - worn.score if worn else None
+        suggestion = ("review_upgrade" if delta is not None and delta > 0 else "keep"
+                      if delta is not None else "empty" if vacant else "unknown")
+        self.gear_advice[item.slot] = dict(candidate_score=item.score, candidate_stats=dict(item.stats),
+                                           equipped_score=worn.score if worn else None,
+                                           equipped_stats=dict(worn.stats) if worn else None,
+                                           delta=delta, suggestion=suggestion)
+
+    def _read_skills(self, rows: Labels) -> None:
+        """Never spend gems on advice. Chỉ gợi ý khi đọc đúng tên và cấp trên cùng một dòng."""
+        for skill in SKILLS:
+            positions = [y for t, x, y in rows if t == skill.lower() and 38 < x < 155 and 95 < y < 450]
+            if positions:
+                self.skill_advice.pop(skill, None)
+            if len(positions) != 1:
+                continue
+            levels = {int(hit[1]) for t, x, y in rows if 155 < x < 225 and abs(positions[0] - y) < 7
+                      and (hit := re.fullmatch(r"level\s*:?\s*([1-9]|1\d|20)", t))}
+            if len(levels) == 1:
+                level = levels.pop()
+                self.skill_advice[skill] = dict(level=level, target=2 if level == 1 else None,
+                                                suggestion="review_level_2_gem" if level == 1 else "no_level_2_upgrade")
 
     def _act(self, action: str, point: Optional[Point] = None, key: Optional[str] = None,
              button: str = "left") -> AgentAction:
@@ -258,9 +330,14 @@ class Loadout:
         self.attempted = True
         return self._act("move_click", (x, 100))
 
-    def decide(self, tel: HudTelemetry, frame: Image.Image, labels: Labels, now: float) -> Optional[AgentAction]:
+    def decide(self, tel: HudTelemetry, frame: Image.Image, labels: Labels, now: float,
+               *, read_only: bool = False) -> Optional[AgentAction]:
         """One observed step at a time. Mỗi thao tác cần khung hình mới và trạng thái an toàn."""
-        if not self.active and (now < self.cooldown or not (self.equip or self.upgrade and not self.attempted)):
+        # A survey may observe tooltips even with opt-in upgrades. Khi kiểm túi chỉ đọc, kể cả đã cho nâng đồ.
+        if read_only and self.active:
+            return None
+        idle = read_only or (not self.active and (now < self.cooldown or not (self.equip or self.upgrade and not self.attempted)))
+        if idle and not (labels and (read_only or tel.is_modal_open)):
             return None
         if (tel.is_loading or tel.is_dead or tel.captcha_detected or tel.pause_menu_open
                 or tel.checkpoints_modal_open or tel.tab_overlay_open or tel.enemies
@@ -277,12 +354,27 @@ class Loadout:
         rows = [(" ".join(s.lower().split()), round(x/self.scale), round(y/self.scale)) for s, x, y in labels]
         view = np.asarray(frame.convert("RGB").resize((960, 568)))
         # Exclude trade, stash and purchase screens. Không thao tác trong kho, giao dịch và cửa hàng.
-        if ((self.phase != "verify_skill" and _gold(_patch(view, (168, 65), 45, 6))) or any(t in {"trade", "buy", "sell", "purchase",
-                "shop", "confirm", "destroy", "stash tabs", "discard"} for t, _, _ in rows)):
+        if any(t in {"trade", "buy", "sell", "purchase", "shop", "confirm", "destroy", "stash tabs", "discard"}
+               for t, _, _ in rows):
+            return self._abort("other_panel") if self.active else None
+        skills = _gold(_patch(view, (168, 65), 45, 6))
+        if skills and (_match(view, 168, 63, _SKILLS) or any(
+                t == "skills" and 110 < x < 220 and 49 <= y <= 77 for t, x, y in rows)):
+            self._read_skills(rows)
+        if skills and self.phase != "verify_skill":
             return self._abort("other_panel") if self.active else None
         inventory = (_gold(_patch(view, (790, 64), 43, 6))
                      and (_match(view, 793, 63, _INVENTORY) or any(
                          t == "inventory" and 748 <= x <= 839 and 49 <= y <= 77 for t, x, y in rows)))
+        if idle:
+            # Passive inspection cannot issue input. Không phát lệnh khi chỉ đọc bảng của người chơi.
+            if inventory:
+                cells = [xy for xy in _cells(view) if _highlight(_patch(view, xy))]
+                if len(cells) == 1:
+                    candidate = _tooltip(view, rows, cells[0])
+                    if candidate and candidate.slot in SLOTS:
+                        self._compare(view, rows, candidate)
+            return None
         if self.phase in ("choose", "upgrade"):
             return self._skill(view, rows, now)
         if self.phase == "verify_skill":
@@ -291,6 +383,7 @@ class Loadout:
                    and any(re.fullmatch(r"level\s*:?\s*2", v) and 155 < u < 225 and abs(j-y) < 7
                            for v, u, j in rows) for t, x, y in rows):
                 self.confirmed = True
+                self._read_skills(rows)
                 self.cooldown = now + 120
                 self.reset()
                 return self._act("wait")
@@ -306,8 +399,9 @@ class Loadout:
             return None
         if self.phase in ("idle", "open"):
             self.empty = {name for name, xy in SLOTS.items() if _vacant(_patch(view, xy, 20, 9))}
-            if self.equip and self.empty or self.upgrade and not self.attempted:
+            if self.equip or self.upgrade and not self.attempted:
                 self.pending = list(reversed(_cells(view)))
+                self.gear_advice.clear()
             return self._next(now)
         if self.phase == "inspect":
             found = _tooltip(view, rows, self.source)
@@ -316,9 +410,11 @@ class Loadout:
                 self.best["gem"] = found
                 if not self.equip:
                     self.pending.clear()
-            elif found and self.equip and found.slot in self.empty and _highlight(_patch(view, self.source)):
+            elif found and self.equip and found.slot in SLOTS and _highlight(_patch(view, self.source)):
+                if found.score > self.gear_advice.get(found.slot, {}).get("candidate_score", 0):
+                    self._compare(view, rows, found)
                 previous = self.best.get(found.slot)
-                if not previous or previous.score < found.score:
+                if found.wearable and found.slot in self.empty and (not previous or previous.score < found.score):
                     self.best[found.slot] = found
             return self._next(now)
 
@@ -354,7 +450,8 @@ class Loadout:
             self.phase, self.since = "verify_item", now
             return self._act("move_click", dest)
         if (not _vacant(_patch(view, dest, 20, 9))
-                and _tooltip(view, rows, dest) == Item(item.slot, dest, item.name, item.score)):
+                and _tooltip(view, rows, dest) == replace(item, cell=dest)):
             self.equipped.append(item.slot)
+            self.gear_advice.pop(item.slot, None)
             return self._next(now)
         return self._act("wait")

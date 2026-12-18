@@ -9,7 +9,7 @@ import json
 import time
 from collections import Counter, deque
 from pathlib import Path
-from typing import Any, Deque, Dict, List, Optional, Union
+from typing import Any, Callable, Deque, Dict, List, Optional, Union
 
 from PIL import Image
 
@@ -43,6 +43,10 @@ from .macos_permissions import check_macos_permissions
 from .poe2_session import Campaign, CampaignOptions
 from .poe2_recovery import ClientRestart
 from .poe2_sync import ExperienceSync
+
+
+_FRESH_INPUT = {"poe2_route", "poe2_well", "poe2_survey"}
+_EXACT_POINT = _FRESH_INPUT | {"poe2_recovery", "poe2_loadout"}
 
 
 class MacOSGameAgentRunner:
@@ -86,6 +90,7 @@ class MacOSGameAgentRunner:
             allow_any_window=allow_any_window or self.dry_run,
             require_both=(profile.genre == "WEB_NEWS_READER" or bool(self.campaign_options)),
             window_inspector=window_inspector,
+            exclusive_game=bool(self.campaign_options and not self.dry_run),
         )
         self.takeover = MacOSHumanTakeoverMonitor(
             backend=self.quartz_backend,
@@ -122,6 +127,8 @@ class MacOSGameAgentRunner:
 
         self.control_mode = ControlMode.DRY_RUN_REPLAY if self.dry_run else ControlMode.HUMAN_CONTROL
         self._stop_requested = False
+        self._dispatch_issue = ""
+        self._capture_pid: Optional[int] = None
         self.ui: Optional[ActionsTelemetryWindow] = None
         if show_ui:
             self.ui = ActionsTelemetryWindow(
@@ -132,7 +139,7 @@ class MacOSGameAgentRunner:
 
     def toggle_control_mode(self) -> None:
         """Toggle between AI_CONTROLLING and HUMAN_CONTROL safely (F8 / UI button)."""
-        if self.dry_run:
+        if self.dry_run or self._stop_requested or self.control_mode == ControlMode.STOPPED:
             return
         if self.control_mode == ControlMode.AI_CONTROLLING:
             self.controller.release_all()
@@ -150,26 +157,125 @@ class MacOSGameAgentRunner:
         self.controller.release_all()
         self.control_mode = ControlMode.STOPPED
 
-    def _campaign_input_ok(self, rect: tuple[int, int, int, int], frame_time: float) -> bool:
-        """Recheck after slow OCR. Hủy lệnh khi đổi cửa sổ, mất tiêu điểm hoặc người chơi tiếp quản."""
-        focused, info = self.focus_guard.is_target_foreground()
+    def _campaign_input_ok(self, rect: tuple[int, int, int, int], frame_time: Optional[float],
+                           source: str = "", *, step: bool = False) -> bool:
+        """Check input ownership and the original frame clock. Giữ hạn ảnh gốc qua cả đọc chữ và rê chuột."""
+        # Full foreground lookup before aiming and before the trigger. Poll HID on each intermediate step.
+        # Kiểm tra cửa sổ trước khi nhắm và trước khi bấm. Kiểm tra phím dừng cả khi chuột đang di chuyển.
+        self._dispatch_issue = ""
+        if not step:
+            focused, info = self.focus_guard.is_target_foreground()
+            if info.get("skydive"):
+                self._dispatch_issue = "skydive_owns_input"
+            elif (not focused or info.get("rect") != rect
+                  or (self._capture_pid is not None and info.get("pid") != self._capture_pid)):
+                self._dispatch_issue = "window_changed"
         events = self.takeover.poll_events(dry_run=False)
-        if events["emergency_triggered"]:
+        if events["emergency_triggered"] or self._stop_requested or self.control_mode == ControlMode.STOPPED:
+            self._dispatch_issue = "emergency_stop"
             self.request_stop()
             return False
-        if (not focused or info.get("rect") != rect or events["human_moved_mouse"] or events["toggle_triggered"]
-                or self.control_mode != ControlMode.AI_CONTROLLING or self._stop_requested):
+        if (self._dispatch_issue or events["human_moved_mouse"] or events["toggle_triggered"]
+                or self.control_mode != ControlMode.AI_CONTROLLING or self.brain.safety_gate.is_paused_review):
+            self._dispatch_issue = self._dispatch_issue or "control_interrupted"
             self.controller.release_all()
             self.takeover.reset_ai_cursor()
             self.control_mode = ControlMode.HUMAN_CONTROL
             return False
-        return self.mission_guard.can_continue() and time.monotonic() - frame_time <= 2.0
+        if not self.mission_guard.can_continue():
+            self._dispatch_issue = "mission_limit"
+            return False
+        limit = .450 if source in _FRESH_INPUT else 2.
+        if frame_time is not None and not frame_time <= time.monotonic() <= frame_time + limit:
+            self._dispatch_issue = "expired_frame"
+            return False
+        return True
 
-    def execute_action(self, action: AgentAction) -> None:
-        """Translate a high-level AgentAction into humanized Quartz CGEvent mouse/keyboard commands."""
+    def _posted(self, action: AgentAction, before: int, index: int) -> bool:
+        """Require the complete event sequence. Chỉ ghi nhận đúng lệnh đã gửi đủ cả nhấn và nhả."""
+        sent = self.controller.os_events_sent - before
+        events = self.controller.recorded_events[index:]
+        if self.dry_run or action.safety_hold or not events or any(e.get("posted") is not True for e in events):
+            return False
+        kinds = [item.get("kind") for item in events]
+        kind = action.action
+        pointing = action.x is not None and action.y is not None
+        clicks = kind in ("move_click", "hold_move", "hold_attack")
+        aimed = clicks or kind in ("hover", "aim_and_key") or (pointing and (
+            kind == "scroll" or kind == "key_combo" and action.state == GameState.COMBAT.value))
+        if aimed:
+            move = events[0]
+            steps = move.get("steps")
+            if not pointing or kinds[0] != "move_smooth" or not isinstance(steps, int) or steps <= 0:
+                return False
+            if action.decision_source in _EXACT_POINT and move.get("to") != (action.x, action.y):
+                return False
+            sent -= steps
+            kinds = kinds[1:]
+            events = events[1:]
+        if kind == "hover":
+            return not kinds and sent == 0
+        if clicks:
+            if kinds[:2] != ["mouse_button", "mouse_button"] or any(
+                    event.get("button") != (action.button or "left").lower() or event.get("down") is not down
+                    or event.get("pos") != move.get("to") for event, down in zip(events, (True, False))):
+                return False
+            sent -= 2
+            kinds = kinds[2:]
+            if not action.key:
+                return not kinds and sent == 0
+        if clicks or kind in ("key_tap", "aim_and_key"):
+            return (kinds == ["key_press"] and sent == 2 and bool(action.key)
+                    and events[-1].get("key") == (action.key or "").strip().lower())
+        if kind == "key_combo" and action.combo_keys:
+            return (kinds == ["key_combo"] and sent == 2*len(action.combo_keys)
+                    and events[0].get("keys") == [key.strip().lower() for key in action.combo_keys])
+        return (kind == "scroll" and kinds == ["scroll_wheel"] and sent > 0
+                and events[0].get("steps") == sent and events[0].get("clicks") == action.scroll_delta)
+
+    def _dispatch_campaign(self, campaign: Campaign, action: AgentAction, rect: tuple[int, int, int, int],
+                           captured_at: float) -> AgentAction:
+        """Record real dispatch only. Hủy đề xuất chưa gửi, không tính lệnh chờ hoặc bị chặn."""
+        self._dispatch_issue = ""
+        if self.brain.safety_gate.is_paused_review and not action.safety_hold and action.action != "pause_human":
+            action = AgentAction("pause_human", safety_hold=True, reason="paused_review")
+        if action.safety_hold or action.action in ("pause_human", "wait"):
+            self.execute_action(action)
+            if action.safety_hold or action.action == "pause_human":
+                campaign.interrupt()
+            return action
+
+        def check(step: bool = False) -> bool:
+            """Recheck against the same capture. So lại với đúng thời điểm chụp ban đầu."""
+            return self._campaign_input_ok(rect, captured_at, action.decision_source, step=step)
+
+        before = self.controller.os_events_sent
+        index = len(self.controller.recorded_events)
+        self.execute_action(action, guard=check, step_guard=lambda: check(True))
+        if not self._dispatch_issue and self._posted(action, before, index):
+            # A release may follow the deadline. Never suppress it or extend the deadline for another press.
+            # Luôn nhả phím dù đã hết hạn, không gia hạn cho lần bấm mới.
+            completed = time.monotonic()
+            if self._campaign_input_ok(rect, None, step=action.decision_source not in _FRESH_INPUT):
+                campaign.confirmed(action, completed)
+                return action
+        if self._dispatch_issue == "expired_frame" and all(
+                event["kind"] == "move_smooth" for event in self.controller.recorded_events[index:]):
+            campaign.expired(action)
+            return AgentAction("wait", hold_ms=0, reason="expired_frame")
+        campaign.interrupt()
+        pause = AgentAction("pause_human", safety_hold=True, reason=self._dispatch_issue or "incomplete_dispatch")
+        self.execute_action(pause)
+        return pause
+
+    def execute_action(self, action: AgentAction, guard: Optional[Callable[[], bool]] = None,
+                       step_guard: Optional[Callable[[], bool]] = None) -> None:
+        """Translate guarded actions into Quartz events. Kiểm tra quyền trước mỗi thao tác."""
         if action.safety_hold or action.action == "pause_human":
             self.controller.release_all()
-            self.control_mode = ControlMode.HUMAN_CONTROL
+            self.takeover.reset_ai_cursor()
+            if self.control_mode != ControlMode.STOPPED:
+                self.control_mode = ControlMode.HUMAN_CONTROL
             return
 
         if action.action == "wait":
@@ -177,42 +283,44 @@ class MacOSGameAgentRunner:
                 time.sleep(min(0.5, action.hold_ms / 1000.0))
             return
 
-        # Calibrated buttons and inventory slots need exact points. Không làm lệch tâm ô trang bị.
-        if (action.decision_source in {"poe2_loadout", "poe2_recovery", "poe2_route"}
-                and action.action in ("hover", "move_click") and action.x is not None and action.y is not None):
-            if action.action == "hover":
-                self.controller.move_smooth(action.x, action.y, jitter_px=0.)
-            else:
-                self.controller.click_at(action.x, action.y, button=action.button or "left",
-                                         hold_ms=action.hold_ms, jitter_px=0.)
+        if guard and not guard():
+            return
+        exact = action.decision_source in _EXACT_POINT
+        if action.x is not None and action.y is not None:
+            if exact and not (0 <= action.x < self.controller.viewport_size[0]
+                              and 0 <= action.y < self.controller.viewport_size[1]):
+                return
+            if action.action == "hover" and exact:
+                self.controller.move_smooth(action.x, action.y, jitter_px=0., step_guard=step_guard)
+                return
+            if action.action in ("move_click", "hold_move", "hold_attack"):
+                if exact and action.key:
+                    return
+                clicked = self.controller.click_at(action.x, action.y, button=action.button or "left",
+                                                   hold_ms=action.hold_ms, jitter_px=0. if exact else 4.5,
+                                                   guard=guard, step_guard=step_guard)
+                if clicked and action.key and not exact and (guard is None or guard()):
+                    self.controller.key_press(action.key, hold_ms=60)
+                return
+            if action.action in ("aim_and_key", "scroll") or (
+                    action.action == "key_combo" and action.state == GameState.COMBAT.value):
+                before = self.controller.os_events_sent
+                jitter = {"aim_and_key": 4., "key_combo": 5., "scroll": 12.}[action.action]
+                path = self.controller.move_smooth(action.x, action.y, jitter_px=0. if exact else jitter,
+                                                   step_guard=step_guard)
+                if not path or (not self.dry_run and self.controller.os_events_sent - before != len(path)):
+                    return
+                if guard and not guard():
+                    return
+        elif action.action == "aim_and_key":
             return
 
-        if action.action == "key_tap" and action.key:
+        if action.action in ("key_tap", "aim_and_key") and action.key:
             self.controller.key_press(action.key, hold_ms=action.hold_ms)
-            return
-
-        if action.action == "key_combo" and action.combo_keys:
-            if action.state == GameState.COMBAT.value and action.x is not None and action.y is not None:
-                self.controller.move_smooth(action.x, action.y, jitter_px=5.0)
-            self.controller.key_combo(action.combo_keys, hold_ms=action.hold_ms)
-            return
-
-        if action.action == "scroll" and action.scroll_delta != 0:
-            if action.x is not None and action.y is not None:
-                self.controller.move_smooth(action.x, action.y, jitter_px=12.0)
-            self.controller.scroll_wheel(action.scroll_delta)
-            return
-
-        if action.action == "aim_and_key" and action.x is not None and action.y is not None and action.key:
-            self.controller.move_smooth(action.x, action.y, jitter_px=4.0)
-            self.controller.key_press(action.key, hold_ms=action.hold_ms)
-            return
-
-        if action.action in ("move_click", "hold_move", "hold_attack") and action.x is not None and action.y is not None:
-            btn = action.button or "left"
-            self.controller.click_at(action.x, action.y, button=btn, hold_ms=action.hold_ms, jitter_px=4.5)
-            if action.key:
-                self.controller.key_press(action.key, hold_ms=60)
+        elif action.action == "key_combo" and action.combo_keys:
+            self.controller.key_combo(action.combo_keys, hold_ms=action.hold_ms, step_guard=step_guard)
+        elif action.action == "scroll" and action.scroll_delta != 0:
+            self.controller.scroll_wheel(action.scroll_delta, step_guard=step_guard)
 
     def run_replay(
         self,
@@ -269,8 +377,8 @@ class MacOSGameAgentRunner:
                 action = (campaign.decide(self.brain, tel, img, moment) if campaign
                           else self.brain.decide(tel, frame=img, now_s=moment))
                 self.execute_action(action)
-                if campaign:
-                    campaign.confirmed(action, moment)
+                if campaign and action.action not in ("pause_human", "wait") and not action.safety_hold:
+                    campaign.confirmed(action, moment, simulated=True)
                 if self.recorder is not None:
                     self.recorder.record(tel, action)
                 self.mission_guard.record_success()
@@ -429,6 +537,8 @@ class MacOSGameAgentRunner:
 
                 hk = self.takeover.poll_events(dry_run=self.dry_run)
                 if hk["emergency_triggered"]:
+                    if campaign:
+                        safety_pause = "emergency_stop"
                     self.request_stop()
                     break
                 if hk["toggle_triggered"]:
@@ -440,6 +550,13 @@ class MacOSGameAgentRunner:
 
                 focused, win_info = self.focus_guard.is_target_foreground()
                 last_fg_title = str(win_info.get("title") or "")
+                if campaign and win_info.get("skydive"):
+                    self.controller.release_all()
+                    self.takeover.reset_ai_cursor()
+                    self.control_mode = ControlMode.HUMAN_CONTROL
+                    safety_pause = "skydive_owns_input"
+                if campaign:
+                    campaign.refresh(tick_start)
                 if not focused and self.control_mode == ControlMode.AI_CONTROLLING:
                     unfocused_cycles += 1
                 if campaign:
@@ -475,41 +592,44 @@ class MacOSGameAgentRunner:
 
                 if focused and self.control_mode == ControlMode.AI_CONTROLLING:
                     try:
+                        owner = win_info.get("pid")
+                        self._capture_pid = owner if isinstance(owner, int) else None
                         captured_at = time.monotonic()
                         captured_img = capture.grab(rect)
                         last_capture = time.monotonic()
-                        tel = self.perception.analyze(captured_img, frame_index=cycles)
+                        tel = self.perception.analyze(captured_img, frame_index=cycles, captured_monotonic_s=captured_at)
                         hp_pct, res_pct = tel.hp_pct, tel.resource_pct
-                        enemies_n, loot_n = len(tel.enemies), len(tel.loot_items)
-                        heading, gstate, p_ms = tel.minimap_heading, tel.detected_state, tel.perception_ms
-
                         if campaign:
                             last_action = campaign.decide(self.brain, tel, captured_img, last_capture)
-                            safety_pause = (last_action.reason if last_action.safety_hold or
-                                            last_action.action == "pause_human" else None)
-                            if (last_action.action not in ("pause_human", "wait") and not last_action.safety_hold
-                                    and not self._campaign_input_ok(rect, captured_at)):
+                            if ((tel.captcha_detected or tel.detected_state in (GameState.CAPTCHA_HOLD, GameState.PAUSE_REVIEW))
+                                    and not last_action.safety_hold and last_action.action != "pause_human"):
+                                last_action = AgentAction("pause_human", safety_hold=True, reason="verification_required")
+                            elif ((tel.pause_menu_open or tel.checkpoints_modal_open or tel.tab_overlay_open)
+                                  and not last_action.safety_hold and last_action.action not in ("wait", "pause_human")):
                                 campaign.interrupt()
-                                last_action = AgentAction("wait", reason="expired or interrupted", hold_ms=0)
-                            if self.control_mode == ControlMode.STOPPED:
-                                break
+                                last_action = AgentAction("wait", reason="overlay", hold_ms=0)
+                            elif (last_action.decision_source in _FRESH_INPUT and not 0 <= (tel.frame_age_ms or 0) <= 450
+                                  and not last_action.safety_hold and last_action.action not in ("wait", "pause_human")):
+                                campaign.expired(last_action)
+                                last_action = AgentAction("wait", reason="expired_frame", hold_ms=0)
+                            last_action = self._dispatch_campaign(campaign, last_action, rect, captured_at)
+                            safety_pause = ((last_action.reason or "safety_hold") if last_action.safety_hold or
+                                            last_action.action == "pause_human" else None)
                         else:
                             last_action = self.brain.decide(tel, frame=captured_img)
-                        events_before = self.controller.os_events_sent
-                        self.execute_action(last_action)
+                            self.execute_action(last_action)
+                        # A verified town can remove false combat signals. Ghi trạng thái sau khi xác minh trại.
+                        enemies_n, loot_n = len(tel.enemies), len(tel.loot_items)
+                        heading, gstate, p_ms = tel.minimap_heading, tel.detected_state, tel.perception_ms
                         if campaign:
-                            if self.controller.os_events_sent > events_before:
-                                campaign.confirmed(last_action, time.monotonic())
-                            elif last_action.action not in ("wait", "pause_human") and not last_action.safety_hold:
-                                # Discard unexecuted proposals. Không học từ lệnh không gửi được.
-                                campaign.interrupt()
                             observations.append((gstate.value, float(hp_pct), bool(tel.is_stuck),
                                                  bool(tel.is_loading), bool(tel.is_dead), bool(tel.is_modal_open)))
                             if len(self.controller.recorded_events) > 1024:
                                 self.controller.recorded_events.clear()
                         if self.recorder is not None:
                             self.recorder.record(tel, last_action)
-                        self.mission_guard.record_success()
+                        if not campaign or (last_action.action not in ("wait", "pause_human") and not last_action.safety_hold):
+                            self.mission_guard.record_success()
                         action_log.append({
                             "cycle": cycles,
                             "window_title": "" if campaign else last_fg_title[:90],
@@ -527,6 +647,9 @@ class MacOSGameAgentRunner:
                         if campaign:
                             self.controller.release_all()
                             campaign.interrupt()
+                            if self.control_mode != ControlMode.STOPPED:
+                                self.control_mode = ControlMode.HUMAN_CONTROL
+                            safety_pause = "campaign_error"
                         self.mission_guard.record_error(type(exc).__name__ if campaign else str(exc))
 
                 c_state: Dict[str, Any] = self.controller.get_telemetry_state()
@@ -602,7 +725,7 @@ class MacOSGameAgentRunner:
             "ok": (not safety_pause and not restart_failed and memory_error is None and not (sync_report and sync_report["status"] == "blocked")
                    and not (campaign and (self.mission_guard.total_errors or not observations
                             or inactive_tail >= 60 or campaign.recovery.pending or campaign.recovery.reason
-                            or campaign.fights.error or (live_campaign or {}).get("map_error")))),
+                            or campaign.fights.error or campaign.dashboard_error or (live_campaign or {}).get("map_error")))),
             "campaign": live_campaign,
             "sync": sync_report,
             "inactive_tail_s": round(inactive_tail, 2) if campaign else None,

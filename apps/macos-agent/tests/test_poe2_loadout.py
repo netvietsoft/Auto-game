@@ -172,3 +172,83 @@ class LoadoutTests(unittest.TestCase):
         self.bot = Loadout(True)
         self.frame(self.inv)
         self.assertTrue(self.frame(self.gem).safety_hold)
+
+    def test_passive_comparison_requires_same_slot_and_marker(self):
+        """Only compare verified worn gear. Chỉ đối chiếu món đang đeo có nhãn rõ."""
+        self.bot = Loadout()
+        self.cell(728)
+        self.a[214:238, 704:750] = 85
+        new = self.inv + [("Private Example", 728, 234), ("Gloves", 728, 250), ("Armour: 12", 728, 262),
+                          ("+9 to maximum Life", 728, 276), ("+10% to Cold Resistance", 728, 289),
+                          ("+3% to all Elemental Resistances", 728, 304)]
+        old = [("Equipped", 728, 139), ("Worn Example", 728, 151), ("Gloves", 728, 166), ("Armour: 24", 728, 180)]
+        self.assertIsNone(self.frame(new + old))
+        report = self.bot.summary()
+        self.assertEqual(report["gear_advice"]["gloves"], {
+            "candidate_score": 49,
+            "candidate_stats": {"armour": 12, "life": 9, "cold": 10, "all elemental": 3},
+            "equipped_score": 24, "equipped_stats": {"armour": 24}, "delta": 25, "suggestion": "review_upgrade"})
+        self.assertNotIn("example", str(report).lower())
+        self.assertIsNone(self.frame(new + old[1:]))
+        self.assertIsNone(self.bot.summary()["gear_advice"]["gloves"]["delta"])
+        self.assertIsNone(self.frame(new + old[1:] + [("Equipped", 728, 198)]))
+        self.assertIsNone(self.bot.summary()["gear_advice"]["gloves"]["delta"])
+        self.assertIsNone(self.frame(new + old[:2] + [("Belt", 728, 166), ("4% increased Life Recovery from Flasks", 728, 181)]))
+        self.assertIsNone(self.bot.summary()["gear_advice"]["gloves"]["equipped_score"])
+        self.assertEqual(self.bot.probes, 0)
+        self.assertFalse(self.bot.active)
+
+    def test_recovery_score_and_suspicious_lines_do_not_authorize_actions(self):
+        """Conservative stat parsing. Đọc chỉ số rõ ràng, không mở rộng quyền tự trang bị."""
+        self.cell(649)
+        belt = self.inv + [("Simple Belt", 649, 259), ("Belt", 649, 274),
+                           ("15% increased Life Recovery from Flasks", 649, 299),
+                           ("+8% to Chaos Resistance", 649, 314)]
+        self.bot = Loadout()
+        self.assertIsNone(self.frame(belt))
+        self.assertEqual(self.bot.summary()["gear_advice"]["belt"]["candidate_score"], 23)
+        self.bot = Loadout(equip=True)
+        self.frame(self.inv)
+        self.assertTrue(self.frame(belt[:3] + [("+45 to Maximum Life", 649, 299)]).safety_hold)
+        self.assertFalse(self.bot.equipped)
+        self.bot = Loadout()
+        self.assertIsNone(self.frame(belt + [("34% increased Life Recovery from Flasks", 649, 317)]))
+        self.assertEqual(self.bot.summary()["gear_advice"], {})
+        self.assertIsNone(self.frame(belt + [("Sell", 350, 79)]))
+        self.assertEqual(self.bot.summary()["gear_advice"], {})
+        self.assertIsNone(self.frame(belt + [("-25% to Fire Resistance", 649, 320)]))
+        self.assertIsNone(self.frame(belt[:3] + [("+85 to maximum Life", 675, 302)]))
+        self.assertEqual(self.bot.summary()["gear_advice"], {})
+
+    def test_skill_advice_is_read_only_even_for_level_one(self):
+        """Require a skills header and aligned level. Đòi đúng tiêu đề và dòng cấp, không tự tiêu ngọc."""
+        self.bot = Loadout()
+        self.a[:] = 13
+        rows = [("Skills", 168, 65), ("Earthquake", 105, 226), ("Level 1", 202, 223),
+                ("Rolling Slam", 123, 312), ("Level 2", 200, 312)]
+        self.assertIsNone(self.frame(rows))
+        self.assertEqual(self.bot.summary()["skill_advice"], {})
+        self.a[56:74, 119:217] = (220, 190, 98)
+        self.assertIsNone(self.frame(rows + [("Level 5", 181, 225)]))
+        self.assertNotIn("Earthquake", self.bot.summary()["skill_advice"])
+        self.assertIsNone(self.frame(rows))
+        summary = self.bot.summary()
+        self.assertEqual(summary["skill_advice"]["Earthquake"]["target"], 2)
+        self.assertIsNone(summary["skill_advice"]["Rolling Slam"]["target"])
+        self.assertIsNone(summary["skill"])
+        self.assertFalse(summary["attempted"])
+        self.assertFalse(summary["confirmed"])
+        self.assertFalse(self.bot.active)
+        self.assertIsNone(self.frame(rows + [("Level 3", 209, 225)]))
+        self.assertNotIn("Earthquake", self.bot.summary()["skill_advice"])
+
+    def test_passive_scoring_does_not_override_no_swap(self):
+        """Keep the worn slot intact. Không thao tác thay đồ đang đeo dù điểm cao."""
+        self.cell(728)
+        self.a[217:236, 701:750] = 75
+        labels = self.inv + [("Fancy Mitts", 728, 259), ("Gloves", 728, 272), ("Armour: 29", 728, 290),
+                             ("+39 to maximum Life", 728, 313)]
+        self.assertEqual(self.frame(self.inv).action, "hover")
+        self.assertTrue(self.frame(labels).safety_hold)
+        self.assertFalse(self.bot.equipped)
+        self.assertEqual(self.bot.summary()["gear_advice"]["gloves"]["candidate_score"], 107)

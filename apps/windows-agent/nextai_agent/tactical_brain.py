@@ -653,13 +653,27 @@ class HybridTacticalBrain:
             dx, dy = w / 2 - x, h * .48 - y
             distance = math.hypot(dx, dy)
             if distance >= 5:
+                # Try a diagonal retreat after measured losses on straight rolls.
+                # Chỉ thử lăn chéo khi lăn lùi nhiều lần vẫn mất máu và đường né không có mục tiêu.
+                lateral = bool(tactics.get("lateral") is True and not critical_roll and burst and bodies
+                               and not fire and (tel.frame_age_ms or 0) <= 450)
+                if lateral:
+                    side = 1 if dx >= 0 else -1
+                    lx, ly = .6 * dx - side * .8 * dy, .6 * dy + side * .8 * dx
+                    dest = (w * .5 + .15 * w * lx / distance, h * .48 + .17 * h * ly / distance)
+                    lateral = all(math.hypot(t.x - dest[0], t.y - dest[1]) > .1 * w for t in bodies)
+                    if lateral:
+                        dx, dy = lx, ly
                 self._last_evade_ts = now
                 self._warrior_busy_until = now + .48
                 reason = "Evade repeated burst" if burst else "Roll away from fire and observed attacker"
+                if lateral:
+                    reason = "Lateral escape after repeated burst"
                 return AgentAction(action="aim_and_key", state=state, key="space", hold_ms=55,
                                    x=round(w * .5 + .15 * w * dx / distance),
                                    y=round(h * .48 + .17 * h * dy / distance),
                                    reason="Critical HP: roll away from attacker" if critical_roll else reason,
+                                   decision_source="poe2_lateral" if lateral else "tier1_reflex",
                                    confidence=.83)
         if critical_roll:
             return AgentAction(action="wait", state=state, reason="No clear escape direction")
@@ -685,6 +699,11 @@ class HybridTacticalBrain:
         preferred = tactics.get("prefer")
         if preferred in priorities and len(pack) < 2:
             priorities = [preferred] + [key for key in priorities if key != preferred]
+        # Keep the fallback available when no other skill is legal.
+        # Vẫn cho dùng chiêu cũ khi không có lựa chọn phù hợp khác.
+        defer = tactics.get("defer")
+        if defer in priorities and len(pack) < 2 and defer != preferred:
+            priorities = [key for key in priorities if key != defer] + [defer]
         if tactics.get("cautious_slam") is True and (tel.hp_pct < 85 or tel.hp_delta < -1):
             priorities = [key for key in priorities if key != "w"]
         # Recorded timings for the Oak Greathammer. Nhịp chậm hơn khi đổi chùy hai tay.

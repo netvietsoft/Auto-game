@@ -17,6 +17,7 @@ import numpy as np
 from PIL import Image
 
 from .core_loader import AgentAction, GameState, HudTelemetry, Tier1VisionPerception
+from .poe2_tactics import TacticMemory
 
 # Only these IDs can leave memory. Chỉ lưu mã cố định, không lưu OCR hay tên người chơi.
 BOSS_NAMES = {
@@ -28,12 +29,16 @@ BOSS_NAMES = {
     "pack": "",
 }
 _SKILLS = ("r", "e", "w")
+# These are local hints only. Tên quái thường không đi vào danh sách đồng bộ.
+_MOBS = {"bloom serpent": "bloom_serpent", "ancient ezomyte": "ancient_ezomyte"}
 _OUTCOMES = ("wins", "losses")
 METRICS = frozenset(_OUTCOMES) | {
     f"{action}_{outcome}" for action in (*_SKILLS, "dodge", "burst") for outcome in _OUTCOMES
 }
-# Horizontal contrast of two other observed titles on Mac. Độ tương phản tên đo ở thanh boss 960 × 568.
+# Horizontal contrast of observed titles on Mac. Độ tương phản tên đo ở thanh boss 960 × 568.
 _TITLES = {
+    "rust_king": (-6, -5, -5, -2, -6, 26, -10, 23, 17, 2, 31, -8, -2, 27, 17, -5, 24, 2, 5, 21,
+                  -6, 30, -9, -6, 30, 10, 3, 3, 15, 8, 19, 17, 0, -1, -2, -6, -6, -6),
     "devourer": (-7, -7, -7, -7, -3, 22, -9, 15, -2, 19, 7, 14, -5, -5, 30, 15, 2, 27, -4,
                  17, -1, 16, 0, 9, 19, 2, 7, 30, 12, 22, -3, 20, 19, -3, -5, -7, -7, -7),
     "beira": (-18, -35, -17, -24, -38, -20, -41, -32, -17, -49, -46, -29, -32, -25, -44, -20,
@@ -91,7 +96,13 @@ def _banner(frame: Image.Image, labels: Labels, tel: HudTelemetry) -> Tuple[Opti
     r, g, b = bar.transpose(2, 0, 1)
     red = ((r > 54) & (r > g * 1.66) & (r > b * 1.55)).mean(0) > .38
     # Treat a hidden title or a damaged crop as unknown. Loại khung bị khuất, tránh nhầm boss đã chết.
-    if not red[:12].any() and (red[12:].any() or bar[:, :80].mean() > 27):
+    if red[:12].sum() < 3:
+        return name, None
+    # Disconnected red patches are not health. Loại mảng đỏ rời rạc ngoài vùng chữ tên.
+    filled = np.flatnonzero(red)
+    last = int(filled[-1])
+    if (red[:min(last+1, 144)].mean() < .82 or (last > 226 and red[220:last+1].mean() < .82)
+            or (last >= 144 and red[112:144].mean() < .82)):
         return name, None
     return name, float(red.mean() * 100)
 
@@ -109,6 +120,10 @@ def _lesson(counts: Dict[str, int]) -> Dict[str, Any]:
     best = max(choices, key=lambda key: choices[key])
     if choices[best] >= 2 and list(choices.values()).count(choices[best]) == 1:
         hints["prefer"] = best
+    # Break repeated losses with the same skill. Đổi thứ tự sau nhiều trận thua với cùng chiêu.
+    worst = min(choices, key=lambda key: choices[key])
+    if choices[worst] <= -2 and list(choices.values()).count(choices[worst]) == 1:
+        hints["defer"] = worst
     return hints
 
 
@@ -132,7 +147,7 @@ class _Encounter:
 class FightMemory:
     """Resolve only confirmed outcomes. Chỉ chưng cất khi thấy đủ bằng chứng kết thúc trận."""
 
-    def __init__(self, root: Path, persist: bool):
+    def __init__(self, root: Path, persist: bool, cache: Optional[Path] = None):
         """Load aggregate tactics. Đọc thống kê theo tên boss trước trận."""
         self.path = root / "poe2_fights.json"
         self.persist = persist
@@ -143,6 +158,8 @@ class FightMemory:
         self._map = ""
         self._had_loot = False
         self._session: Counter[str] = Counter()
+        self._target: Optional[str] = None
+        self._player_hp = 0.
         self.error: Optional[str] = None
         if self.path.exists():
             try:
@@ -155,9 +172,13 @@ class FightMemory:
             except (OSError, ValueError) as exc:
                 self.error = type(exc).__name__
                 self.persist = False
+        self.tactics = (TacticMemory(cache, self.persist, set(BOSS_NAMES) | set(_MOBS.values()))
+                        if cache is not None else None)
 
     def save(self) -> None:
         """Atomic write only after live outcomes. Ghi nguyên tử sau khi có kết quả thật."""
+        if self.tactics:
+            self.tactics.save()
         if not self.persist or not self._dirty:
             return
         data = {"version": 1, "fights": self.history}
@@ -184,14 +205,25 @@ class FightMemory:
         """Report no raw evidence. Chỉ trả bộ đếm của phiên và bài học đã suy ra."""
         return {"wins": self._session["wins"], "losses": self._session["losses"],
                 "unresolved": self._session["unresolved"] + int(self._fight is not None),
-                "lessons": {name: _lesson(row) for name, row in self.history.items()},
+                "lessons": {name: self._hints(name, name) for name in self.history},
+                "tactics": self.tactics.summary() if self.tactics else {},
                 "error": self.error}
+
+    def _hints(self, name: str, target: str) -> Dict[str, Any]:
+        """Constrain learned advice to the current target. Dùng gợi ý đúng đối tượng."""
+        hints = _lesson(self.history[name]) if name in self.history else {}
+        if self.tactics:
+            hints.update(self.tactics.hints(target))
+        return hints
 
     def interrupt(self) -> None:
         """Forget an incomplete encounter on interruption. Hủy trận chưa rõ kết quả khi gián đoạn."""
         if self._fight:
             self._session["unresolved"] += 1
         self._fight = None
+        self._target = None
+        if self.tactics:
+            self.tactics.interrupt()
         self._last = None
         self._map = ""
         self._had_loot = False
@@ -210,11 +242,12 @@ class FightMemory:
     def observe(self, tel: HudTelemetry, frame: Image.Image, labels: Labels, now: float) -> None:
         """Measure current evidence before deciding. Nhận tín hiệu mới trước khi ra quyết định."""
         tel.debug_meta.pop("fight_tactics", None)
+        self._target = None
         if self._last is not None and (now < self._last or now - self._last > 5):
             self.interrupt()
         # Do not join evidence across a resize. Không ghép kết quả khi kích thước cửa sổ đổi.
         if (tel.captcha_detected or tel.is_loading or tel.detected_state in (GameState.LOADING, GameState.CAPTCHA_HOLD)
-                or frame.size != (tel.screen_width, tel.screen_height)
+                or frame.size != (tel.screen_width, tel.screen_height) or (tel.frame_age_ms or 0) > 450
                 or (self._fight and self._fight.frame_size != frame.size)
                 or (self._map and tel.map_session_id and self._map != tel.map_session_id)):
             self.interrupt()
@@ -231,9 +264,25 @@ class FightMemory:
         self._map = tel.map_session_id or self._map
         self._last = now
         if tel.hp_pct <= 0:
+            if self.tactics:
+                self.tactics.interrupt()
             return
         boss, hp = _banner(frame, labels, tel)
         body = any(t.label == "enemy_healthbar" and t.confidence >= .7 for t in tel.enemies)
+        # Require current evidence at both ends of an observation window.
+        # Hai đầu khoảng đo phải có bằng chứng mới về cùng mục tiêu.
+        mob_ids = {_MOBS[k] for text, x, y in labels if .38*frame.width < x < .62*frame.width
+                   and 0 < y < .12*frame.height and (k := " ".join(text.lower().split())) in _MOBS}
+        if boss and body and mob_ids:
+            self.interrupt()
+            return
+        if boss:
+            self._target = boss
+        elif body and len(mob_ids) <= 1 and (not fight or fight.name == "pack"):
+            self._target = next(iter(mob_ids), "pack")
+        self._player_hp = tel.hp_pct
+        if self.tactics:
+            self.tactics.observe(self._target, now, tel.hp_pct, hp)
         loot = any(t.label == "magic_ground_label" and t.confidence >= .75 for t in tel.loot_items)
         if fight and (now - fight.last_seen > 6 or (boss and boss != fight.name)):
             self._session["unresolved"] += 1
@@ -254,8 +303,10 @@ class FightMemory:
             fight.gold = False
             if tel.hp_delta <= -12:
                 fight.attempts.add("burst")
-            if fight.name in self.history:
-                tel.debug_meta["fight_tactics"] = _lesson(self.history[fight.name])
+            if self._target:
+                hints = self._hints(fight.name, self._target)
+                if hints:
+                    tel.debug_meta["fight_tactics"] = hints
         elif fight:
             # A vanished or burrowing boss is not a kill. Cần thưởng mới, thanh máu cạn và hết giao tranh.
             quiet = (tel.detected_state in (GameState.LOOT, GameState.NAVIGATION, GameState.WAIT_TARGET)
@@ -276,19 +327,32 @@ class FightMemory:
         self._had_loot = loot
 
     def adjust(self, tel: HudTelemetry, action: AgentAction, now: float) -> AgentAction:
-        """Record validated proposals without replacing safety decisions. Ghi lựa chọn đã qua kiểm tra an toàn."""
-        fight = self._fight
-        if (fight and now - fight.last_seen <= 2 and not action.safety_hold and action.state == "COMBAT"
+        """Campaign confirms separately after dispatch. Phiên thật xác nhận riêng sau khi gửi lệnh."""
+        # Older standalone callers supply an already executed action. Giữ API cũ cho lệnh đã chạy.
+        if (self.tactics is None and not tel.debug_meta.get("mac_campaign")
                 and not tel.is_dead and not tel.is_loading and not tel.is_modal_open and not tel.captcha_detected):
-            if action.action == "hold_attack" and action.button == "left":
-                fight.attacked = True
-            if action.action in ("aim_and_key", "key_tap"):
-                if action.key in _SKILLS:
-                    fight.attempts.add(str(action.key))
-                    fight.attacked = True
-                elif action.key == "space":
-                    fight.attempts.add("dodge")
+            self.confirmed(action, now)
         return action
+
+    def confirmed(self, action: AgentAction, now: float) -> None:
+        """Consume one confirmed dispatch per observation. Mỗi mẫu chỉ nhận một lệnh được xác nhận."""
+        fight, target = self._fight, self._target
+        self._target = None
+        if (not fight or not target or not 0 <= now - fight.last_seen <= 2 or action.safety_hold
+                or action.state != "COMBAT" or action.action not in ("hold_attack", "aim_and_key", "key_tap")):
+            if self.tactics:
+                self.tactics.interrupt()
+            return
+        if self.tactics:
+            self.tactics.dispatched(target, action, now, self._player_hp, fight.hp)
+        if action.action == "hold_attack" and action.button == "left":
+            fight.attacked = True
+        if action.action in ("aim_and_key", "key_tap"):
+            if action.key in _SKILLS:
+                fight.attempts.add(str(action.key))
+                fight.attacked = True
+            elif action.key == "space":
+                fight.attempts.add("dodge")
 
 
 def fight_briefing(root: Path) -> List[str]:
@@ -310,6 +374,8 @@ def fight_briefing(root: Path) -> List[str]:
         if "prefer" in hints:
             key = hints["prefer"].upper()
             tips.append(f"Thử ưu tiên {key} khi đã xác minh phím, đủ mana, đúng tầm và hết hồi chiêu.")
+        if "defer" in hints:
+            tips.append(f"Nếu có phương án phù hợp, thử chiêu khác trước {hints['defer'].upper()}.")
         if tips:
             lines.append(f"{title} ({counts['wins']} thắng, {counts['losses']} thua). " + " ".join(tips))
     return lines

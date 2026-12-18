@@ -19,9 +19,10 @@ import sys
 import threading
 import time
 from collections import deque
-from typing import Any, Deque, Dict, List, Optional, Protocol, Sequence, Tuple
+from typing import Any, Callable, Deque, Dict, List, Optional, Protocol, Sequence, Tuple
 
 from .core_loader import MouseHumanizer
+from .poe2_focus import foreground
 
 # Apple Carbon HIToolbox ANSI Virtual Keycodes (`Events.h`)
 # Bảng mã phím ảo phần cứng chuẩn Apple Carbon cho bàn phím ANSI trên macOS
@@ -248,12 +249,14 @@ class MacOSFocusGuard:
         allow_any_window: bool = False,
         require_both: bool = False,
         window_inspector: Optional[Any] = None,
+        exclusive_game: bool = False,
     ):
         self.process_names = [p.lower().removesuffix(".app") for p in (process_names or []) if p.strip()]
         self.title_keywords = [k.lower() for k in (title_keywords or []) if k.strip()]
         self.allow_any_window = bool(allow_any_window)
         self.require_both = bool(require_both)
         self._inspector = window_inspector
+        self.exclusive_game = exclusive_game
 
     def get_foreground_info(self) -> Dict[str, object]:
         """Inspect frontmost macOS application name, window title, and logical bounds (x, y, w, h).
@@ -263,6 +266,11 @@ class MacOSFocusGuard:
             return dict(self._inspector())
         if sys.platform != "darwin":
             return {"app_name": "", "process_name": "", "title": "", "rect": (0, 0, 1440, 900)}
+
+        if self.exclusive_game:
+            info = foreground(self.process_names)
+            if info is not None:
+                return info
 
         script = (
             'tell application "System Events"\n'
@@ -283,6 +291,9 @@ class MacOSFocusGuard:
             '  return appName & "|||" & winTitle & "|||" & posX & "," & posY & "," & winW & "," & winH\n'
             'end tell'
         )
+        if self.exclusive_game:
+            # Skydive may hold input even if PoE is frontmost. Không để hai bộ phát lệnh cùng lúc.
+            script = script.replace("  set frontApp", '  if exists application process "Skydive" then return "SKYDIVE"\n  set frontApp')
         try:
             proc = subprocess.run(
                 ["osascript", "-e", script],
@@ -292,6 +303,8 @@ class MacOSFocusGuard:
                 check=False,
             )
             raw = (proc.stdout or "").strip()
+            if self.exclusive_game and raw == "SKYDIVE":
+                return {"skydive": True, "rect": (0, 0, 0, 0)}
             parts = raw.split("|||")
             if len(parts) == 3:
                 app_name = parts[0].strip()
@@ -313,6 +326,10 @@ class MacOSFocusGuard:
         Trả về (hợp lệ hay không, thông tin cửa sổ), tự động bỏ qua popup thông báo nhỏ (<500x350).
         """
         info = self.get_foreground_info()
+        if self.exclusive_game and (info.get("skydive") or any(
+                str(info.get(field, "")).lower().removesuffix(".app") == "skydive"
+                for field in ("app_name", "process_name"))):
+            return False, {**info, "skydive": True, "rect": info.get("rect", (0, 0, 0, 0))}
         if self.allow_any_window or (not self.process_names and not self.title_keywords):
             return True, info
 
@@ -336,8 +353,14 @@ class MacOSFocusGuard:
         """Bring the first configured macOS target application to front via AppleScript `activate`.
         Đưa ứng dụng mục tiêu lên tiền cảnh trên macOS khi người dùng bật AI từ bảng Actions.
         """
-        if sys.platform != "darwin" or not self.process_names:
+        # Never change focus under another driver or a simulated inspector.
+        # Không đổi tiêu điểm khi Skydive đang giữ quyền hoặc dùng cửa sổ mô phỏng.
+        if sys.platform != "darwin" or not self.process_names or self._inspector is not None:
             return False
+        if self.exclusive_game:
+            info = self.get_foreground_info()
+            if info.get("skydive") or info.get("focus_error"):
+                return False
         for app in self.process_names:
             try:
                 res = subprocess.run(
@@ -424,7 +447,8 @@ class MacOSInputController:
         self.viewport_origin = viewport_origin
         self.viewport_size = viewport_size
 
-        self._lock = threading.Lock()
+        # A stop inside a movement guard may release held inputs. Cho phép dừng khẩn ngay khi đang rê chuột.
+        self._lock = threading.RLock()
         self._cursor_local: Tuple[int, int] = (viewport_size[0] // 2, viewport_size[1] // 2)
         self._trail: Deque[Tuple[int, int]] = deque(maxlen=28)
         self._left_down = False
@@ -466,51 +490,67 @@ class MacOSInputController:
     def _to_screen(self, local_x: int, local_y: int) -> Tuple[int, int]:
         return (self.viewport_origin[0] + int(local_x), self.viewport_origin[1] + int(local_y))
 
-    def move_smooth(self, target_x: int, target_y: int, jitter_px: float = 4.0, step_sleep_s: float = 0.004) -> List[Tuple[int, int]]:
+    def move_smooth(self, target_x: int, target_y: int, jitter_px: float = 4.0, step_sleep_s: float = 0.004,
+                    step_guard: Optional[Callable[[], bool]] = None) -> List[Tuple[int, int]]:
         """Move macOS cursor along an organic Cubic Bezier trajectory to (target_x, target_y).
         Di chuyển chuột macOS theo đường cong Bézier bậc 3 mượt mà tới tọa độ đích (logical points).
         """
         with self._lock:
             dest = self.humanizer.humanize_point(target_x, target_y, jitter_px, bounds=self.viewport_size)
             path = self.humanizer.cubic_bezier_path(self._cursor_local, dest, bounds=self.viewport_size)
+            complete = bool(path)
             for px, py in path:
-                self._cursor_local = (px, py)
-                self._trail.append((px, py))
                 sx, sy = self._to_screen(px, py)
                 if not self.dry_run:
-                    if self.backend.post_mouse_move(sx, sy, left_drag=self._left_down, right_drag=self._right_down):
-                        self.os_events_sent += 1
+                    if (step_guard and not step_guard()) or not self.backend.post_mouse_move(
+                            sx, sy, left_drag=self._left_down, right_drag=self._right_down):
+                        complete = False
+                        break
+                    self.os_events_sent += 1
                     self.takeover.record_ai_cursor(sx, sy)
                     if step_sleep_s > 0:
                         time.sleep(step_sleep_s)
-            self.recorded_events.append({"kind": "move_smooth", "to": dest, "steps": len(path)})
+                self._cursor_local = (px, py)
+                self._trail.append((px, py))
+            self.recorded_events.append({"kind": "move_smooth", "to": dest, "steps": len(path),
+                                         "posted": complete and not self.dry_run})
             return path
 
-    def mouse_button(self, button: str, down: bool) -> None:
+    def mouse_button(self, button: str, down: bool) -> bool:
         """Press or release Left/Right mouse button via Quartz CGEvent."""
         btn = button.lower()
         if btn not in ("left", "right"):
-            return
+            return False
         with self._lock:
-            if btn == "left":
-                self._left_down = down
-            else:
-                self._right_down = down
             sx, sy = self._to_screen(*self._cursor_local)
-            if not self.dry_run:
-                if self.backend.post_mouse_button(sx, sy, btn, down):
-                    self.os_events_sent += 1
-            self.recorded_events.append({"kind": "mouse_button", "button": btn, "down": down, "pos": self._cursor_local})
+            posted = not self.dry_run and self.backend.post_mouse_button(sx, sy, btn, down)
+            if posted:
+                self.os_events_sent += 1
+            if posted or self.dry_run:
+                if btn == "left":
+                    self._left_down = down
+                else:
+                    self._right_down = down
+            self.recorded_events.append({"kind": "mouse_button", "button": btn, "down": down,
+                                         "pos": self._cursor_local, "posted": posted})
+            return self.dry_run or posted
 
-    def click_at(self, x: int, y: int, button: str = "left", hold_ms: int = 75, jitter_px: float = 4.0) -> None:
+    def click_at(self, x: int, y: int, button: str = "left", hold_ms: int = 75, jitter_px: float = 4.0,
+                 guard: Optional[Callable[[], bool]] = None, step_guard: Optional[Callable[[], bool]] = None) -> bool:
         """Smoothly move along Cubic Bezier curve and click/hold mouse button."""
-        self.move_smooth(x, y, jitter_px=jitter_px)
-        self.mouse_button(button, True)
+        before = self.os_events_sent
+        path = self.move_smooth(x, y, jitter_px=jitter_px, step_guard=step_guard)
+        # Recheck after aiming before mouse-down. Kiểm tra lại sau khi rê, trước khi nhấn.
+        if not path or (not self.dry_run and self.os_events_sent - before != len(path)) or (guard and not guard()):
+            return False
+        if not self.mouse_button(button, True):
+            return False
         if not self.dry_run:
             time.sleep(self.humanizer.humanize_delay_ms(hold_ms) / 1000.0)
-        self.mouse_button(button, False)
+        return self.mouse_button(button, False)
 
-    def scroll_wheel(self, clicks: int, steps: int = 3, step_sleep_s: float = 0.045) -> int:
+    def scroll_wheel(self, clicks: int, steps: int = 3, step_sleep_s: float = 0.045,
+                     step_guard: Optional[Callable[[], bool]] = None) -> int:
         """Emit smooth multi-step vertical wheel scroll via CGEventCreateScrollWheelEvent.
         Cuộn con lăn chuột mượt theo nhiều bước trên macOS (âm = cuộn xuống, dương = cuộn lên).
         """
@@ -521,16 +561,19 @@ class MacOSInputController:
         per_step = int(round(total_lines / n_steps))
         remainder = total_lines - per_step * n_steps
         with self._lock:
+            before = self.os_events_sent
             for i in range(n_steps):
                 lines = per_step + (remainder if i == n_steps - 1 else 0)
                 if lines == 0:
                     continue
                 if not self.dry_run:
-                    if self.backend.post_scroll_wheel(lines):
-                        self.os_events_sent += 1
+                    if (step_guard and not step_guard()) or not self.backend.post_scroll_wheel(lines):
+                        break
+                    self.os_events_sent += 1
                     if step_sleep_s > 0:
                         time.sleep(step_sleep_s)
-            self.recorded_events.append({"kind": "scroll_wheel", "clicks": int(clicks), "steps": n_steps})
+            self.recorded_events.append({"kind": "scroll_wheel", "clicks": int(clicks), "steps": n_steps,
+                                         "posted": self.os_events_sent - before == n_steps})
         return total_lines
 
     def key_press(self, key_name: str, hold_ms: int = 65) -> bool:
@@ -541,51 +584,65 @@ class MacOSInputController:
             return False
         mod_flag = MODIFIER_FLAG_MAP.get(k, 0)
         with self._lock:
-            self._active_keys.add(k)
             if not self.dry_run:
-                if self.backend.post_key(keycode, True, modifier_flags=mod_flag):
-                    self.os_events_sent += 1
+                if not self.backend.post_key(keycode, True, modifier_flags=mod_flag):
+                    return False
+                self.os_events_sent += 1
+            self._active_keys.add(k)
         if not self.dry_run:
             time.sleep(self.humanizer.humanize_delay_ms(hold_ms) / 1000.0)
         with self._lock:
-            if not self.dry_run:
-                if self.backend.post_key(keycode, False, modifier_flags=0):
-                    self.os_events_sent += 1
-            self._active_keys.discard(k)
-            self.recorded_events.append({"kind": "key_press", "key": k, "keycode": hex(keycode), "hold_ms": hold_ms})
+            complete = self._release_key(k)
+            self.recorded_events.append({"kind": "key_press", "key": k, "keycode": hex(keycode),
+                                         "hold_ms": hold_ms, "posted": complete and not self.dry_run})
+            return complete
+
+    def _release_key(self, key: str, flags: int = 0) -> bool:
+        """Keep failed releases pending for cleanup. Giữ phím chưa nhả thành công để thử lại khi dừng."""
+        if key not in self._active_keys:
+            return False
+        if not self.dry_run:
+            if not self.backend.post_key(MACOS_KEYCODE_MAP[key], False, modifier_flags=flags):
+                return False
+            self.os_events_sent += 1
+        self._active_keys.discard(key)
         return True
 
-    def key_combo(self, keys: Sequence[str], hold_ms: int = 65) -> bool:
+    def key_combo(self, keys: Sequence[str], hold_ms: int = 65,
+                  step_guard: Optional[Callable[[], bool]] = None) -> bool:
         """Send a macOS key combination with proper CGEventFlags (e.g. ['cmd', 'left'] for browser Back).
         Gửi tổ hợp phím chuẩn macOS kèm cờ CGEventFlags (ví dụ ['cmd', 'left'] để quay lại trên Safari/Chrome).
         """
         norm = [k.lower().strip() for k in keys if k and k.lower().strip() in MACOS_KEYCODE_MAP]
-        if not norm:
+        if not norm or len(norm) != len(keys) or len(set(norm)) != len(norm):
             return False
 
         flags = 0
         for k in norm:
             flags |= MODIFIER_FLAG_MAP.get(k, 0)
 
+        pressed: List[str] = []
         with self._lock:
             for k in norm:
-                self._active_keys.add(k)
                 kc = MACOS_KEYCODE_MAP[k]
                 if not self.dry_run:
-                    if self.backend.post_key(kc, True, modifier_flags=flags):
-                        self.os_events_sent += 1
+                    if (step_guard and not step_guard()) or not self.backend.post_key(kc, True, modifier_flags=flags):
+                        break
+                    self.os_events_sent += 1
+                self._active_keys.add(k)
+                pressed.append(k)
+                if not self.dry_run:
                     time.sleep(0.02)
-        if not self.dry_run:
+        complete = pressed == norm
+        if complete and not self.dry_run:
             time.sleep(self.humanizer.humanize_delay_ms(hold_ms) / 1000.0)
         with self._lock:
-            for k in reversed(norm):
-                kc = MACOS_KEYCODE_MAP[k]
-                if not self.dry_run:
-                    if self.backend.post_key(kc, False, modifier_flags=flags if k not in MODIFIER_FLAG_MAP else 0):
-                        self.os_events_sent += 1
-                self._active_keys.discard(k)
-            self.recorded_events.append({"kind": "key_combo", "keys": norm, "flags": hex(flags), "hold_ms": hold_ms})
-        return True
+            for k in reversed(pressed):
+                if not self._release_key(k, flags if k not in MODIFIER_FLAG_MAP else 0):
+                    complete = False
+            self.recorded_events.append({"kind": "key_combo", "keys": norm, "flags": hex(flags),
+                                         "hold_ms": hold_ms, "posted": complete and not self.dry_run})
+            return complete
 
     def release_all(self) -> None:
         """Safety cleanup: release any held mouse buttons or keys immediately on stop/takeover."""
@@ -594,10 +651,5 @@ class MacOSInputController:
         if self._right_down:
             self.mouse_button("right", False)
         with self._lock:
-            held = list(self._active_keys)
-            self._active_keys.clear()
-        for k in held:
-            kc = MACOS_KEYCODE_MAP.get(k)
-            if kc is not None and not self.dry_run:
-                if self.backend.post_key(kc, False, modifier_flags=0):
-                    self.os_events_sent += 1
+            for k in list(self._active_keys):
+                self._release_key(k)

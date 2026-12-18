@@ -59,6 +59,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--sync-experience", action=argparse.BooleanOptionalAction, default=None,
                         help="Sync checked counters after live play, overriding this checkout's preference")
     parser.add_argument("--reopen-game", action="store_true", help="Reopen the native client once after a confirmed exit")
+    parser.add_argument("--no-auto-well", action="store_true", help="Disable automatic portal and Well recovery")
+    parser.add_argument("--no-inventory-scan", action="store_true", help="Do not open the bag to audit loot in town")
+    report = parser.add_mutually_exclusive_group()
+    report.add_argument("--dashboard-dir", type=Path, help="Local folder for live index.html and summary.json")
+    report.add_argument("--no-dashboard", action="store_true", help="Disable periodic live dashboard writes")
     parser.add_argument("--no-campaign", action="store_true", help="Use the previous Mac decision loop")
     parser.add_argument("--max-minutes", type=float, default=240.0, help="Live session limit, up to 24 hours")
     args = parser.parse_args(argv)
@@ -98,6 +103,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         profile.profile_id != "poe2_click_to_move" or args.no_campaign or args.mode == "autoclick"
     ):
         parser.error("Campaign flags require poe2_click_to_move in replay or live mode")
+    if (args.dashboard_dir or args.no_dashboard or args.no_auto_well or args.no_inventory_scan) and (
+        args.no_campaign or profile.profile_id != "poe2_click_to_move" or args.mode == "autoclick"
+        or (args.dashboard_dir and args.mode != "live")
+    ):
+        parser.error("Use a PoE 2 click campaign and a live session for dashboard output")
     if args.reopen_game and (args.mode != "live" or args.no_campaign or profile.profile_id != "poe2_click_to_move"):
         parser.error("--reopen-game requires the live PoE 2 click campaign")
     if args.mode == "replay" and args.sync_experience:
@@ -108,7 +118,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         profile=profile,
         max_duration_minutes=args.max_minutes,
         campaign_options=CampaignOptions(not args.no_campaign, args.quest_destination, args.auto_equip,
-                                         args.upgrade_skill, args.sync_experience, args.reopen_game),
+                                         args.upgrade_skill, args.sync_experience, args.reopen_game,
+                                         auto_well=not args.no_auto_well, inventory_scan=not args.no_inventory_scan,
+                                         dashboard=not args.no_dashboard, dashboard_dir=args.dashboard_dir),
         mode=args.mode,
         backend_url=args.backend_url,
         enable_backend=not args.no_backend,

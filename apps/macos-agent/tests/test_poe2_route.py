@@ -12,7 +12,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from nextai_macos.core_loader import AgentAction, GameState, HudTelemetry
-from nextai_macos.poe2_route import RouteMemory, quest_destination, _tracker, _TRACKER, _PLATES, _doors
+from nextai_macos.poe2_route import RouteMemory, quest_destination, _tracker, _TRACKER, _PLATES, _doors, _Chart
 from nextai_agent.navigation_engine import FinalActionSafetyGate
 
 
@@ -273,6 +273,153 @@ class TestRouteMemory(unittest.TestCase):
         self.assertEqual(self.nav.summary()["maps"], 0)
         self.nav.save()
         self.assertEqual(self.nav.path.read_text(), raw)
+
+    def test_devourer_fight_does_not_send_player_back_to_red_vale(self):
+        """Separate travel and boss stages. Tách bước tìm lối khỏi bước hạ boss."""
+        q = [("Kill the Devourer", 880, 199), ("Travel to The Red Vale", 889, 227),
+             ("Travel to Clearfell Encampment", 860, 280)]
+        self.step(0, labels=q, detected_state=GameState.COMBAT)
+        self.step(1, labels=q[1:])
+        self.assertEqual(self.nav.summary()["local_search"], "Mud Burrow")
+        self.assertEqual(self.nav.summary()["quest_step"], "Kill the Devourer")
+        self.assertIsNone(self.nav.destination)
+        self.step(7, labels=q[1:])
+        self.assertIsNone(self.nav.summary()["quest_step"])
+        self.assertEqual(self.nav.destination, "Red Vale")
+        self.assertEqual(quest_destination("Travel to Mud Burrow. Kill the Devourer."), "Mud Burrow")
+
+    def test_death_avoids_only_a_confirmed_branch_on_matching_terrain(self):
+        """Rejoin the same map after loading. Nhận lại mốc sau hồi sinh, không áp sang vùng khác."""
+        loc = dict(zone_name="The Red Vale", zone_confidence=.99)
+        steps = [self.step(n, **loc) for n in range(3)]
+        self.assertEqual(steps[-1].key, "q")
+        original = self.nav.last_direction
+        self.nav.confirmed(steps[-1], 2.25)
+        self.step(3, detected_state=GameState.COMBAT, **loc)
+        for n in (4, 5):
+            dead = HudTelemetry(n, 960, 568, 0, 45, is_dead=True, detected_state=GameState.DEAD, **loc)
+            self.nav.observe(dead, _frame(), [], n)
+        self.assertEqual(self.nav.summary()["death_marks"], 1)
+        self.assertEqual(self.nav.summary()["hazards"], 1)
+        self.nav.save()
+        self.nav = RouteMemory(self.root, True)
+        self.step(6, is_loading=True)
+        for n in range(7, 10):
+            action = self.step(n, **loc)
+        self.assertEqual(action.key, "q")
+        distance = abs(self.nav.last_direction - original)
+        self.assertGreater(min(distance, 16 - distance), 1)
+        self.assertEqual(self.nav.summary()["danger_detours"], 0)
+        self.nav.confirmed(action, 9.1)
+        self.assertGreater(self.nav.summary()["danger_detours"], 0)
+        for n in (11, 12):
+            self.step(n, zone_name="Mud Burrow", zone_confidence=.99)
+        self.assertFalse(self.nav.chart.hazards)
+        for n in (13, 14):
+            self.step(n, _frame(seed=4), **loc)
+        self.assertFalse(self.nav.chart.hazards)
+        self.assertEqual(self.nav.summary()["hazards"], 1)
+
+    def test_ignore_stale_or_unconfirmed_death_location(self):
+        """Do not learn from an unseen death. Bỏ đề xuất chưa gửi và ô cũ khi màn hình thay đổi."""
+        for why in ("not_sent", "stale", "modal", "other_session", "weak", "blocked"):
+            with self.subTest(why):
+                self.nav = RouteMemory(self.root, False)
+                for i in range(3):
+                    step = self.step(i, map_session_id="a")
+                if why != "not_sent":
+                    self.nav.confirmed(step, 2.2)
+                dead = HudTelemetry(4, 960, 568, 0, 20, detected_state=GameState.DEAD, is_dead=why != "weak",
+                                    is_modal_open=why == "modal", captcha_detected=why == "blocked",
+                                    map_session_id="b" if why == "other_session" else "a")
+                self.nav.observe(dead, _frame(), [], 12 if why == "stale" else 4)
+                self.assertEqual(self.nav.summary()["death_marks"], 0)
+
+    def test_local_hazards_are_bounded_and_expire_on_real_steps(self):
+        """Bound cache and widen a repeated failure. Giới hạn kho và tránh rộng hơn nếu chết lặp."""
+        old = _Chart.read(dict(zone="", visits=[], gates={}, anchors=[]))
+        self.assertFalse(old.hazards)
+        for x in range(44):
+            old.mark((x, 0), 0)
+        old.mark((0, 0), 15)
+        self.assertEqual(len(old.hazards), 32)
+        self.assertEqual(old.risk((0, 0), (1, 1), 1), 0)
+        old.mark((0, 0), 15)
+        self.assertEqual(old.risk((0, 0), (1, 1), 1), 2)
+        self.assertEqual(old.risk((0, 0), (-1, 0), 8), 0)
+        self.assertEqual(old.risk((-1, 0), (1, 0), 0), 2)
+        payload = old.public()
+        payload["hazards"] += [[1, 1, 16, 2, 90], [1, 2], [-1, 0, 1, 2, 0], [True, 0, 1, 1, 96]]
+        self.assertTrue(all(0 <= k[2] < 16 and v[1] > 0 for k, v in _Chart.read(payload).hazards.items()))
+        for i in range(3):
+            step = self.step(i)
+        self.nav.chart.hazards[(0, 0, 4)] = 1, 1
+        self.nav.confirmed(AgentAction("wait"), 2.15)
+        self.assertEqual(self.nav.summary()["hazards"], 1)
+        step = self.step(3)
+        self.nav.confirmed(step, 3.15)
+        self.assertFalse(self.nav.chart.hazards)
+
+    def test_no_safe_exit_stops_repeated_retries(self):
+        """Request review when every ray is unsafe. Nhường điều khiển khi mọi hướng đều nguy hiểm."""
+        for i in range(3):
+            self.step(i)
+        for heading in range(0, 16, 2):
+            self.nav.chart.mark((0, 0), heading)
+        blocked = [self.step(i) for i in (3, 4, 5)]
+        self.assertEqual([a.action for a in blocked], ["wait", "wait", "pause_human"])
+        self.assertTrue(blocked[-1].safety_hold)
+
+    def test_objective_requires_matching_plate_and_current_tracker(self):
+        """No interaction from a name or color alone. Không bấm chỉ vì thấy tên hay màu."""
+        a = np.asarray(_frame()).copy()
+        a[192:199, 490:550:2] = (60, 120, 35)
+        im = Image.fromarray(a)
+        for label, task in (("Obelisk of Rust", "Investigate the Obelisks of Rust"),
+                            ("Rune of Power", "Collect the last Rune of Power")):
+            with self.subTest(label):
+                self.nav.reset()
+                obj = (label, 520, 195)
+                tracker = (task, 867, 199)
+                labels = [obj, tracker]
+                for i in range(4):
+                    self.assertNotEqual(self.step(i, _frame(), labels).action, "move_click")
+                for i in range(4, 7):
+                    self.assertNotEqual(self.step(i, im, [obj]).action, "move_click")
+                self.assertEqual(self.step(7, im, labels).action, "wait")
+                self.assertNotEqual(self.step(8, im, [tracker]).action, "move_click")
+                self.assertEqual(self.step(9, im, labels).action, "wait")
+                selected = self.step(10, im, labels)
+                self.assertEqual((selected.action, selected.x, selected.y), ("move_click", 520, 195))
+                self.assertNotEqual(self.step(11, im, labels).action, "move_click")
+                self.assertNotEqual(self.step(12, im, labels).action, "move_click")
+
+    def test_objective_is_blocked_under_threat_or_without_resources(self):
+        """Block dim, covered, unsafe and ambiguous plates. Hủy khi nhãn bị che hoặc thiếu bình."""
+        a = np.asarray(_frame()).copy()
+        a[192:199, 490:550:2] = (60, 120, 35)
+        im = Image.fromarray(a)
+        labels = [("Obelisk of Rust", 520, 195), ("Investigate the Obelisks of Rust", 854, 199)]
+        for more, conditions in (([], {"life_flask_pct": 15}), ([], {"hp_delta": -.5}),
+                                 ([], {"incoming_threat": (1, 0, .95)}), ([], {"is_modal_open": True}),
+                                 ([], {"ocr_age_ms": 702}),
+                                 ([], {"frame_age_ms": 701}), ([], {"localization_status": "UNKNOWN"}),
+                                 ([], {"zone_name": "Mud Burrow", "zone_confidence": .99}),
+                                 ([("Obelisk of Rust", 462, 240)], {}), ([("Chest", 523, 196)], {})):
+            self.nav.reset()
+            actions = [self.step(i, im, labels + more, **conditions) for i in range(6)]
+            self.assertFalse(any(action.action == "move_click" for action in actions))
+
+    def test_death_mark_blocks_click_near_a_matched_exit(self):
+        """Do not click around the hazard. Không dùng nhãn cổng để đi xuyên ô nguy hiểm."""
+        im = _frame(gate=True)
+        for n in range(3):
+            self.step(n, im)
+        self.nav.chart.mark((1, 0), 0)
+        labels = [("Find the entrance to the Red Vale", 835, 224), ("The Red Vale", 507, 195)]
+        for n in range(3, 8):
+            self.assertNotEqual(self.step(n, im, labels).action, "move_click")
+        self.assertIsNone(self.nav.pending)
 
     def test_safety_checks_for_q_and_loot(self):
         """Do not bypass the final movement gate. Không bỏ kiểm duyệt khi dùng Q."""
