@@ -30,6 +30,12 @@ _NAV = (GameState.NAVIGATION, GameState.WAIT_TARGET, GameState.LOOT)
 _SIZE = (960, 568)
 _VECTORS = [(math.cos(i * math.pi / 8), math.sin(i * math.pi / 8)) for i in range(16)]
 _VALE_SEARCH = "Search the Red Vale for Obelisks of Rust"
+_VALE_STEPS = (
+    "Defeat the monsters guarding the Rune of Power",
+    "Investigate the Obelisks of Rust",
+    "Collect the Rune of Power",
+    "Collect all 3 Runes of Power",
+)
 
 
 def _words(text: str) -> str:
@@ -64,7 +70,10 @@ def _quest_plan(text: str, priority: Optional[str]) -> Tuple[Optional[str], bool
         return preferred, False
     # Before entry both steps are present. After entry even a truncated search line
     # must keep us in the Vale. Khi vào vùng, dòng tìm kiếm bị cắt vẫn ưu tiên hơn nhiệm vụ phụ.
-    if "Red Vale" not in options and re.search(r"\bsearch (?:the )?red va(?:le|k) for\b", line):
+    # A guard label sometimes reads "Rane". Chỉ sửa lỗi OCR này trong tên nhiệm vụ.
+    local = line.replace("rane of power", "rune of power")
+    if "Red Vale" not in options and (re.search(r"\bsearch (?:the )?red va(?:le|k) for\b", line)
+                                      or any(step.lower() in local for step in _VALE_STEPS)):
         return None, True
     return (options[0] if options else None), False
 
@@ -366,6 +375,17 @@ class RouteMemory:
             return
         a = np.asarray(frame)
         objectives = _tracker(a) if a.shape == (568, 960, 3) else ""
+        ordered = sorted(labels, key=lambda item: (item[2], item[1]))
+        tracker = " ".join(s for s, x, y in ordered if 708 <= x < 949 and 163 <= y <= 410)
+        if tel.quest_confidence >= .85 and tel.ocr_age_ms is not None and tel.ocr_age_ms < 500:
+            tracker = f"{tracker} {tel.quest_step}"
+        goal, search = _quest_plan(f"{tracker} {objectives}", self.priority)
+        # Keep local goals through combat and lost markers without authorizing movement.
+        # Ghi nhớ mục tiêu cả khi giao tranh hoặc mất dấu, vẫn phải kiểm tra trước khi đi.
+        if search:
+            self.destination = self.pending = None
+            self.last_quest = -math.inf
+            self.search_until = now + 5
         self.dim_marker = not _field(a)
         if self.dim_marker and (_VALE_SEARCH not in objectives or not _field(a, allow_dim=True)):
             self.pending = self.loot = None
@@ -380,14 +400,7 @@ class RouteMemory:
         # Separate tracker language from floating gate labels. Không nhận chữ nhiệm vụ làm cổng.
         offset = _gate_offset(a) if labels else None
         self.doors = _doors(a, labels) if offset is not None else []
-        ordered = sorted(labels, key=lambda item: (item[2], item[1]))
-        tracker = " ".join(s for s, x, y in ordered if 708 <= x < 949 and 163 <= y <= 410)
-        if tel.quest_confidence >= .85 and tel.ocr_age_ms is not None and tel.ocr_age_ms < 500:
-            tracker = f"{tracker} {tel.quest_step}"
-        goal, search = _quest_plan(f"{tracker} {objectives}", self.priority)
-        if search:
-            self.search_until = now + 5
-        elif goal == "Red Vale" or now >= self.search_until:
+        if goal == "Red Vale" or now >= self.search_until:
             self.search_until = 0.
         elif self.search_until:
             goal = None
@@ -562,6 +575,15 @@ _TRACKER = (
     (199, _VALE_SEARCH, (40, 57, 44, 55, 18, 62, 56, 47, 46, 58, 53, 45, 33, 53, 58, 61, 15,
                          51, 64, 17, 61, 57, 67, 52, 69, 65, 44, 20, 58, 41, 62, 57, 54, 58,
                          12, 47, 63, 68, 49, 61, 64, 61, 65, 59)),
+    (199, _VALE_STEPS[0], (25, 43, 43, 38, 34, 50, 22, 47, 60, 62, 39, 72, 54, 57, 60, 60, 55, 47,
+                           54, 45, 65, 74, 68, 45, 50, 61, 60, 27, 50, 62, 32, 75, 49, 66, 58, 35,
+                           41, 41, 22, 40, 40, 62, 61, 66)),
+    (199, _VALE_STEPS[1], (52, 60, 62, 58, 63, 40, 68, 63, 67, 36, 42, 66, 62, 26, 59,
+                           56, 63, 51, 69, 66, 52, 20, 46, 40, 67, 47, 59, 56)),
+    (208, _VALE_STEPS[2], (33, 55, 54, 50, 61, 58, 49, 40, 54, 66, 22, 68,
+                           57, 69, 64, 30, 47, 53, 32, 52, 57, 73, 58, 52)),
+    (199, _VALE_STEPS[3], (38, 52, 68, 62, 44, 30, 70, 54, 13, 34, 57, 57,
+                           57, 64, 64, 42, 40, 58, 20, 47, 51, 70, 63, 64)),
 )
 
 

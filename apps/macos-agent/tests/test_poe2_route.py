@@ -159,6 +159,31 @@ class TestRouteMemory(unittest.TestCase):
         for i in range(16, 20):
             self.assertEqual(self.step(i, Image.fromarray(a), side).action, "wait")
 
+    def test_rune_objectives_survive_missed_ocr_and_combat(self):
+        """The Vale tracker supersedes secondary exits. Giữ nhiệm vụ tại chỗ dù OCR chỉ đọc nhiệm vụ phụ."""
+        side = [("Travel to Mud Burrow", 891, 229)]
+        for step in ("Defeat the monsters guarding the Rune of Power", "Investigate the Obelisks of Rust",
+                     "Collect the Rune of Power", "Collect all 3 Runes of Power"):
+            with self.subTest(step=step):
+                self.nav.reset()
+                self.assertIsNone(quest_destination(f"{step} Travel to Mud Burrow", "Red Vale"))
+                self.step(0, labels=side)
+                self.assertEqual(self.nav.destination, "Mud Burrow")
+                y, _, ref = next(row for row in _TRACKER if row[1] == step)
+                a = np.asarray(_frame()).copy()
+                a[y, 934-4*len(ref):934, 1] += np.repeat(ref, 4).astype(np.uint8)
+                self.assertIn(step, _tracker(a))
+                self.step(1, Image.fromarray(a), side, detected_state=GameState.COMBAT)
+                self.assertIsNone(self.nav.destination)
+                a[98:100, 888:890] = 35
+                self.assertEqual(self.step(9, Image.fromarray(a), side).action, "wait")
+                self.step(12, labels=side)
+                self.assertEqual(self.nav.summary()["local_search"], "Red Vale")
+                self.assertIsNone(self.nav.destination)
+                self.step(15, labels=side)
+                self.assertEqual(self.nav.destination, "Mud Burrow")
+        self.assertIsNone(quest_destination("Defeat the monsters guarding the Rane of Power Travel to Mud Burrow"))
+
     def test_respawn_marker_needs_both_icons_and_a_pillar(self):
         """A weak marker by itself is unsafe. Dấu tương phản thấp cần xác nhận trụ và hai biểu tượng."""
         a = np.asarray(_frame()).copy()

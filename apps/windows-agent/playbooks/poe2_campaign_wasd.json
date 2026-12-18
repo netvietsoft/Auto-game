@@ -211,6 +211,42 @@
   ],
   "stage_tactics": [
     {
+      "lesson_id": "poe2_060_vale_well",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "red_vale_recovery",
+        "red_vale",
+        "flasks"
+      ],
+      "summary": "Trong lượt ở The Red Vale, nhân vật đã đứng yên ngoài giao tranh với khoảng 22% máu và bình trống. Vào Clearfell Encampment vẫn chưa hồi. Dùng Well đã đưa máu lên khoảng 97% và nạp lại bình.",
+      "recommended_action": "Nếu bình cạn và cần hồi, chọn vị trí an toàn, kiểm tra liên tiếp không mất máu rồi mở cổng. Chờ thấy Clearfell Encampment. Dùng Well rồi đọc lại nhãn The Red Vale tại vị trí mới của cổng. Hủy nếu đang bị đánh.",
+      "evidence_frames": 4,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-18T04:32:00Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ]
+    },
+    {
+      "lesson_id": "poe2_060_vale_obelisks",
+      "kind": "stage_tactic",
+      "stage_tags": [
+        "red_vale_runes",
+        "red_vale",
+        "quest"
+      ],
+      "summary": "Tại The Red Vale, nhiệm vụ Secrets in the Dark chuyển từ tìm Obelisks of Rust sang điều tra trụ, hạ quái canh Rune of Power rồi thu thập rune. Trong lượt này có checkpoint cạnh lửa trại và một mốc khác gần bờ nước.",
+      "recommended_action": "Đọc lại mục tiêu sau mỗi trận và mỗi lần hồi sinh. Ưu tiên khu trụ có nhãn Obelisk of Rust khi đang trong vùng. Không đi Mud Burrow theo dòng nhiệm vụ phụ. Dòng Collect all 3 Runes of Power chỉ là mục tiêu, chưa xác nhận đã đủ ba rune.",
+      "evidence_frames": 5,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-18T04:30:10Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ]
+    },
+    {
       "lesson_id": "poe2_060_red_vale_bridge",
       "kind": "stage_tactic",
       "stage_tags": [
@@ -948,6 +984,24 @@
     }
   },
   "errors_to_avoid": [
+    {
+      "lesson_id": "poe2_060_wide_hud",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "mac_input",
+        "red_vale_hud",
+        "skydive"
+      ],
+      "summary": "Khi Skydive phóng cửa sổ từ 960 × 568 lên 1920 × 972, việc ép cả khung về chiều rộng cũ làm lệch vị trí bình máu. Ba mẫu báo cạn dù còn thấy dung dịch đỏ.",
+      "recommended_action": "Xác minh kích thước cửa sổ mỗi lần đổi bộ điều khiển. Đo vùng bình theo chiều cao vùng chơi và mép trái, tránh suy luận từ ảnh co ngang. Dừng Skydive trước khi trả cửa sổ về 960 × 568 và bật AutoGame.",
+      "evidence_frames": 3,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-18T04:25:00Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ]
+    },
     {
       "lesson_id": "poe2_060_quartz_fn_q",
       "stage_tags": [
