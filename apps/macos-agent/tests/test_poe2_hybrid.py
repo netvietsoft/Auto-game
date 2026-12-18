@@ -11,6 +11,7 @@ from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from nextai_macos.poe2_hybrid import Review, Rotation, Sky, auto_row, decision, instruction, sky_row
 from nextai_macos.poe2_progress import render
+from nextai_macos.poe2_hybrid import LOST, GameState, verify_scene
 
 
 class HybridTests(unittest.TestCase):
@@ -125,6 +126,26 @@ class HybridTests(unittest.TestCase):
             self.assertEqual(rotation.watch(120), 27.)
         self.assertEqual(obs.sample.call_count, 2)
         release.assert_called_once()
+
+    @patch("nextai_macos.poe2_hybrid.time.sleep")
+    @patch("nextai_macos.poe2_hybrid.grab_poe2")
+    @patch("nextai_macos.poe2_hybrid.Tier1VisionPerception")
+    def test_lost_route_requires_two_new_checkpoint_frames(self, vision, grab, sleep):
+        """Reject a modal, mixed or unverifiable scene. Dừng nếu hai ảnh mâu thuẫn hoặc có xác minh."""
+        self.assertEqual(decision(dict(self.note, pause_reason=LOST, control_status="HUMAN_CONTROL"), 1, 1, 100),
+                         "switch")
+        dead = dict(is_dead=True, detected_state=GameState.DEAD, debug_meta={"checkpoint_xy": (480, 430)},
+                    is_loading=False, captcha_detected=False, tab_overlay_open=False, pause_menu_open=False,
+                    checkpoints_modal_open=False, is_modal_open=False)
+        with patch.object(self.sky, "call", return_value=dict(self.status, pid=0, state="closed")):
+            vision.return_value.analyze.side_effect = [Mock(**dead), Mock(**dead)]
+            verify_scene(self.sky)
+            self.assertEqual(grab.call_count, 2)
+            for bad in (dict(captcha_detected=True), dict(debug_meta={}), dict(is_modal_open=True),
+                        dict(is_loading=True), dict(debug_meta={"checkpoint_xy": (15, 40)})):
+                vision.return_value.analyze.side_effect = [Mock(**dead), Mock(**dict(dead, **bad))]
+                with self.assertRaises(Review):
+                    verify_scene(self.sky)
 
     def test_dashboard_shows_independent_evidence(self):
         """Separate sent inputs from passive samples. Tách lệnh đã phát và quan sát thụ động."""

@@ -31,4 +31,8 @@ Khi không truyền tùy chọn `--sky-bridge`, bộ điều phối biên dịch
 
 Ngày 18/12/2026 đã khôi phục nhân vật ở The Red Vale, mở Skydive từ ChatGPT, xác minh bản nháp đã được gửi, ghi 187 mẫu có 110 mẫu giao tranh và đồng bộ một bài học. Sau đó bộ điều phối nhả Skydive, khôi phục kích thước game từ 1920 × 972 về 960 × 568 và xác nhận AutoGame tiếp tục gửi lệnh. Đây là số liệu của lượt đầu. Kết quả đủ 12 giờ cần đọc ở báo cáo cuối.
 
-Bộ kiểm thử macOS và lõi có 240 ca đạt, 2 ca bỏ qua do thiếu ảnh Diablo IV. Ruff, mypy và biên dịch Swift đều đạt. Khi đọc kết quả cần phân biệt số lệnh, số quan sát có chuyển động và số lần vào khu được game ghi trong nhật ký.
+Bộ kiểm thử macOS và lõi có 241 ca đạt, 2 ca bỏ qua do thiếu ảnh Diablo IV. Ruff, mypy và biên dịch Swift đều đạt. Khi đọc kết quả cần phân biệt số lệnh, số quan sát có chuyển động và số lần vào khu được game ghi trong nhật ký.
+
+### Kiểm tra khi mất định vị
+
+Lượt AutoGame gặp `localization_UNKNOWN` khi nhân vật đã bị hạ. Sau khi dừng và nhả quyền AutoGame, trình điều phối xác minh lại cùng cửa sổ game và hai ảnh mới. Chỉ cho phép Skydive kiểm tra đường hoặc hồi sinh khi cả hai lần xác nhận nhân vật đang ở khu chiến đấu hoặc có cùng tọa độ nút checkpoint. Giữ dừng khi người chơi tiếp quản, cần xác minh hoặc bằng chứng không khớp. Thử nghiệm trực tiếp đã xác nhận Skydive nhận lượt tiếp theo.

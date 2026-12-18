@@ -14,20 +14,21 @@ import threading
 import time
 from typing import Any, Optional, Sequence
 
-from .core_loader import StagePlaybookStore, load_macos_profile
+from .core_loader import GameState, StagePlaybookStore, Tier1VisionPerception, load_macos_profile
 from .macos_input import NativeQuartzBackend
 from .macos_runner import MacOSGameAgentRunner
 from .poe2_handoff import sky_process_running
 from .poe2_journal import Journal
 from .poe2_memory import briefing
-from .poe2_observer import Observer
+from .poe2_observer import Observer, grab_poe2
 from .poe2_progress import DASHBOARD, publish_local
 from .poe2_session import Campaign
 
 PROFILE = "poe2_click_to_move"
 HYBRID = DASHBOARD.parent / "hybrid"
 # Gameplay-only conditions eligible for another driver. Chỉ đổi lượt vì sự cố trong game.
-RETRY = {"well_timeout_prepare", "well_timeout_portal", "well_timeout_town", "well_timeout_refill",
+LOST = "P0 SafetyGate PAUSE_REVIEW (wait_timeout=12): localization_UNKNOWN"
+RETRY = {LOST, "well_timeout_prepare", "well_timeout_portal", "well_timeout_town", "well_timeout_refill",
          "well_timeout_return", "no safe route around death site"}
 
 
@@ -158,6 +159,37 @@ class Sky:
         self.pid = 0
 
 
+def verify_scene(sky: Sky) -> None:
+    """Only transfer a lost route with a fresh game HUD or confirmed checkpoint.
+    Chỉ chuyển khi mất hướng nếu xác minh được game hoặc nút hồi sinh trên hai ảnh mới.
+    """
+    vision = Tier1VisionPerception(load_macos_profile(PROFILE))
+    previous = None
+    for i in range(2):
+        status = sky.call("status")
+        if sky.stop.is_set() or status["state"] != "closed" or status["rect"] != sky.anchor:
+            raise Review("game_not_exclusive")
+        if len(sky.anchor) != 4 or sky.anchor[2:] != [960, 568]:
+            raise Review("unverified_bounds")
+        x, y, width, height = sky.anchor
+        image = grab_poe2((x, y, width, height))
+        tel = vision.analyze(image, frame_index=i)
+        if (tel.is_loading or tel.captcha_detected or tel.tab_overlay_open or tel.pause_menu_open
+                or tel.checkpoints_modal_open or tel.is_modal_open):
+            raise Review("scene_obscured")
+        if tel.is_dead and tel.detected_state == GameState.DEAD and tel.debug_meta.get("checkpoint_xy"):
+            scene = ("checkpoint", tel.debug_meta["checkpoint_xy"])
+        elif (not tel.is_dead and tel.hp_pct > 0 and tel.ready_skills and tel.detected_state in (
+                GameState.LOOT, GameState.COMBAT, GameState.WAIT_TARGET, GameState.NAVIGATION)):
+            scene = ("field", None)
+        else:
+            raise Review("unverified_scene")
+        if i and previous != scene:
+            raise Review("scene_changed")
+        previous = scene
+        time.sleep(.2)
+
+
 class Rotation:
     """One clock across both drivers. Cùng một hạn kết thúc cho cả hai bộ chơi."""
 
@@ -245,6 +277,8 @@ class Rotation:
             return False
         if outcome != "switch" or report.get("errors") or report.get("safety_pause") not in RETRY | {None}:
             raise Review("auto_review")
+        if report.get("safety_pause") == LOST:
+            verify_scene(self.sky)
         return True
 
     def watch(self, seconds: float) -> float:
@@ -289,21 +323,17 @@ class Rotation:
 
     def run(self) -> None:
         """Use AutoGame alone if Sky is unavailable. Tiếp tục AutoGame nếu Skydive không khởi động."""
-        try:
-            while not self.stop.is_set() and self.end-time.monotonic() > 10:
-                if not self.auto() or self.end-time.monotonic() < 75:
-                    break
-                seconds = min(self.turn, self.end-time.monotonic()-10)
-                if self.sky.start(seconds, self.turns[-1].get("well_issue", "") != ""):
-                    duration = self.watch(seconds)
-                    if duration < 10 and not self.stop.is_set():
-                        # Return promptly to the verified game. Không quy đổi thời gian chờ thành thời gian chơi.
-                        self.stop.wait(2)
-                else:
-                    self.stop.wait(3)
-        finally:
-            if self.sky.pid:
-                self.sky.release()
+        while not self.stop.is_set() and self.end-time.monotonic() > 10:
+            if not self.auto() or self.end-time.monotonic() < 75:
+                break
+            seconds = min(self.turn, self.end-time.monotonic()-10)
+            if self.sky.start(seconds, self.turns[-1].get("well_issue", "") != ""):
+                duration = self.watch(seconds)
+                if duration < 10 and not self.stop.is_set():
+                    # Return promptly to the verified game. Không quy đổi thời gian chờ thành thời gian chơi.
+                    self.stop.wait(2)
+            else:
+                self.stop.wait(3)
 
 
 def auto_row(stats: dict[str, Any], sync: Optional[str] = None) -> dict[str, Any]:
@@ -321,7 +351,7 @@ def sky_row(stats: dict[str, Any]) -> dict[str, Any]:
 
 def launch(minutes: float = 720, turn_minutes: float = 25, *, helper: Optional[Path] = None,
            start: Optional[datetime] = None, prior: Sequence[dict[str, Any]] = (),
-           owned: Optional[tuple[int, int, list[int]]] = None) -> None:
+           owned: Optional[tuple[int, int, list[int]]] = None, sky_first: bool = False) -> None:
     """Acquire an exclusive local lock. Chỉ chạy một bộ điều phối cho hồ sơ này."""
     if not (0 < minutes <= 720 and 1 <= turn_minutes <= 720 and math.isfinite(minutes+turn_minutes)):
         raise ValueError("duration")
@@ -364,6 +394,11 @@ def launch(minutes: float = 720, turn_minutes: float = 25, *, helper: Optional[P
         try:
             if owned:
                 sky.release()
+            if sky_first:
+                verify_scene(sky)
+                seconds = min(run.turn, run.end-time.monotonic())
+                if seconds > 60 and sky.start(seconds, False):
+                    run.watch(seconds)
             run.run()
         except Review as exc:
             run.issue = str(exc)
@@ -373,4 +408,8 @@ def launch(minutes: float = 720, turn_minutes: float = 25, *, helper: Optional[P
             raise
         finally:
             stop.set()
-            run.publish(final=True)
+            try:
+                if sky.pid:
+                    sky.release()
+            finally:
+                run.publish(final=True)
