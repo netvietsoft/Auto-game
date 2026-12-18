@@ -35,6 +35,7 @@ _VALE_STEPS = (
     "Investigate the Obelisks of Rust",
     "Collect the Rune of Power",
     "Collect all 3 Runes of Power",
+    "Collect the last Rune of Power",
     "Defeat the Rust King to obtain the final Rune of Power",
 )
 

@@ -184,6 +184,19 @@ class TestRouteMemory(unittest.TestCase):
                 self.assertEqual(self.nav.destination, "Mud Burrow")
         self.assertIsNone(quest_destination("Defeat the monsters guarding the Rane of Power Travel to Mud Burrow"))
 
+    def test_last_rune_does_not_select_mud_burrow(self):
+        """Keep the last rune local. Không theo nhiệm vụ phụ khi còn phải nhặt rune cuối."""
+        step = "Collect the last Rune of Power"
+        side = [("Travel to Mud Burrow", 895, 229), ("Travel to Clearfell Encampment", 880, 260)]
+        self.step(0, labels=side)
+        self.assertEqual(self.nav.destination, "Mud Burrow")
+        self.step(1, labels=[(step, 890, 199)] + side)
+        self.assertEqual(self.nav.summary()["local_search"], "Red Vale")
+        self.step(3, labels=side)
+        self.assertIsNone(self.nav.destination)
+        self.assertEqual(quest_destination("Rune of Power Travel to Mud Burrow"), "Mud Burrow")
+        self.assertEqual(quest_destination(f"{step} Travel to the Red Vale"), "Red Vale")
+
     def test_rust_king_objective_blocks_secondary_travel_until_death(self):
         """Read the boss objective again after death. Đọc lại nhiệm vụ sau khi hồi sinh."""
         quest = "Defeat the Rust King to obtain the final Rune of Power"
