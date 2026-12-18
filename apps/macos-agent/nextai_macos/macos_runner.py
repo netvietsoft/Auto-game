@@ -556,6 +556,8 @@ class MacOSGameAgentRunner:
                     self.control_mode = ControlMode.HUMAN_CONTROL
                     safety_pause = "skydive_owns_input"
                 if campaign:
+                    campaign.control_status = self.control_mode.value
+                    campaign.pause_reason = safety_pause
                     campaign.refresh(tick_start)
                 if not focused and self.control_mode == ControlMode.AI_CONTROLLING:
                     unfocused_cycles += 1

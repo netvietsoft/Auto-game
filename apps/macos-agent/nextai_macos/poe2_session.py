@@ -53,6 +53,8 @@ class Campaign:
         self.survey = InventorySurvey()
         self.started = datetime.now()
         self.dashboard_error: Optional[str] = None
+        self.control_status = "starting"
+        self.pause_reason: Optional[str] = None
         self._dashboard: Optional[Path] = None
         self._next_refresh = 0.
         self.journal: Optional[Journal] = None
@@ -111,7 +113,7 @@ class Campaign:
 
     def stats(self) -> Dict[str, Any]:
         """Return sanitized cumulative metrics only. Chỉ xuất số liệu và mã đã kiểm tra."""
-        return dict(map=self.route.summary(), fights=self.fights.summary(), equipment=self.loadout.summary(),
+        return dict(control_status=self.control_status, pause_reason=self.pause_reason, map=self.route.summary(), fights=self.fights.summary(), equipment=self.loadout.summary(),
                     recovery=self.recovery.summary(), ocr=self.reader.status, reads=self.reader.reads,
                     ocr_failures=self.reader.failures, map_error=self._map_error, inputs=self.inputs,
                     well=self.well.summary(), ledger=self.ledger.summary(), bag_surveys=self.survey.completed,
