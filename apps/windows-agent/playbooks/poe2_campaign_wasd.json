@@ -985,6 +985,42 @@
   },
   "errors_to_avoid": [
     {
+      "lesson_id": "poe2_060_rust_king",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "rust_king",
+        "red_vale",
+        "boss"
+      ],
+      "summary": "Ở The Red Vale, khi mục tiêu chuyển sang hạ The Rust King để lấy rune cuối, thanh máu boss xuất hiện cùng các tia điện xanh. Lần đầu vào trận với bình máu còn dưới một phần tư, nhân vật cạn bình rồi chết. Sau hồi sinh, mục tiêu trở lại điều tra trụ và lấy rune.",
+      "recommended_action": "Trước khi chạm Obelisk of Rust, kiểm tra bình và dọn quái gần trụ. Khi có tia điện, thử lăn ngang ra nền trống rồi đánh ngắn. Sau khi hồi sinh đọc lại nhiệm vụ và nhãn trụ. Chưa xác minh cách né này bằng trận thắng.",
+      "evidence_frames": 4,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-18T04:49:51Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ]
+    },
+    {
+      "lesson_id": "poe2_060_vale_shore",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "dead",
+        "red_vale",
+        "red_vale_checkpoint"
+      ],
+      "summary": "Trong một lượt ở The Red Vale, AutoGame quay lại checkpoint gần bờ nước ba lần. Cả ba lượt đều có mẫu bình máu chỉ còn khoảng 8 đến 10% trước khi chết.",
+      "recommended_action": "Nếu vừa hồi sinh ở cùng mốc, kiểm tra bản đồ và chọn nhánh khác thay vì đi lại đường vừa chết. Nếu lại mất máu nhanh, rút khỏi nhóm quái và kiểm tra bình trước khi tiếp cận lần nữa.",
+      "evidence_frames": 3,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-18T04:49:51Z",
+      "profile_ids": [
+        "poe2_click_to_move"
+      ]
+    },
+    {
       "lesson_id": "poe2_060_wide_hud",
       "kind": "error_to_avoid",
       "stage_tags": [

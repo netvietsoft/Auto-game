@@ -184,6 +184,19 @@ class TestRouteMemory(unittest.TestCase):
                 self.assertEqual(self.nav.destination, "Mud Burrow")
         self.assertIsNone(quest_destination("Defeat the monsters guarding the Rane of Power Travel to Mud Burrow"))
 
+    def test_rust_king_objective_blocks_secondary_travel_until_death(self):
+        """Read the boss objective again after death. Đọc lại nhiệm vụ sau khi hồi sinh."""
+        quest = "Defeat the Rust King to obtain the final Rune of Power"
+        side = [("Travel to Mud Burrow", 891, 229)]
+        self.step(0, labels=side)
+        self.assertEqual(self.nav.destination, "Mud Burrow")
+        self.step(1, labels=[(quest, 845, 199)] + side, detected_state=GameState.COMBAT)
+        self.assertIsNone(self.nav.destination)
+        self.assertEqual(self.nav.summary()["local_search"], "Red Vale")
+        self.step(3, labels=side, detected_state=GameState.DEAD)
+        self.assertIsNone(self.nav.summary()["local_search"])
+        self.assertEqual(quest_destination("The Rust King Travel to Mud Burrow"), "Mud Burrow")
+
     def test_respawn_marker_needs_both_icons_and_a_pillar(self):
         """A weak marker by itself is unsafe. Dấu tương phản thấp cần xác nhận trụ và hai biểu tượng."""
         a = np.asarray(_frame()).copy()
