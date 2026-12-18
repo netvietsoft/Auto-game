@@ -62,4 +62,31 @@ apps/macos-agent/.venv/bin/python -B -m unittest discover -s apps/macos-agent/te
 apps/macos-agent/.venv/bin/python -B -m unittest discover -s apps/windows-agent/tests
 ```
 
-Đã thử ngoại tuyến bằng ảnh cũ, tín hiệu mô phỏng và kho Git tạm. Phát lại ảnh kiểm tra được cách chọn cổng Grelwood, bỏ qua Grim Tangle khi tìm Red Vale, đọc kết quả trận Brambleghast và kiểm tra đồ. Chưa xác nhận một phiên chơi thật kéo dài, nâng ngọc thành công trong game hay đăng nhập lại trên máy chủ sau sự cố.
+Đã thử ngoại tuyến bằng ảnh cũ, tín hiệu mô phỏng và kho Git tạm. Phát lại ảnh kiểm tra được cách chọn cổng Grelwood, bỏ qua Grim Tangle khi tìm Red Vale, đọc kết quả trận Brambleghast và kiểm tra đồ. Chưa xác nhận nâng ngọc thành công trong game hay đăng nhập lại trên máy chủ sau sự cố.
+
+## Kiểm thử phối hợp trên Mac ngày 18/12/2026
+
+Mục tiêu là đo ba giờ chơi thực tế với hồ sơ `poe2_click_to_move`. Mỗi thời điểm chỉ có một bộ điều khiển phát lệnh. AutoGame đọc chỉ số trên cửa sổ game cả khi Skydive cầm phím.
+
+| Lượt | Thời gian ghi nhận (giờ, phút, giây) | Kết quả quan sát |
+| --- | ---: | --- |
+| Skydive lần đầu | 02:50:48,69 | Khám phá The Red Vale, giao chiến với The Rust King, ghi nhận cả mục tiêu Kill the Devourer. |
+| AutoGame trước khi hồi máu | 00:01:40,86 | Hồi sinh khi tiếp quản, đi 33 bước theo bản đồ, cạn bình và chờ ở mức 26% máu. |
+| AutoGame sau khi hồi máu | 00:02:23,11 | Đi 44 bước, có 4 lần bị hạ rồi hồi sinh trong khu vực có Bloom Serpent. |
+| Skydive lượt cuối | 00:05:13,82 | Kết thúc với Game Paused khi đang giao chiến với The Rust King ở The Red Vale. |
+| **Tổng** | **03:00:06,48** | Có 4 lượt điều khiển. Thời lượng được ước tính từ các mẫu quan sát. |
+
+Trong 9.427 mẫu đã lọc, bộ nhận diện xếp 1.997 mẫu vào trạng thái giao tranh. Nhật ký ghi nhận ít nhất 20 lần hiện màn hình tử vong, trong đó một lần xảy ra lúc bàn giao. Số mẫu giao tranh không cho biết số quái bị hạ. Chưa có đủ bằng chứng xác nhận hạ The Rust King, The Devourer hay lấy rune cuối.
+
+### Những lần cần can thiệp
+
+- Skydive tạm dừng ở mốc sử dụng tuần 50%. Sau thao tác Continue, nhân vật hồi sinh và đi tiếp. Không cộng thời gian Skydive chờ xác nhận, chuyển bộ điều khiển, lượt về giếng được điều khiển riêng hay lúc đang soạn lệnh. Đã loại 52 mẫu tử vong lặp và 18 mẫu khi lệnh vẫn là bản nháp. Đồng hồ đo thời gian quan sát khi điều khiển và có tính cả chuyển cảnh trong game. Phiên có gián đoạn.
+- Khi AutoGame hết bình ở 26% máu và chờ quá 30 giây, Codex đã dùng các lệnh riêng để kiểm tra khu vực an toàn rồi mở cổng. Vào Clearfell Encampment vẫn còn 26% máu. Dùng Well đưa chỉ số lên khoảng 97%. Cần tự nhận diện và kiểm tra từng bước đi giếng trước khi có thể vận hành hoàn toàn tự động.
+- Cả hai lần AutoGame trực tiếp điều khiển đều có 0 chu kỳ mất tiêu điểm và 0 lỗi thực thi. Tuy nhiên, lần sau vẫn lặp đường nguy hiểm. Cần kiểm tra hướng đạn và lối rút sau khi hồi sinh, nhất là khi gặp Bloom Serpent.
+
+### Thay đổi đã kiểm tra
+
+- Đọc lại tên The Rust King tại thanh boss. Bỏ kết quả đo máu cũ sau khi đổi kích thước cửa sổ hoặc mất thanh máu. Không tự suy ra thắng từ việc boss biến mất.
+- Đối chiếu chữ You Have Died và nút hồi sinh trên ảnh thu nhỏ khi cầu máu trống. Kết quả đối chiếu chỉ dùng cho thống kê, không cấp quyền bấm.
+- Bổ sung Collect the last Rune of Power. Với mục tiêu này, AutoGame giữ nhiệm vụ trong vùng và bỏ qua dòng Travel to Mud Burrow bên dưới.
+- Hai bộ kiểm thử có 137 ca đạt và 2 ca bỏ qua vì thiếu ảnh Diablo IV. Ruff và mypy đạt trên 7 tệp Python đã sửa.
