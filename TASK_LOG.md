@@ -633,3 +633,13 @@ Cơ chế quản lý: Thư ký (Agent 0 - Orchestrator) đồng bộ và xác nh
 
 - TASK-059 mở rộng theo yêu cầu dùng chung Skydive. Thêm apps/macos-agent/nextai_macos/poe2_memory.py và apps/windows-agent/playbooks/episodes/poe2_click_to_move.json. Đã ghi tám bài học vào kho, kiểm tra lại bằng ảnh cũ và hai bộ unittest. Cần thử ghi, nạp và kiểm tra quyền Skydive.
 - Đã ghi một lượt AutoGame từ 1.152 mẫu HUD. Chạy lại 42 kiểm thử Windows và 19 macOS, 59 đạt và hai bỏ qua do thiếu dữ liệu Diablo IV. Ruff và mypy đạt trên sáu tệp Python. Hướng dẫn cho phiên dùng Skydive nằm ở Report/21_PoE2_Mac.md.
+
+## TASK-060 · Tự động hóa PoE 2 trên Mac
+
+Yêu cầu của chủ dự án ngày 18/12/2026. Dùng lại kho kinh nghiệm hiện có. Ghi nhớ đường đi và tránh vòng lặp theo từng bản đồ. Đọc nhiệm vụ và kiểm tra tên cổng. Theo dõi hành vi từng boss, né và chưng cất sau thắng thua. Tự so trang bị và nâng kỹ năng theo phạm vi người chơi cấp. Phát hiện treo, thử kết nối lại có giới hạn. Tự commit và đồng bộ kinh nghiệm đã lọc về đúng nhánh GitHub.
+
+Phạm vi files_allowed gồm apps/macos-agent/nextai_macos, apps/macos-agent/tests, apps/windows-agent/nextai_agent/{tactical_brain,perception,navigation_engine,knowledge_distiller}.py, apps/windows-agent/playbooks/episodes/{poe2_click_to_move,poe2_fights}.json, TASK_LOG.md, PROJECT_MEMORY.md, UPDATETODOS.md và Report/24_PoE2_Mac.md. Giữ nguyên Docs/** và .ai/** đang khóa.
+
+Kiểm tra bằng phát lại ngoại tuyến và đầu vào mô phỏng. Không phát phím khi mất tiêu điểm, có người thao tác, CAPTCHA hoặc thiếu bằng chứng. Tách dữ liệu suy đoán, tránh lưu ảnh, tên, chat và thông tin xác thực vào Git. Không dùng bàn phím hay chi vật phẩm trong game để thử mã. Không tự ý đưa thay đổi khác lên GitHub.
+
+Đã bổ sung bộ điều phối cho hồ sơ poe2_click_to_move, OCR tiếng Anh trên máy, kiểm tra đường và cổng, thống kê chiến đấu, kiểm tra đồ, khôi phục và đồng bộ Git. Phát lại ảnh cũ, thử mất kết nối và hai kho Git tạm. Hai bộ kiểm thử đạt 120 ca, bỏ qua 2 ca thiếu ảnh Diablo IV. Ruff và mypy đạt trên 18 tệp Python. Chưa thử chơi thật hoặc tiêu ngọc. Xem Report/24_PoE2_Mac.md.

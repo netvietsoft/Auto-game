@@ -80,3 +80,9 @@ Cập nhật lần cuối: 2026-09-14 17:25 | Quản lý: Thư ký (Agent 0 - Or
 
 ## TASK-059 · PoE 2 trên Mac
 - [x] Chia sẻ bài học theo bộ phím, sửa nhận diện máu thấp, hồi sinh và tải cảnh. Đã kiểm tra nạp và ghi sau lượt chơi. Xem [hướng dẫn](Report/21_PoE2_Mac.md).
+
+## TASK-060 · 18/12/2026
+
+- [x] Bổ sung ghi nhớ đường, đọc nhiệm vụ và cổng, học theo trận, chọn đồ, nâng kỹ năng, khôi phục và đồng bộ kinh nghiệm đã lọc.
+- [x] Thử tự động, phát lại ngoại tuyến và kiểm tra nhánh Git bằng kho tạm.
+- [ ] Phiên chơi thật tiếp theo cần đối chiếu cảnh vào lại server, cấp kỹ năng sau nâng nếu được phép, và thời gian thực sự điều khiển được game.

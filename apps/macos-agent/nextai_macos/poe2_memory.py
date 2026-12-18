@@ -10,6 +10,8 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List
 
 from .core_loader import StagePlaybookStore, load_macos_profile
+from .poe2_fights import fight_briefing
+from .poe2_sync import ExperienceSync
 
 
 def briefing(store: StagePlaybookStore, profile_id: str) -> List[str]:
@@ -44,6 +46,8 @@ def briefing(store: StagePlaybookStore, profile_id: str) -> List[str]:
         for text in ctx["errors_to_avoid"] + ctx["best_practices"]:
             if text not in lines:
                 lines.append(text)
+    if profile_id == "poe2_click_to_move":
+        lines.extend(fight_briefing(store.playbooks_dir / "episodes"))
     return lines
 
 
@@ -72,7 +76,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", default="poe2_click_to_move")
     parser.add_argument("--record", type=Path, help="One completed session of HUD observations (JSONL)")
+    parser.add_argument("--sync-only", action="store_true", help="Retry verified PoE 2 experience sync")
     args = parser.parse_args()
+    if args.sync_only:
+        if args.record or args.profile != "poe2_click_to_move":
+            parser.error("--sync-only requires the click profile and no recording")
+        sync_result = ExperienceSync().publish()
+        print(json.dumps(sync_result))
+        if sync_result["status"] == "blocked":
+            raise SystemExit(1)
+        return
     profile = load_macos_profile(args.profile)
     if profile.genre != "POE2_ARPG":
         parser.error("Expected a PoE 2 profile")
@@ -83,7 +96,9 @@ def main() -> None:
         if not rows:
             parser.error("Empty session")
         result = store.distill_episode_reflection(profile.profile_id, rows, persist=True)
-        print(json.dumps({"observations": len(rows), "reflections": result}, ensure_ascii=False))
+        sync = ExperienceSync()
+        synced = sync.publish() if profile.profile_id == "poe2_click_to_move" and sync.enabled() else None
+        print(json.dumps({"observations": len(rows), "reflections": result, "sync": synced}, ensure_ascii=False))
     else:
         print("\n".join(briefing(store, profile.profile_id)))
 

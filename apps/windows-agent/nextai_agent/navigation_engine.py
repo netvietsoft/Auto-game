@@ -1324,10 +1324,11 @@ class MinimapTerrainGridMapper:
                 draw.line([(sx, sy), (wx, wy)], fill=(0, 242, 254), width=max(3, cpx // 2))
                 draw.ellipse((wx - 5, wy - 5, wx + 5, wy + 5), fill=(0, 242, 254), outline=(255, 255, 255), width=1)
         if result.goal_cell is not None:
-            gx = (result.goal_cell[0] + 0.5) * cpx
-            gy = (result.goal_cell[1] + 0.5) * cpx
+            # Keep subpixel goal coordinates separate. Tách tọa độ tâm đích khỏi chỉ số ô.
+            goal_x = (result.goal_cell[0] + 0.5) * cpx
+            goal_y = (result.goal_cell[1] + 0.5) * cpx
             r_g = max(5, cpx)
-            draw.rectangle((gx - r_g, gy - r_g, gx + r_g, gy + r_g), outline=(255, 225, 40), width=3)
+            draw.rectangle((goal_x - r_g, goal_y - r_g, goal_x + r_g, goal_y + r_g), outline=(255, 225, 40), width=3)
 
         out_path = Path(out_path)
         out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1484,11 +1485,15 @@ class FinalActionSafetyGate:
 
         # Non-movement protective actions (flasks, dodge key_tap, Esc modal close, wait)
         is_move_proposal = proposal.action in ("hold_move", "move_click") or (
-            proposal.action == "key_combo" and proposal.state == GameState.NAVIGATION.value
+            # Q moves in the calibrated Mac profile. Kiểm cả lệnh di chuyển Q qua hành lang.
+            proposal.action in ("key_combo", "aim_and_key") and proposal.state == GameState.NAVIGATION.value
         )
         if not is_move_proposal:
             # Track prolonged wait due to missing minimap / unknown localization / ambiguous target -> PAUSE_REVIEW (P0)!
-            if is_poe2 and self.strict_evidence_mode and proposal.action == "wait":
+            # A combat cooldown does not require a map fix. Chờ hồi chiêu không cần xác định đường đi.
+            combat_wait = (telemetry.debug_meta.get("mac_campaign") and proposal.state == GameState.COMBAT.value
+                           and telemetry.detected_state == GameState.COMBAT)
+            if is_poe2 and self.strict_evidence_mode and proposal.action == "wait" and not combat_wait:
                 if telemetry.localization_status != "OK":
                     return self._hold_or_pause(f"localization_{telemetry.localization_status}", telemetry, frame)
                 if telemetry.target_status in ("WAIT_TARGET", "NO_TARGET"):

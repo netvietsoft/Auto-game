@@ -7,9 +7,9 @@ from __future__ import annotations
 
 import json
 import time
-from collections import Counter
+from collections import Counter, deque
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Deque, Dict, List, Optional, Union
 
 from PIL import Image
 
@@ -40,6 +40,9 @@ from .macos_input import (
     QuartzBackendProtocol,
 )
 from .macos_permissions import check_macos_permissions
+from .poe2_session import Campaign, CampaignOptions
+from .poe2_recovery import ClientRestart
+from .poe2_sync import ExperienceSync
 
 
 class MacOSGameAgentRunner:
@@ -63,18 +66,25 @@ class MacOSGameAgentRunner:
         window_inspector: Optional[Any] = None,
         student_model_path: Optional[Path] = None,
         record_demos_path: Optional[Path] = None,
+        campaign_options: Optional[CampaignOptions] = None,
     ):
         self.profile = profile
         self.mode = mode.lower()
         self.dry_run = self.mode == "replay"
+        options = campaign_options or CampaignOptions()
+        self.campaign_options = (options if options.enabled and profile.profile_id == "poe2_click_to_move"
+                                 and self.mode in ("live", "replay") else None)
+        if self.campaign_options and not self.dry_run and allow_any_window:
+            raise ValueError("PoE 2 requires a verified game window")
         self.target_fps = max(0.2, float(target_fps))
 
         self.quartz_backend: QuartzBackendProtocol = quartz_backend or NativeQuartzBackend()
         self.focus_guard = MacOSFocusGuard(
-            process_names=profile.target_process_names,
+            process_names=(["Path of Exile 2", *profile.target_process_names] if self.campaign_options
+                           else profile.target_process_names),
             title_keywords=profile.window_title_keywords,
             allow_any_window=allow_any_window or self.dry_run,
-            require_both=(profile.genre == "WEB_NEWS_READER"),
+            require_both=(profile.genre == "WEB_NEWS_READER" or bool(self.campaign_options)),
             window_inspector=window_inspector,
         )
         self.takeover = MacOSHumanTakeoverMonitor(
@@ -102,7 +112,7 @@ class MacOSGameAgentRunner:
         self.brain = HybridTacticalBrain(
             profile=profile,
             backend_url=backend_url,
-            enable_backend_vlm=enable_backend,
+            enable_backend_vlm=enable_backend and self.campaign_options is None,
             backend_mode=backend_mode,
             provider=provider,
             student_policy=self.student_policy,
@@ -140,6 +150,21 @@ class MacOSGameAgentRunner:
         self.controller.release_all()
         self.control_mode = ControlMode.STOPPED
 
+    def _campaign_input_ok(self, rect: tuple[int, int, int, int], frame_time: float) -> bool:
+        """Recheck after slow OCR. Hủy lệnh khi đổi cửa sổ, mất tiêu điểm hoặc người chơi tiếp quản."""
+        focused, info = self.focus_guard.is_target_foreground()
+        events = self.takeover.poll_events(dry_run=False)
+        if events["emergency_triggered"]:
+            self.request_stop()
+            return False
+        if (not focused or info.get("rect") != rect or events["human_moved_mouse"] or events["toggle_triggered"]
+                or self.control_mode != ControlMode.AI_CONTROLLING or self._stop_requested):
+            self.controller.release_all()
+            self.takeover.reset_ai_cursor()
+            self.control_mode = ControlMode.HUMAN_CONTROL
+            return False
+        return self.mission_guard.can_continue() and time.monotonic() - frame_time <= 2.0
+
     def execute_action(self, action: AgentAction) -> None:
         """Translate a high-level AgentAction into humanized Quartz CGEvent mouse/keyboard commands."""
         if action.safety_hold or action.action == "pause_human":
@@ -150,6 +175,16 @@ class MacOSGameAgentRunner:
         if action.action == "wait":
             if not self.dry_run:
                 time.sleep(min(0.5, action.hold_ms / 1000.0))
+            return
+
+        # Calibrated buttons and inventory slots need exact points. Không làm lệch tâm ô trang bị.
+        if (action.decision_source in {"poe2_loadout", "poe2_recovery", "poe2_route"}
+                and action.action in ("hover", "move_click") and action.x is not None and action.y is not None):
+            if action.action == "hover":
+                self.controller.move_smooth(action.x, action.y, jitter_px=0.)
+            else:
+                self.controller.click_at(action.x, action.y, button=action.button or "left",
+                                         hold_ms=action.hold_ms, jitter_px=0.)
             return
 
         if action.action == "key_tap" and action.key:
@@ -192,6 +227,8 @@ class MacOSGameAgentRunner:
     ) -> Dict[str, Any]:
         """Run deterministic Dry-Run replay on MP4 video or extracted frame folder (works on macOS & CI)."""
         t0 = time.monotonic()
+        if not self.dry_run:
+            raise ValueError("Replay requires a dry-run controller")
         source: Union[VideoReplayCapture, FrameFolderCapture]
         if video_path is not None:
             source = VideoReplayCapture(
@@ -213,6 +250,9 @@ class MacOSGameAgentRunner:
         source_counts: Counter[str] = Counter()
         timeline_records: List[Dict[str, Any]] = []
         best_preview: Optional[tuple[Image.Image, ActionTelemetrySnapshot]] = None
+        campaign = Campaign(self.playbook_store, self.campaign_options, False) if self.campaign_options else None
+        if campaign:
+            self.brain.load_session_lessons(mac_live=True)
         frames_processed = 0
         perception_times: List[float] = []
 
@@ -225,8 +265,12 @@ class MacOSGameAgentRunner:
 
                 tel = self.perception.analyze(img, frame_index=idx)
                 perception_times.append(tel.perception_ms)
-                action = self.brain.decide(tel, frame=img, now_s=idx / max(0.5, fps))
+                moment = idx / max(0.5, fps)
+                action = (campaign.decide(self.brain, tel, img, moment) if campaign
+                          else self.brain.decide(tel, frame=img, now_s=moment))
                 self.execute_action(action)
+                if campaign:
+                    campaign.confirmed(action, moment)
                 if self.recorder is not None:
                     self.recorder.record(tel, action)
                 self.mission_guard.record_success()
@@ -278,6 +322,7 @@ class MacOSGameAgentRunner:
                 })
         finally:
             self.controller.release_all()
+            replay_campaign = campaign.finish() if campaign else None
             if self.ui is not None:
                 self.ui.close()
 
@@ -293,6 +338,7 @@ class MacOSGameAgentRunner:
             "profile_id": self.profile.profile_id,
             "source": source_label,
             "frames_processed": frames_processed,
+            "campaign": replay_campaign,
             "duration_s": round(time.monotonic() - t0, 2),
             "avg_perception_ms": round(sum(perception_times) / max(1, len(perception_times)), 2),
             "os_events_sent": self.controller.os_events_sent,
@@ -342,6 +388,17 @@ class MacOSGameAgentRunner:
         # Reload before control, including repeated runs. Đọc lại kinh nghiệm trước mỗi lượt chơi.
         learn = self.mode == "live" and self.profile.genre == "POE2_ARPG"
         self.brain.load_session_lessons(mac_live=learn)
+        # Automated tests cannot publish or update the user's route cache. Tách đầu vào giả.
+        real = learn and capture_override is None and not skip_permission_check
+        campaign = (Campaign(self.playbook_store, self.campaign_options, real)
+                    if learn and self.campaign_options else None)
+        restart = ClientRestart() if (real and self.campaign_options and self.campaign_options.reopen) else None
+        restart_failed = False
+        safety_pause: Optional[str] = None
+        sync_report = None
+        sync = ExperienceSync()
+        publish = bool(campaign and real and self.campaign_options and
+                       (self.campaign_options.sync if self.campaign_options.sync is not None else sync.enabled()))
         reflections: List[Dict[str, Any]] = []
         memory_error = None
         capture = capture_override or MacOSWindowCapture(crop_roi=self.profile.viewport_crop)
@@ -349,7 +406,11 @@ class MacOSGameAgentRunner:
         frame_interval = 1.0 / self.target_fps
         cycles = 0
         t0 = time.monotonic()
-        action_log: List[Dict[str, Any]] = []
+        action_log: Deque[Dict[str, Any]] = deque(maxlen=1024 if campaign else None)
+        # Compact state history for multi-hour aggregation. Tránh giữ toàn bộ lệnh của phiên dài.
+        observations: List[tuple[str, float, bool, bool, bool, bool]] = []
+        last_capture: Optional[float] = None
+        owned = False
         best_preview: Optional[tuple[Image.Image, ActionTelemetrySnapshot]] = None
         synced_once = False
         unfocused_cycles = 0
@@ -381,6 +442,22 @@ class MacOSGameAgentRunner:
                 last_fg_title = str(win_info.get("title") or "")
                 if not focused and self.control_mode == ControlMode.AI_CONTROLLING:
                     unfocused_cycles += 1
+                if campaign:
+                    active = focused and self.control_mode == ControlMode.AI_CONTROLLING
+                    if owned and not active:
+                        self.controller.release_all()
+                        self.takeover.reset_ai_cursor()
+                        synced_once = False
+                        campaign.interrupt()
+                    owned = active
+                    if restart:
+                        status = restart.poll(tick_start, self.control_mode == ControlMode.AI_CONTROLLING, focused)
+                        if status == "rejoin":
+                            campaign.recovery.begin_rejoin(tick_start)
+                        elif status == "stop":
+                            restart_failed = True
+                            self.request_stop()
+                            break
                 rect = win_info["rect"]
                 if not isinstance(rect, tuple) or len(rect) != 4 or not all(isinstance(n, int) for n in rect):
                     raise ValueError("Invalid target window bounds")
@@ -398,20 +475,44 @@ class MacOSGameAgentRunner:
 
                 if focused and self.control_mode == ControlMode.AI_CONTROLLING:
                     try:
+                        captured_at = time.monotonic()
                         captured_img = capture.grab(rect)
+                        last_capture = time.monotonic()
                         tel = self.perception.analyze(captured_img, frame_index=cycles)
                         hp_pct, res_pct = tel.hp_pct, tel.resource_pct
                         enemies_n, loot_n = len(tel.enemies), len(tel.loot_items)
                         heading, gstate, p_ms = tel.minimap_heading, tel.detected_state, tel.perception_ms
 
-                        last_action = self.brain.decide(tel, frame=captured_img)
+                        if campaign:
+                            last_action = campaign.decide(self.brain, tel, captured_img, last_capture)
+                            safety_pause = (last_action.reason if last_action.safety_hold or
+                                            last_action.action == "pause_human" else None)
+                            if (last_action.action not in ("pause_human", "wait") and not last_action.safety_hold
+                                    and not self._campaign_input_ok(rect, captured_at)):
+                                campaign.interrupt()
+                                last_action = AgentAction("wait", reason="expired or interrupted", hold_ms=0)
+                            if self.control_mode == ControlMode.STOPPED:
+                                break
+                        else:
+                            last_action = self.brain.decide(tel, frame=captured_img)
+                        events_before = self.controller.os_events_sent
                         self.execute_action(last_action)
+                        if campaign:
+                            if self.controller.os_events_sent > events_before:
+                                campaign.confirmed(last_action, time.monotonic())
+                            elif last_action.action not in ("wait", "pause_human") and not last_action.safety_hold:
+                                # Discard unexecuted proposals. Không học từ lệnh không gửi được.
+                                campaign.interrupt()
+                            observations.append((gstate.value, float(hp_pct), bool(tel.is_stuck),
+                                                 bool(tel.is_loading), bool(tel.is_dead), bool(tel.is_modal_open)))
+                            if len(self.controller.recorded_events) > 1024:
+                                self.controller.recorded_events.clear()
                         if self.recorder is not None:
                             self.recorder.record(tel, last_action)
                         self.mission_guard.record_success()
                         action_log.append({
                             "cycle": cycles,
-                            "window_title": last_fg_title[:90],
+                            "window_title": "" if campaign else last_fg_title[:90],
                             "state": gstate.value,
                             "motion_delta": tel.motion_delta,
                             "hp_pct": tel.hp_pct,
@@ -423,7 +524,10 @@ class MacOSGameAgentRunner:
                             "os_events_total": self.controller.os_events_sent,
                         })
                     except Exception as exc:
-                        self.mission_guard.record_error(str(exc))
+                        if campaign:
+                            self.controller.release_all()
+                            campaign.interrupt()
+                        self.mission_guard.record_error(type(exc).__name__ if campaign else str(exc))
 
                 c_state: Dict[str, Any] = self.controller.get_telemetry_state()
                 snap = ActionTelemetrySnapshot(
@@ -462,12 +566,27 @@ class MacOSGameAgentRunner:
             self.controller.release_all()
             if self.ui is not None:
                 self.ui.close()
+            # Exclude Git latency from the gameplay clock. Tách thời gian Git khỏi thời gian chơi.
+            stopped_at = time.monotonic()
+            inactive_tail = stopped_at - (campaign.last_input if campaign and campaign.last_input is not None else t0)
+            live_campaign = campaign.finish() if campaign else None
             # Never save a simulation or an idle session. Không ghi phát lại hoặc phiên không có dữ liệu.
-            if learn and action_log:
+            if learn and action_log and (real or self.playbook_store.playbooks_dir != StagePlaybookStore().playbooks_dir):
                 try:
-                    reflections = self.playbook_store.distill_episode_reflection(
-                        self.profile.profile_id, action_log, persist=True
-                    )
+                    # Feed all observations, not just the preview ring. Dùng cả lượt khi chưng cất.
+                    if campaign:
+                        rows = (dict(state=state, hp_pct=hp, is_stuck=stuck, is_loading=loading,
+                                     is_dead=dead, is_modal_open=modal)
+                                for state, hp, stuck, loading, dead, modal in observations)
+                        reflections = self.playbook_store.distill_episode_reflection(
+                            self.profile.profile_id, rows, persist=True
+                        )
+                        if publish:
+                            sync_report = sync.publish()
+                    else:
+                        reflections = self.playbook_store.distill_episode_reflection(
+                            self.profile.profile_id, list(action_log), persist=True
+                        )
                 except (OSError, ValueError, KeyError, TypeError) as exc:
                     memory_error = type(exc).__name__
 
@@ -477,7 +596,18 @@ class MacOSGameAgentRunner:
             preview_saved = str(saved_p)
 
         report: Dict[str, Any] = {
-            "ok": memory_error is None,
+            "client_reopened": bool(restart and restart.reopened),
+            "restart_failed": restart_failed,
+            "safety_pause": safety_pause,
+            "ok": (not safety_pause and not restart_failed and memory_error is None and not (sync_report and sync_report["status"] == "blocked")
+                   and not (campaign and (self.mission_guard.total_errors or not observations
+                            or inactive_tail >= 60 or campaign.recovery.pending or campaign.recovery.reason
+                            or campaign.fights.error or (live_campaign or {}).get("map_error")))),
+            "campaign": live_campaign,
+            "sync": sync_report,
+            "inactive_tail_s": round(inactive_tail, 2) if campaign else None,
+            "last_frame_s": round(last_capture - t0, 2) if last_capture is not None else None,
+            "last_input_s": round(campaign.last_input - t0, 2) if campaign and campaign.last_input is not None else None,
             "distilled_reflections": reflections,
             "memory_error": memory_error,
             "platform": "macos",
@@ -487,7 +617,7 @@ class MacOSGameAgentRunner:
             "actions_executed": self.mission_guard.actions_completed,
             "os_events_sent": self.controller.os_events_sent,
             "unfocused_cycles": unfocused_cycles,
-            "last_foreground_title": last_fg_title,
+            "last_foreground_title": "" if campaign else last_fg_title,
             "final_control_mode": self.control_mode.value,
             "errors": self.mission_guard.total_errors,
             "halted_reason": self.mission_guard.halted_reason,
@@ -495,9 +625,9 @@ class MacOSGameAgentRunner:
             "dagger_escalations": self.brain.dagger_escalations,
             "recorder_summary": self.recorder.summary() if self.recorder else None,
             "pacing_status": self.pacing.get_status(),
-            "duration_s": round(time.monotonic() - t0, 2),
+            "duration_s": round(stopped_at - t0, 2),
             "preview_png": preview_saved,
-            "action_log": action_log,
+            "action_log": list(action_log),
         }
         if report_out is not None:
             rp = Path(report_out)

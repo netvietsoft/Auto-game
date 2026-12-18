@@ -19,7 +19,7 @@ import re
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 PLAYBOOKS_DIR = Path(__file__).resolve().parent.parent / "playbooks"
 
@@ -75,6 +75,17 @@ class SafetyCriticGate:
                 f"HELD_CANDIDATE: Needs >= {self.min_evidence_frames} evidence frames (has {lesson.evidence_frames})",
             )
         return True, "APPROVED: Passed compliance, quality, and evidence thresholds"
+
+
+# Source of the only prose accepted for automatic sync. Chỉ đồng bộ các thông điệp cố định này.
+POE2_PATTERNS = (
+    ("low_hp", "combat", "Máu xuống thấp khi giao tranh.",
+     "Kiểm tra bình máu phím 1 và né bằng Space khi gặp đòn mạnh."),
+    ("stuck", "navigation", "Chuyển động thấp khi dò đường.",
+     "Dừng lặp hướng cũ, đối chiếu vật cản và nhánh chưa khám phá trên bản đồ."),
+    ("deaths", "dead", "Đã gặp màn hình tử vong.",
+     "Chỉ hồi sinh khi thấy nút checkpoint. Đợi tải xong rồi kiểm tra lại máu."),
+)
 
 
 class StagePlaybookStore:
@@ -243,7 +254,7 @@ class StagePlaybookStore:
     def distill_episode_reflection(
         self,
         profile_id: str,
-        episode_records: Sequence[Dict[str, Any]],
+        episode_records: Iterable[Dict[str, Any]],
         persist: bool = False,
     ) -> List[Dict[str, Any]]:
         """Analyze a completed episode's timeline records and propose evidence-backed lessons.
@@ -255,6 +266,9 @@ class StagePlaybookStore:
         if 'poe2' in profile_id.lower():
             return self._reflect_poe2(profile_id, episode_records, persist)
 
+        # Replay non-PoE generators for every metric. Dùng lại cùng dữ liệu để tính từng chỉ số.
+        if not isinstance(episode_records, Sequence):
+            episode_records = list(episode_records)
         low_hp_hits = sum(1 for r in episode_records if float(r.get("hp_pct", 100.0)) <= 45.0)
         stuck_hits = sum(1 for r in episode_records if bool(r.get("is_stuck", False)))
         modal_hits = sum(1 for r in episode_records if str(r.get("state", "")).upper() in ("INVENTORY", "BLACKSMITH"))
@@ -328,7 +342,7 @@ class StagePlaybookStore:
         return proposed
 
     def _reflect_poe2(
-        self, profile_id: str, records: Sequence[Dict[str, Any]], persist: bool
+        self, profile_id: str, records: Iterable[Dict[str, Any]], persist: bool
     ) -> List[Dict[str, Any]]:
         """Store counters and reviewed tips only. Chỉ lưu bộ đếm và bài học đã qua kiểm định."""
         # Separate file per profile. Không sao chép sổ tay chung vào tệp riêng làm mất bản cập nhật.
@@ -390,21 +404,15 @@ class StagePlaybookStore:
                 counts["stuck"] += 3 if stationary_frames == 3 else 1
             previous_hp = hp
 
+        if not counts["frames"]:
+            return []
         data["sessions"] += 1
         data["last_session"] = counts
         for name, count in counts.items():
             data["totals"][name] = data["totals"].get(name, 0) + count
         # Frame counts cannot prove a kill. Số khung hình không chứng minh đã hạ quái.
-        patterns = [
-            ("low_hp", "combat", "Máu xuống thấp khi giao tranh.",
-             "Kiểm tra bình máu phím 1 và né bằng Space khi gặp đòn mạnh."),
-            ("stuck", "navigation", "Chuyển động thấp khi dò đường.",
-             "Dừng lặp hướng cũ, đối chiếu vật cản và nhánh chưa khám phá trên bản đồ."),
-            ("deaths", "dead", "Đã gặp màn hình tử vong.",
-             "Chỉ hồi sinh khi thấy nút checkpoint. Đợi tải xong rồi kiểm tra lại máu."),
-        ]
         results = []
-        for name, tag, summary, tip in patterns:
+        for name, tag, summary, tip in POE2_PATTERNS:
             if not counts[name]:
                 continue
             lid = "poe2_episode_" + name

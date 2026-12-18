@@ -243,6 +243,9 @@ class HybridTacticalBrain:
         th = self.profile.thresholds
         hp_evade = th.get("hp_evade_pct", 35.0)
         hp_potion = max(self._guard_hp, th.get("hp_potion_pct", 55.0))
+        # Match the campaign's travel threshold. Hồi phục trước khi tiếp tục tìm đường.
+        if telemetry.debug_meta.get("mac_campaign") and not telemetry.enemies and telemetry.hp_pct < 65:
+            hp_potion = max(hp_potion, 65.)
         if (self._mac_attack_slots is not None and telemetry.debug_meta.get("fire_warning")
                 and telemetry.hp_delta <= -4 and not telemetry.tab_overlay_open):
             hp_potion = max(hp_potion, 82.0)
@@ -591,6 +594,8 @@ class HybridTacticalBrain:
         """Only aim at measured bodies or a recent incoming hit. Chỉ nhắm quái thấy rõ hoặc hướng vừa trúng đòn."""
         state = GameState.COMBAT.value
         w, h = tel.screen_width, tel.screen_height
+        # Use bounded policy flags only. Chỉ dùng cờ đã giới hạn, không thực thi nội dung OCR.
+        tactics = tel.debug_meta.get("fight_tactics") or {}
         # Roll across the purple volley even during a slam. Cắt ngang đường đạn tím, tránh bấm liên tiếp.
         flash = tel.debug_meta.get("bramble_flash")
         if flash and now - self._last_evade_ts > 1.04:
@@ -616,7 +621,10 @@ class HybridTacticalBrain:
             return AgentAction(action="wait", state=state, reason="Reacquire body, ignore top bar")
         # Require an observed threat and damage. Chỉ né sớm khi thấy hướng địch và đang mất máu.
         fire = bool(tel.debug_meta.get("fire_warning"))
-        if fire and tel.hp_delta <= -4 and now - self._last_evade_ts >= 1.35:
+        # Repeated burst losses justify an earlier escape on another measured hit.
+        # Sau nhiều trận thua vì đòn nặng, né sớm khi lại trúng đòn và xác định được hướng.
+        burst = tactics.get("evade_burst") is True and tel.hp_delta <= -12
+        if ((fire and tel.hp_delta <= -4) or burst) and now - self._last_evade_ts >= 1.35:
             dx, dy = w / 2 - x, h * .48 - y
             distance = math.hypot(dx, dy)
             if distance >= 5:
@@ -625,7 +633,8 @@ class HybridTacticalBrain:
                 return AgentAction(action="aim_and_key", state=state, key="space", hold_ms=55,
                                    x=round(w * .5 + .15 * w * dx / distance),
                                    y=round(h * .48 + .17 * h * dy / distance),
-                                   reason="Roll away from fire and observed attacker", confidence=.83)
+                                   reason="Evade repeated burst" if burst else "Roll away from fire and observed attacker",
+                                   confidence=.83)
         if now < self._warrior_busy_until:
             return AgentAction(action="wait", state=state, hold_ms=90, reason="Finish current attack")
         # Slam advances the player. Avoid charging at an inferred position.
@@ -643,6 +652,13 @@ class HybridTacticalBrain:
             priorities = ["r"] if len(pack) >= 3 else ["r", "e", "w"]
         else:
             priorities = ["w", "r"] if distance <= w * .16 else ["w"]
+        # Keep timing, mana, distance and verified bindings authoritative.
+        # Không mở thêm kỹ năng ngoài giới hạn về hồi chiêu, mana, cự ly và phím đã xác thực.
+        preferred = tactics.get("prefer")
+        if preferred in priorities and len(pack) < 2:
+            priorities = [preferred] + [key for key in priorities if key != preferred]
+        if tactics.get("cautious_slam") is True and (tel.hp_pct < 85 or tel.hp_delta < -1):
+            priorities = [key for key in priorities if key != "w"]
         # Recorded timings for the Oak Greathammer. Nhịp chậm hơn khi đổi chùy hai tay.
         slow = bool(tel.debug_meta.get("slow_mace"))
         for key in priorities:

@@ -136,3 +136,7 @@ Trạng thái phát hành: **v2.5.0 Cyber Neon Edition (100% Production Ready & 
 
 ## TASK-059 · Kinh nghiệm PoE 2 trên Mac
 - Dùng hồ sơ `poe2_click_to_move`. Trước mỗi phiên, đọc bài học đã kiểm chứng bằng `nextai_macos.poe2_memory`. Với Skydive, đưa hướng dẫn liên quan vào yêu cầu và ghi một lượt quan sát HUD sau khi chơi. AutoGame live tự nạp và ghi. Xem [quy trình và bằng chứng](Report/21_PoE2_Mac.md).
+
+## TASK-060 · PoE 2 trên Mac · 18/12/2026
+
+Hồ sơ poe2_click_to_move dùng Campaign trong nextai_macos/poe2_session.py. Nạp bài học chung, số liệu HUD và kết quả theo boss trước phiên. Bản đồ nhỏ giữ cục bộ theo bố cục. Đồng bộ giới hạn ở hai tệp JSON đã lọc trong playbooks/episodes sau phiên chơi thật. Tùy chọn trang bị, tiêu ngọc và mở lại ứng dụng được mô tả trong Report/24_PoE2_Mac.md. Bằng chứng hiện tại là phát lại và mô phỏng trên cửa sổ 960 × 568, cần xác nhận riêng khi chạy thật.

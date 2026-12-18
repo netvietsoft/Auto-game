@@ -13,6 +13,8 @@ from typing import Optional, Sequence
 from .core_loader import list_macos_profiles, load_macos_profile, train_student_from_jsonl
 from .macos_permissions import check_macos_permissions, open_privacy_settings
 from .macos_runner import MacOSGameAgentRunner
+from .poe2_session import CampaignOptions
+from .poe2_route import DESTINATIONS
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -34,7 +36,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--duration-sec", type=float, default=None, help="Clip duration in seconds for MP4 replay")
     parser.add_argument("--max-frames", type=int, default=None, help="Max frames/cycles (replay default: 40)")
     parser.add_argument("--backend-url", default="http://127.0.0.1:6000/api/v1", help="NextAI Backend Vision Gateway URL")
-    parser.add_argument("--no-backend", action="store_true", help="Run 100% offline Tier-1 CV without Backend API")
+    parser.add_argument("--no-backend", action="store_true", help="Use local Tier-1 vision without the backend API")
     parser.add_argument("--backend-mode", choices=("auto", "offline_tactical"), default="auto")
     parser.add_argument("--provider", default=None, help="Optional preferred VLM provider (gemini|openai|xai)")
     parser.add_argument("--student-model", default=None, help="Path to trained DistilledStudentPolicy JSON model")
@@ -49,7 +51,19 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--report-out", default=None, help="Save JSON execution report to path")
     parser.add_argument("--preview-png-out", default=None, help="Save rendered Actions Telemetry proof PNG")
 
+    # Session features are exclusive to the observed HUD. Chỉ bật với đúng hồ sơ PoE 2 trên Mac.
+    parser.add_argument("--quest-destination", choices=DESTINATIONS, help="Prioritize an active travel quest")
+    parser.add_argument("--auto-equip", action="store_true", help="Fill verified empty defensive slots")
+    parser.add_argument("--upgrade-skill", choices=("Earthquake", "Rolling Slam"),
+                        help="Allow one level-2 skill gem attempt for this skill")
+    parser.add_argument("--sync-experience", action=argparse.BooleanOptionalAction, default=None,
+                        help="Sync checked counters after live play, overriding this checkout's preference")
+    parser.add_argument("--reopen-game", action="store_true", help="Reopen the native client once after a confirmed exit")
+    parser.add_argument("--no-campaign", action="store_true", help="Use the previous Mac decision loop")
+    parser.add_argument("--max-minutes", type=float, default=240.0, help="Live session limit, up to 24 hours")
     args = parser.parse_args(argv)
+    if not 0 < args.max_minutes <= 1440:
+        parser.error("--max-minutes must be greater than zero and at most 1440")
 
     if args.mode == "check-permissions":
         perms = check_macos_permissions()
@@ -80,8 +94,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     profile_id = "macos_classic_autoclick" if (args.mode == "autoclick" and args.profile == "macos_web_news_reader") else args.profile
     profile = load_macos_profile(profile_id)
 
+    if (args.quest_destination or args.auto_equip or args.upgrade_skill or args.sync_experience) and (
+        profile.profile_id != "poe2_click_to_move" or args.no_campaign or args.mode == "autoclick"
+    ):
+        parser.error("Campaign flags require poe2_click_to_move in replay or live mode")
+    if args.reopen_game and (args.mode != "live" or args.no_campaign or profile.profile_id != "poe2_click_to_move"):
+        parser.error("--reopen-game requires the live PoE 2 click campaign")
+    if args.mode == "replay" and args.sync_experience:
+        parser.error("Replay cannot publish data")
+    if profile.profile_id == "poe2_click_to_move" and args.allow_any_window and args.mode == "live":
+        parser.error("PoE 2 live control requires window verification")
     runner = MacOSGameAgentRunner(
         profile=profile,
+        max_duration_minutes=args.max_minutes,
+        campaign_options=CampaignOptions(not args.no_campaign, args.quest_destination, args.auto_equip,
+                                         args.upgrade_skill, args.sync_experience, args.reopen_game),
         mode=args.mode,
         backend_url=args.backend_url,
         enable_backend=not args.no_backend,
