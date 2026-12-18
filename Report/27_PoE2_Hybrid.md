@@ -48,3 +48,7 @@ Trong một lượt ở The Red Vale, game ghi nhận nhân vật bị hạ, b�
 ### Phím dừng riêng cho một phiên
 
 Mặc định F8 và F9 vẫn dừng phiên. Khi người chơi chọn chỉ dùng F9, truyền `f9_only=True` vào `launch` và dùng trình hỗ trợ Swift biên dịch từ cùng phiên bản. Tùy chọn này áp dụng cho AutoGame, trình điều phối và cầu nối Skydive. F9 vẫn dừng cả phiên. AutoGame vẫn nhường chuột cho người chơi và dừng khi mất tiêu điểm. Mỗi lần khởi chạy mặc định trở về hai phím. Không sửa phím tắt hệ thống hay hồ sơ trò chơi.
+
+### Bảng Skydive mở chậm
+
+Sau khi mở bảng, nếu chưa nhận dạng được giao diện nhưng đúng tiến trình và cửa sổ game vẫn ở vị trí đã kiểm tra, đọc lại trạng thái tối đa bốn lần cách nhau nửa giây. Chỉ gửi nhiệm vụ khi xác nhận ô nhập trống. Dừng khi đổi tiến trình, đổi cửa sổ, có bản nháp hoặc yêu cầu xác nhận.

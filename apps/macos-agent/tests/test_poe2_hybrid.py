@@ -111,6 +111,28 @@ class HybridTests(unittest.TestCase):
                             self.sky.start(600, False)
                     self.assertEqual(call.call_count, len(states))
 
+    @patch("nextai_macos.poe2_hybrid.sky_process_running", return_value=False)
+    @patch("nextai_macos.poe2_hybrid.StagePlaybookStore")
+    @patch("nextai_macos.poe2_hybrid.briefing", return_value=[])
+    def test_wait_only_for_same_opening_panel(self, notes, store, running):
+        """Poll the matching panel, never type on a change. Chỉ chờ đúng bảng, đổi cửa sổ thì dừng."""
+        unknown = dict(self.status, state="unknown")
+        for second in (dict(self.status, pid=89), dict(self.status, rect=[]),
+                       dict(self.status, state="draft_present"), dict(self.status, state="needs_review")):
+            with patch.object(self.sky, "call", side_effect=[unknown, second]) as call:
+                with self.assertRaises(Review):
+                    self.sky.start(180, False)
+                self.assertEqual([x.args[0] for x in call.call_args_list], ["open", "status"])
+        with patch.object(self.sky, "call", return_value=unknown) as call:
+            with self.assertRaisesRegex(Review, "sky_not_empty"):
+                self.sky.start(180, False)
+            self.assertEqual(call.call_count, 5)
+        states = ["unknown", "unknown", "empty", "submitted", "running", "running"]
+        with patch.object(self.sky, "call", side_effect=[dict(self.status, state=x) for x in states]) as call:
+            self.assertTrue(self.sky.start(180, False))
+            self.assertEqual([x.args[0] for x in call.call_args_list],
+                             ["open", "status", "status", "submit", "status", "status"])
+
     def test_no_stop_on_other_pid_or_user_draft(self):
         """Do not consume or modify another task. Không nhận bản nháp của người dùng."""
         self.sky.pid = 88

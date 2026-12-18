@@ -124,6 +124,17 @@ class Sky:
         if self.stop.is_set() or sky_process_running():
             raise Review("input_busy")
         result = self.call("open")
+        # The panel can still be opening. Chỉ chờ cửa sổ vừa mở, không chạm vào bản nháp.
+        opening = result["pid"]
+        for _ in range(4):
+            if (result["state"] != "unknown" or opening <= 0 or not self.anchor
+                    or result.get("rect") != self.anchor):
+                break
+            if self.stop.wait(.5):
+                raise Review("operator_stop")
+            result = self.call("status")
+            if result["pid"] != opening or result.get("rect") != self.anchor:
+                raise Review("sky_open_changed")
         if result["state"] in ("unavailable", "closed") and not sky_process_running():
             return False
         if result["state"] != "empty" or result["pid"] <= 0:
