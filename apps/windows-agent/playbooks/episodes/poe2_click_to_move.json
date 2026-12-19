@@ -1,10 +1,10 @@
 {
   "profile_id": "poe2_click_to_move",
-  "sessions": 106,
+  "sessions": 107,
   "totals": {
-    "frames": 35875,
-    "combat": 9930,
-    "low_hp": 1367,
+    "frames": 37099,
+    "combat": 10062,
+    "low_hp": 1369,
     "stuck": 2492,
     "deaths": 110,
     "possible_respawns": 6
@@ -26,19 +26,6 @@
       "created_at": "2026-12-19T04:19:40Z"
     },
     {
-      "lesson_id": "poe2_episode_low_hp",
-      "kind": "error_to_avoid",
-      "stage_tags": [
-        "combat"
-      ],
-      "summary": "Máu xuống thấp khi giao tranh.",
-      "recommended_action": "Kiểm tra bình máu phím 1 và né bằng Space khi gặp đòn mạnh.",
-      "evidence_frames": 1367,
-      "source": "episode_reflection",
-      "verified": true,
-      "created_at": "2026-12-19T04:57:19Z"
-    },
-    {
       "lesson_id": "poe2_episode_stuck",
       "kind": "error_to_avoid",
       "stage_tags": [
@@ -50,14 +37,27 @@
       "source": "episode_reflection",
       "verified": true,
       "created_at": "2026-12-19T05:21:46Z"
+    },
+    {
+      "lesson_id": "poe2_episode_low_hp",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "combat"
+      ],
+      "summary": "Máu xuống thấp khi giao tranh.",
+      "recommended_action": "Kiểm tra bình máu phím 1 và né bằng Space khi gặp đòn mạnh.",
+      "evidence_frames": 1369,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-19T05:30:17Z"
     }
   ],
   "candidates": [],
   "last_session": {
-    "frames": 337,
-    "combat": 0,
-    "low_hp": 0,
-    "stuck": 332,
+    "frames": 1224,
+    "combat": 132,
+    "low_hp": 2,
+    "stuck": 0,
     "deaths": 0,
     "possible_respawns": 0
   }
