@@ -1,10 +1,10 @@
 {
   "profile_id": "poe2_click_to_move",
-  "sessions": 86,
+  "sessions": 87,
   "totals": {
-    "frames": 29186,
-    "combat": 8557,
-    "low_hp": 1061,
+    "frames": 29204,
+    "combat": 8567,
+    "low_hp": 1065,
     "stuck": 753,
     "deaths": 102,
     "possible_respawns": 6
@@ -46,17 +46,17 @@
       ],
       "summary": "Máu xuống thấp khi giao tranh.",
       "recommended_action": "Kiểm tra bình máu phím 1 và né bằng Space khi gặp đòn mạnh.",
-      "evidence_frames": 1061,
+      "evidence_frames": 1065,
       "source": "episode_reflection",
       "verified": true,
-      "created_at": "2026-12-19T01:16:50Z"
+      "created_at": "2026-12-19T01:19:23Z"
     }
   ],
   "candidates": [],
   "last_session": {
-    "frames": 176,
-    "combat": 67,
-    "low_hp": 7,
+    "frames": 18,
+    "combat": 10,
+    "low_hp": 4,
     "stuck": 0,
     "deaths": 0,
     "possible_respawns": 0
