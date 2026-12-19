@@ -80,3 +80,9 @@ Khi sổ tay có bài về The Rust King, hướng dẫn Skydive nay nhắc chuy
 Ngày 19/12 lúc 13:06, phiên AutoGame dừng với HUMAN_CONTROL và thiếu lý do dừng trong báo cáo. Không xác định được người hoặc ứng dụng đã làm con trỏ di chuyển. Bản vá ghi lý do operator_mouse_takeover nếu bộ kiểm tra nhận tín hiệu chuột trong vòng lặp hoặc trong lúc rê tới mục tiêu. Trình điều phối lưu tín hiệu này và kết thúc phiên để chờ chỉ dẫn tiếp theo. Tín hiệu chưa chứng minh người dùng đã chủ động di chuột.
 
 Trong phiên này, sau khi Skydive tạm dừng do thông báo hạn mức, game được thu về 960 × 568 để AutoGame tiếp quản. Trong Mud Burrow, AutoGame từng đứng ở hốc đá và không tìm được hướng đi. Sau khi xác minh bằng hình ảnh, đi từng bước Q hướng xuống phải theo nền đá, qua checkpoint và về cửa Clearfell. Sau khi sang Clearfell, nhật ký xác nhận đúng vùng mới, AutoGame trở lại giao tranh. Khi nhận diện hành lang là nước, mở lại đường bằng một bước Q tới nền trống đã quan sát.
+
+### Điều khiển trực tiếp ngày 19/12
+
+Từ 14:13, AutoGame được giữ dừng theo yêu cầu điều khiển trực tiếp. Ở The Red Vale, nhân vật nhiều lần bị hạ khi đi vào vùng có Bloom Serpent và đám quái. Chưa xác nhận lấy Rune of Power hoặc hạ boss. Chuyển sang The Grelwood, dùng Earthquake kết hợp Mace Strike vào nhóm Pack Werewolf đã làm nhóm tại chỗ biến mất và xuất hiện nhãn vật phẩm. Mở rương thấy Smithing Hammer và Changeling Talisman; chưa xác nhận nhặt thành công.
+
+Đã cộng điểm Melee Damage và Brutal, mua Humming Oak Greathammer giá 177 vàng và trang bị, mua Rusted Greathelm giá 30 vàng và trang bị. Chưa xác nhận hiệu quả dài hạn. Trước khi thay vũ khí, cần chừa chỗ trống trong túi để cất món đang dùng. Bảng Game Paused không bảo đảm máu ngừng giảm trong phiên online. Khi quay lại giao tranh, kiểm tra máu và bình trước khi di chuyển tiếp. Không suy ra chiến thắng từ việc thanh máu mục tiêu biến mất.
