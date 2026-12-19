@@ -11,6 +11,7 @@ from typing import Any, List, Tuple
 from PIL import Image, ImageOps
 
 from .poe2_fights import BOSS_NAMES, _MOBS
+from .poe2_route import _quest_plan, _VALE_SEARCH, _VALE_STEPS
 
 
 Labels = List[Tuple[str, int, int]]
@@ -27,10 +28,10 @@ class HudReader:
         self.reads = 0
         self.failures = 0
 
-    def read(self, frame: Image.Image, *, compact: bool = False) -> Labels:
-        """Read in memory, mask chat, and scale centers back. Che chat và trả tọa độ gốc."""
+    def _ready(self) -> bool:
+        """Share one optional reader. Dùng chung một bộ đọc cục bộ."""
         if self.status == "unavailable":
-            return []
+            return False
         if self.api is None:
             try:
                 self.module = importlib.import_module("tesserocr")
@@ -41,7 +42,38 @@ class HudReader:
                 self.status = "ready"
             except (ImportError, OSError, RuntimeError):
                 self.status = "unavailable"
-                return []
+                return False
+        return True
+
+    def vale_step(self, frame: Image.Image) -> str:
+        """Read only the tracker in the tested wide layout. Chỉ trả bước chính có trong danh sách."""
+        width, height = frame.size
+        if width != 1920 or not 969 <= height <= 972 or frame.mode != "RGB" or not self._ready():
+            return ""
+        # Full-frame OCR missed the rune line above Mud Burrow. Tách dòng chữ sáng trên nền tối.
+        side = frame.crop((1460, 131, 1877, 550)).getchannel("G")
+        view = side.resize((1251, 1257), Image.Resampling.LANCZOS)
+        try:
+            self.api.SetImage(view.point(lambda v: 255 - max(0, min(255, (v - 46) * 4))))
+            self.api.SetSourceResolution(210)
+            text = self.api.GetUTF8Text()
+            if not text or self.api.MeanTextConf() < 60:
+                return ""
+            target, step = _quest_plan(text, None)
+            if target == "Red Vale":
+                return "Travel to The Red Vale"
+            if step and (step in _VALE_STEPS or step == _VALE_SEARCH):
+                return step
+            return ""
+        except (RuntimeError, OSError, ValueError, UnicodeError):
+            return ""
+        finally:
+            self.api.Clear()
+
+    def read(self, frame: Image.Image, *, compact: bool = False) -> Labels:
+        """Read in memory, mask chat, and scale centers back. Che chat và trả tọa độ gốc."""
+        if not self._ready():
+            return []
         start = time.monotonic()
         w, h = frame.size
         gray = frame.convert("L")

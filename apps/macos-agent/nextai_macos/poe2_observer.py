@@ -18,6 +18,7 @@ from PIL import Image
 from .core_loader import GameState, StagePlaybookStore, Tier1VisionPerception, load_macos_profile
 from .macos_input import MacOSFocusGuard
 from .poe2_memory import passive_death
+from .poe2_ocr import HudReader
 from .poe2_sync import ExperienceSync
 from .poe2_well import verified_town
 
@@ -163,11 +164,25 @@ class Observer:
         self._closed = False
         self._reflections = 0
         self._sync = "not_run"
+        self._reader = HudReader()
+        self._pending_step = self._step = ""
+        self._read_at = -math.inf
+
+    def _read_step(self, frame: Image.Image, now: float) -> None:
+        """Pair nearby readings for reports only. Không dùng kết quả để phát phím hay xác nhận nhặt đồ."""
+        elapsed = now - self._read_at
+        if 0 <= elapsed < 4:
+            return
+        step = self._reader.vale_step(frame)
+        self._step = step if step == self._pending_step and 4 <= elapsed <= 12 else ""
+        self._pending_step, self._read_at = step, now
 
     def _skip(self, reason: str) -> bool:
         """Never credit interruptions. Không cộng thời gian gián đoạn."""
         self._last = None
         self._skipped += 1
+        if reason != "idle":
+            self._pending_step = self._step = ""
         self._issue = reason
         return False
 
@@ -212,6 +227,7 @@ class Observer:
             dead = tel.is_dead or state == GameState.DEAD or passive_death(
                 {"state": state.value, "hp_pct": hp}, pic)
             if dead:
+                self._pending_step = self._step = ""
                 if self._dead or not self._live:
                     return self._skip("waiting_for_revival")
                 self._dead = True
@@ -221,6 +237,7 @@ class Observer:
                 return self._skip("unverified_hud")
             else:
                 self._live, self._dead = True, False
+                self._read_step(pic, now)
             # Motion without a health or state change is a weak activity signal, never a kill.
             # Chuyển động đơn lẻ chỉ là tín hiệu hoạt động, không chứng minh hạ quái.
             if self._rows:
@@ -244,13 +261,14 @@ class Observer:
         return dict(samples=len(self._rows), active_seconds=round(self._seconds, 2), states=dict(self._counts),
                     deaths=self._counts["DEAD"], changes=self._changes, skipped=self._skipped,
                     last_state=self._rows[-1][0] if self._rows else None, issue=self._issue,
-                    reflections=self._reflections, sync=self._sync)
+                    reflections=self._reflections, sync=self._sync, quest_step=self._step or None)
 
     def finish(self) -> dict[str, Any]:
         """Distill once, syncing only when enabled. Chưng cất đúng một lần theo cấu hình đồng bộ."""
         if self._closed:
             return self.summary()
         self._closed = True
+        self._reader.close()
         if not self._changes:
             return self.summary()
         try:

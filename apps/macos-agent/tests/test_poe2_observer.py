@@ -58,6 +58,53 @@ class ObserverTests(unittest.TestCase):
         self.watcher.vision.analyze.return_value = _hud(*args, **kwargs)
         return self.watcher.sample(_RECT)
 
+    def test_wide_tracker_returns_only_known_main_steps(self):
+        """Do not keep names or infer item credit. Chỉ giữ mục tiêu trong danh sách cho phép."""
+        reader = obs.HudReader()
+        api = reader.api = Mock()
+        api.MeanTextConf.return_value = 85
+        large = Image.new("RGB", (1920, 971))
+        step = "Collect the last Rune of Power"
+        api.GetUTF8Text.return_value = "private-marker " + step + " Travel to Mud Burrow"
+        self.assertEqual(reader.vale_step(self.api.grab.return_value), "")
+        self.assertEqual(reader.vale_step(Image.new("RGB", (1920, 1080))), "")
+        api.SetImage.assert_not_called()
+        self.assertEqual(reader.vale_step(large), step)
+        self.assertEqual(api.SetImage.call_args.args[0].size, (1251, 1257))
+        api.GetUTF8Text.return_value = "Travel to Mud Burrow"
+        self.assertEqual(reader.vale_step(large), "")
+        api.GetUTF8Text.return_value = "Travel to Mud Burrow Travel to The Red Vale"
+        self.assertEqual(reader.vale_step(large), "Travel to The Red Vale")
+        api.MeanTextConf.return_value = 42
+        self.assertEqual(reader.vale_step(large), "")
+        api.GetUTF8Text.side_effect = RuntimeError("unavailable")
+        self.assertEqual(reader.vale_step(large), "")
+        self.assertEqual(api.Clear.call_count, 5)
+
+    def test_tracker_requires_two_recent_reads_without_extra_play_credit(self):
+        """A menu or death cancels the pair. Không ghép qua bảng che hoặc lúc bị hạ."""
+        step = "Collect the last Rune of Power"
+        reader = self.watcher._reader = Mock()
+        reader.vale_step.return_value = step
+        self.assertTrue(self.sample(0))
+        self.assertFalse(self.sample(2))
+        self.assertIsNone(self.watcher.summary()["quest_step"])
+        self.assertEqual(reader.vale_step.call_count, 1)
+        self.assertFalse(self.sample(5))
+        self.assertEqual(self.watcher.summary()["quest_step"], step)
+        self.assertEqual(self.watcher.summary()["samples"], 1)
+        self.assertEqual(self.watcher.summary()["active_seconds"], 0)
+        self.sample(6, pause_menu_open=True)
+        self.sample(10)
+        self.assertIsNone(self.watcher.summary()["quest_step"])
+        self.sample(25)
+        self.assertIsNone(self.watcher.summary()["quest_step"])
+        self.sample(30)
+        self.assertEqual(self.watcher.summary()["quest_step"], step)
+        self.sample(31, GameState.DEAD, 0)
+        self.assertIsNone(self.watcher.finish()["quest_step"])
+        reader.close.assert_called_once()
+
     def test_guard_checks_true_owner_even_when_another_app_has_matching_title(self):
         """Block ambiguous prompts. Loại cửa sổ trùng tên hoặc sai vùng."""
         self.assertFalse(self.watcher.guard.exclusive_game)

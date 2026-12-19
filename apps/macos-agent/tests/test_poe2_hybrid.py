@@ -91,6 +91,26 @@ class HybridTests(unittest.TestCase):
         self.assertIn("Rune", text)
         self.assertIn("Bloom", text)
         self.assertNotIn("private-marker", text)
+        self.assertIn("Obelisk of Rust", text)
+        self.assertIn("bỏ qua Mud Burrow", text)
+        self.assertLessEqual(len(instruction(43200, ["Rune Bloom Well"], True)), 800)
+        self.assertNotIn("Obelisk", instruction(120, [], False))
+
+    @patch("nextai_macos.poe2_hybrid.Journal")
+    def test_dashboard_keeps_only_the_current_quest(self, journal):
+        """Never treat the previous turn as live. Chỉ báo bước của lượt mới nhất."""
+        journal.return_value.summary.return_value = {}
+        rotation = Rotation(self.sky, datetime.now(), 900, 120)
+        step = "Collect the last Rune of Power"
+        rotation.current = sky_row(dict(active_seconds=5, samples=2, states={}, deaths=0, sync="not_run",
+                                        quest_step=step))
+        with patch("nextai_macos.poe2_hybrid.publish_local") as save:
+            rotation.publish()
+            self.assertIn(step, render(save.call_args.args[1]))
+            rotation.turns.append(rotation.current)
+            rotation.current = auto_row({})
+            rotation.publish(final=True)
+            self.assertIsNone(save.call_args.args[1]["map"]["quest_step"])
 
     def test_submit_must_confirm_two_fresh_readings(self):
         """An open app or text field alone is insufficient. Cần hai lần báo đang chạy."""

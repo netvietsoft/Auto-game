@@ -56,3 +56,9 @@ Sau khi mở bảng, nếu chưa nhận dạng được giao diện nhưng đún
 ### Biểu tượng chia sẻ trên thanh tiêu đề macOS
 
 Khi macOS hiển thị biểu tượng chia sẻ, danh sách cửa sổ có thể trả về một lớp 66 × 20 ở vị trí (12, 4) tương đối với cửa sổ game. Bộ quan sát và cầu nối Swift nhận diện tối đa một lớp đúng kích thước, vị trí và cùng tiến trình này. Cả hai vẫn từ chối nếu có cửa sổ lạ ở trước, thiếu cửa sổ game hoặc sai vị trí. Chỉ chụp cửa sổ game chính.
+
+### Theo dõi nhiệm vụ trong lượt Skydive
+
+Sáng 19/12, tại The Red Vale, bảng nhiệm vụ hiện “Collect the last Rune of Power” phía trên “Travel to Mud Burrow”. Bộ đọc toàn màn hình có lúc chỉ đọc được dòng dưới. Trên cửa sổ game rộng 1920, cao 969 đến 972 điểm, bộ quan sát đọc thêm phần bên phải mỗi bốn giây khi thấy nhân vật còn sống. Chỉ hiện mục tiêu The Red Vale đã biết sau hai lượt đọc khớp trong 4 đến 12 giây. Xóa kết quả khi bị hạ, gián đoạn hoặc đổi mục tiêu. Dòng nhiệm vụ không chứng minh đã lấy rune.
+
+Hướng dẫn Skydive khi sổ tay có mục về rune ưu tiên Secrets in the Dark, tìm trụ ở nhánh chưa đi, kiểm tra lại mục tiêu sau hồi sinh và tránh bấm lại cổng trại khi còn bình. Bộ đọc này chỉ dùng cho báo cáo. AutoGame vẫn yêu cầu đúng kích thước 960 × 568 để tự điều khiển.

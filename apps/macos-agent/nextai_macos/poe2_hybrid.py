@@ -57,7 +57,9 @@ def instruction(seconds: float, notes: Sequence[str], camp: bool) -> str:
     joined = " ".join(notes).lower()
     hints = ""
     if "rune" in joined:
-        hints += " The Red Vale đọc Secrets in the Dark, tìm trụ và Rune of Power, tránh quay lại Grelwood."
+        hints += (" Ưu tiên Secrets in the Dark tại The Red Vale, bỏ qua Mud Burrow và Grelwood."
+                  " Đọc lại nhiệm vụ sau hồi sinh. Nếu còn Rune of Power, tìm Obelisk of Rust ở nhánh chưa đi,"
+                  " hạ quái canh rồi nhặt rune. Tránh bấm lại cổng trại khi còn bình.")
     if "bloom" in joined or "rune" in joined:
         hints += " Né ngang đạn Bloom Serpent, thử đường khác sau khi chết."
     if camp or "well" in joined:
@@ -283,6 +285,7 @@ class Rotation:
                     expired_frames=sum(row.get("expired", 0) for row in rows),
                     hud_deaths=sum(row.get("hud_deaths", 0) for row in rows),
                     turns=rows, issue=self.issue, ledger=loot, seconds_left=max(0, round(self.end-now)),
+                    map={"quest_step": rows[-1].get("quest_step") if rows else None},
                     stop_reason=self.stop_reason or ("time_limit" if final and now >= self.end-10 else ""))
         publish_local(self.directory, data, live=not final)
         publish_local(HYBRID, data, live=not final)
@@ -393,13 +396,15 @@ def auto_row(stats: dict[str, Any], sync: Optional[str] = None) -> dict[str, Any
     """Allowlist AutoGame measures. Chỉ giữ chỉ số cần thiết của lượt AutoGame."""
     return dict(owner="AutoGame", ledger=stats.get("ledger", {}), observed=stats.get("observed_seconds", 0), control=stats.get("control_seconds", 0),
                 inputs=stats.get("inputs", 0), expired=stats.get("expired_frames", 0), combat=stats.get("combat_frames", 0),
-                hud_deaths=stats.get("hud_deaths", 0), well_issue=stats.get("well", {}).get("issue", ""), sync=sync)
+                hud_deaths=stats.get("hud_deaths", 0), well_issue=stats.get("well", {}).get("issue", ""), sync=sync,
+                quest_step=stats.get("map", {}).get("quest_step"))
 
 
 def sky_row(stats: dict[str, Any]) -> dict[str, Any]:
     """Allowlist Skydive measures. Chỉ lưu thống kê có chuyển động đã kiểm tra."""
     return dict(owner="Skydive", observed=stats["active_seconds"], samples=stats["samples"],
-                combat=stats["states"].get("COMBAT", 0), hud_deaths=stats["deaths"], sync=stats["sync"])
+                combat=stats["states"].get("COMBAT", 0), hud_deaths=stats["deaths"], sync=stats["sync"],
+                quest_step=stats.get("quest_step"))
 
 
 def launch(minutes: float = 720, turn_minutes: float = 25, *, helper: Optional[Path] = None,
