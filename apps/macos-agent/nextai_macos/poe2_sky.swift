@@ -30,12 +30,20 @@ func layers() -> [[String:Any]] {
 func gameBounds() -> [Int]? {
     // Allow verified resize during a Sky turn. Theo dõi cả khi Skydive phóng to game.
     let games = running(gameID)
-    guard games.count == 1, let game = games.first, game.isActive,
-          let w = layers().first(where:{$0["kCGWindowLayer"] as? Int == 0}),
-          w["kCGWindowOwnerPID"] as? Int == Int(game.processIdentifier),
-          let b = w["kCGWindowBounds"] as? [String:CGFloat],
-          let x = b["X"],let y = b["Y"],let w = b["Width"],let h = b["Height"],w >= 720,w <= 3840,h >= 400,h <= 2200 else{return nil}
-    return [Int(x),Int(y),Int(w),Int(h)]
+    guard games.count == 1, let game = games.first, game.isActive else{return nil}
+    // Accept at most one sharing badge, exactly within this game's title bar.
+    // Chỉ nhận một biểu tượng chia sẻ đúng vị trí trên thanh tiêu đề của game.
+    var badge: [CGFloat]?
+    for item in layers() where item["kCGWindowLayer"] as? Int == 0 {
+        guard item["kCGWindowOwnerPID"] as? Int == Int(game.processIdentifier),
+              let b = item["kCGWindowBounds"] as? [String:CGFloat],
+              let x = b["X"],let y = b["Y"],let w = b["Width"],let h = b["Height"] else{return nil}
+        if badge == nil && w == 66 && h == 20 {badge = [x,y];continue}
+        guard w >= 720,w <= 3840,h >= 400,h <= 2200 else{return nil}
+        if let point = badge,point != [x+12,y+4] {return nil}
+        return [Int(x),Int(y),Int(w),Int(h)]
+    }
+    return nil
 }
 func ax(_ n:AXUIElement, _ k:String) -> AnyObject? {
     // Limit read scope to Skydive UI. Chỉ đọc thành phần giao diện Skydive.

@@ -52,3 +52,7 @@ Mặc định F8 và F9 vẫn dừng phiên. Khi người chơi chọn chỉ dù
 ### Bảng Skydive mở chậm
 
 Sau khi mở bảng, nếu chưa nhận dạng được giao diện nhưng đúng tiến trình và cửa sổ game vẫn ở vị trí đã kiểm tra, đọc lại trạng thái tối đa bốn lần cách nhau nửa giây. Chỉ gửi nhiệm vụ khi xác nhận ô nhập trống. Dừng khi đổi tiến trình, đổi cửa sổ, có bản nháp hoặc yêu cầu xác nhận.
+
+### Biểu tượng chia sẻ trên thanh tiêu đề macOS
+
+Khi macOS hiển thị biểu tượng chia sẻ, danh sách cửa sổ có thể trả về một lớp 66 × 20 ở vị trí (12, 4) tương đối với cửa sổ game. Bộ quan sát và cầu nối Swift nhận diện tối đa một lớp đúng kích thước, vị trí và cùng tiến trình này. Cả hai vẫn từ chối nếu có cửa sổ lạ ở trước, thiếu cửa sổ game hoặc sai vị trí. Chỉ chụp cửa sổ game chính.

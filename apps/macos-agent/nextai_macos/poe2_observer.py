@@ -74,6 +74,7 @@ class _Window:
             size, buf = self.cf.CFDataGetLength(data), self.cf.CFDataGetBytePtr(data)
             if not buf or not 0 < size <= 16_000_000:
                 return None
+            badge_pid = None
             for item in plistlib.loads(c.string_at(buf, size)):
                 if item.get("kCGWindowLayer") != 0:
                     continue
@@ -81,8 +82,15 @@ class _Window:
                 owner = str(item.get("kCGWindowOwnerName", "")).casefold()
                 pid, wid = item.get("kCGWindowOwnerPID"), item.get("kCGWindowNumber")
                 if (owner != _GAME or not item.get("kCGWindowIsOnscreen", False)
-                        or tuple(bounds.get(k) for k in ("X", "Y", "Width", "Height")) != rect
                         or type(pid) is not int or type(wid) is not int or min(pid, wid) <= 0):
+                    return None
+                # Allow only the exact macOS sharing badge on this title bar.
+                # Chỉ nhận đúng biểu tượng chia sẻ macOS trên thanh tiêu đề cùng tiến trình.
+                box = tuple(bounds.get(k) for k in ("X", "Y", "Width", "Height"))
+                if badge_pid is None and box == (rect[0]+12, rect[1]+4, 66, 20):
+                    badge_pid = pid
+                    continue
+                if box != rect or (badge_pid is not None and badge_pid != pid):
                     return None
                 return pid, wid
         return None

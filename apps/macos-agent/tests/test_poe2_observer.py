@@ -159,12 +159,22 @@ class ObserverTests(unittest.TestCase):
         api.cf.CFPropertyListCreateData.return_value = 124
         game = dict(kCGWindowLayer=0, kCGWindowOwnerName="Path of Exile 2", kCGWindowIsOnscreen=True,
                     kCGWindowOwnerPID=10, kCGWindowNumber=99, kCGWindowBounds=dict(zip(("X", "Y", "Width", "Height"), _RECT)))
-        for rows, expected in (([{"kCGWindowLayer": 9}, game], (10, 99)),
+        # Distinguish the title-bar badge from unrelated overlays. Xác minh cả vị trí và tiến trình.
+        badge = dict(game, kCGWindowNumber=98, kCGWindowBounds=dict(X=_RECT[0]+12, Y=_RECT[1]+4, Width=66, Height=20))
+        moved = dict(badge, kCGWindowBounds=dict(badge["kCGWindowBounds"], X=_RECT[0]+13))
+        for rows, expected in (([badge, game], (10, 99)),
+                               ([moved, game], None), ([badge, badge, game], None), ([badge], None),
+                               ([dict(badge, kCGWindowOwnerPID=11), game], None),
+                               ([dict(badge, kCGWindowOwnerName="Other"), game], None),
+                               ([badge, {"kCGWindowLayer": 0}, game], None),
+                               ([{"kCGWindowLayer": 9}, game], (10, 99)),
                                ([{"kCGWindowLayer": 0}, game], None),
                                ([{**game, "kCGWindowIsOnscreen": False}], None)):
+            # Two native references must be released for each case. Kiểm tra từng ca giải phóng đủ hai tham chiếu.
+            released = api.cf.CFRelease.call_count
             raw = plistlib.dumps(rows)
             buf = c.create_string_buffer(raw)
             api.cf.CFDataGetLength.return_value = len(raw)
             api.cf.CFDataGetBytePtr.return_value = c.addressof(buf)
             self.assertEqual(api.front(_RECT), expected)
-        self.assertEqual(api.cf.CFRelease.call_count, 6)
+            self.assertEqual(api.cf.CFRelease.call_count - released, 2)
