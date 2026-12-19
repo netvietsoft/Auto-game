@@ -1,11 +1,11 @@
 {
   "profile_id": "poe2_click_to_move",
-  "sessions": 108,
+  "sessions": 109,
   "totals": {
-    "frames": 38128,
-    "combat": 10220,
+    "frames": 42657,
+    "combat": 10292,
     "low_hp": 1369,
-    "stuck": 2512,
+    "stuck": 2540,
     "deaths": 111,
     "possible_respawns": 6
   },
@@ -26,19 +26,6 @@
       "created_at": "2026-12-19T05:30:17Z"
     },
     {
-      "lesson_id": "poe2_episode_stuck",
-      "kind": "error_to_avoid",
-      "stage_tags": [
-        "navigation"
-      ],
-      "summary": "Chuyển động thấp khi dò đường.",
-      "recommended_action": "Dừng lặp hướng cũ, đối chiếu vật cản và nhánh chưa khám phá trên bản đồ.",
-      "evidence_frames": 2512,
-      "source": "episode_reflection",
-      "verified": true,
-      "created_at": "2026-12-19T05:35:03Z"
-    },
-    {
       "lesson_id": "poe2_episode_deaths",
       "kind": "error_to_avoid",
       "stage_tags": [
@@ -50,15 +37,28 @@
       "source": "episode_reflection",
       "verified": true,
       "created_at": "2026-12-19T05:35:03Z"
+    },
+    {
+      "lesson_id": "poe2_episode_stuck",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "navigation"
+      ],
+      "summary": "Chuyển động thấp khi dò đường.",
+      "recommended_action": "Dừng lặp hướng cũ, đối chiếu vật cản và nhánh chưa khám phá trên bản đồ.",
+      "evidence_frames": 2540,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-19T05:55:45Z"
     }
   ],
   "candidates": [],
   "last_session": {
-    "frames": 1029,
-    "combat": 158,
+    "frames": 4529,
+    "combat": 72,
     "low_hp": 0,
-    "stuck": 20,
-    "deaths": 1,
+    "stuck": 28,
+    "deaths": 0,
     "possible_respawns": 0
   }
 }
