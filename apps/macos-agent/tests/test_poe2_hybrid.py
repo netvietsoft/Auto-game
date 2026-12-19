@@ -96,6 +96,15 @@ class HybridTests(unittest.TestCase):
         self.assertLessEqual(len(instruction(43200, ["Rune Bloom Well"], True)), 800)
         self.assertNotIn("Obelisk", instruction(120, [], False))
 
+    def test_rust_king_hint_is_bounded_and_uses_only_fixed_text(self):
+        """Keep the retry advice within the Swift input limit. Không lộ văn bản tự do trong sổ tay."""
+        text = instruction(43200, ["Rune", "Bloom Well", "THE RUST KING private-marker"], True)
+        self.assertLessEqual(len(text), 800)
+        self.assertNotIn("private-marker", text)
+        self.assertIn("đầy bình mới thử lại", text)
+        self.assertNotIn("Rust King", instruction(900, ["Rune", "Bloom Well"], True))
+        self.assertIn("Dừng khi cần xác minh", text)
+
     @patch("nextai_macos.poe2_hybrid.Journal")
     def test_dashboard_keeps_only_the_current_quest(self, journal):
         """Never treat the previous turn as live. Chỉ báo bước của lượt mới nhất."""

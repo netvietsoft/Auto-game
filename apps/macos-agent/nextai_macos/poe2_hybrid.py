@@ -62,6 +62,9 @@ def instruction(seconds: float, notes: Sequence[str], camp: bool) -> str:
                   " hạ quái canh rồi nhặt rune. Tránh bấm lại cổng trại khi còn bình.")
     if "bloom" in joined or "rune" in joined:
         hints += " Né ngang đạn Bloom Serpent, thử đường khác sau khi chết."
+    if "rust king" in joined:
+        # Do not repeat a losing route indefinitely. Đổi hướng nếu thua boss liên tiếp.
+        hints += " Nếu thua Rust King liên tiếp, dọn nhóm nhỏ ở nhánh khác, đầy bình mới thử lại."
     if camp or "well" in joined:
         hints += " Hết bình tìm chỗ an toàn về Well rồi quay lại đúng cổng."
     return (f"Chỉ điều khiển Path of Exile 2 trong {max(1, int(seconds//60))} phút. Tiếp tục chơi, "

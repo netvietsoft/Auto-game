@@ -68,3 +68,9 @@ Hướng dẫn Skydive khi sổ tay có mục về rune ưu tiên Secrets in the
 Ngày 19/12, System Events có lúc trả khung mặc định dù CoreGraphics vẫn xác nhận được cửa sổ PoE 2. Khi Skydive chơi, kiểm tra bằng Trợ năng của macOS với thời gian chờ 50 ms cho mỗi truy vấn chỉ thành công 4 trong 15 lần thử. Một đợt thử tiếp theo ở 250 ms thành công 15 trong 15 lần. Kết quả đo trên máy này có thể thay đổi theo tải của game.
 
 Bộ quan sát dùng Trợ năng trực tiếp với thời gian chờ 250 ms cho từng truy vấn ứng dụng hoặc cửa sổ. Trước và sau khi chụp, đối chiếu tiến trình với CoreGraphics và kiểm tra lại tiêu đề, vị trí, kích thước cùng mã cửa sổ. Khi không đủ thông tin, bỏ mẫu. Bộ phát lệnh vẫn dùng thời gian chờ 50 ms và vẫn từ chối điều khiển khi Skydive đang chạy. Không cộng bù giờ hoặc tự suy ra kinh nghiệm cho khoảng thiếu mẫu.
+
+### The Red Vale, sáng 19/12
+
+Trong khoảng 09:24 đến 09:42, bộ quan sát đọc được năm lần mục tiêu hạ The Rust King, mỗi lần có hai lượt đọc khớp nhau. Sau mỗi lần, nhật ký ghi một lần bị hạ trong vòng hai phút. Không thể quy cả năm lần cho boss chỉ từ thời điểm xuất hiện nhiệm vụ. Ở trận cuối trong khoảng này, thanh máu boss còn khoảng bốn phần năm khi bình máu đã cạn. Nhân vật bị hạ sau đó.
+
+Khi sổ tay có bài về The Rust King, hướng dẫn Skydive nay nhắc chuyển sang dọn nhóm nhỏ ở nhánh khác nếu thua liên tiếp và chỉ thử lại khi đã đầy bình. Sau hồi sinh, đọc lại yêu cầu tại trụ. Chưa xác minh chiến thuật này bằng một trận thắng.
