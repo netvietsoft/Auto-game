@@ -62,3 +62,9 @@ Khi macOS hiển thị biểu tượng chia sẻ, danh sách cửa sổ có th�
 Sáng 19/12, tại The Red Vale, bảng nhiệm vụ hiện “Collect the last Rune of Power” phía trên “Travel to Mud Burrow”. Bộ đọc toàn màn hình có lúc chỉ đọc được dòng dưới. Trên cửa sổ game rộng 1920, cao 969 đến 972 điểm, bộ quan sát đọc thêm phần bên phải mỗi bốn giây khi thấy nhân vật còn sống. Chỉ hiện mục tiêu The Red Vale đã biết sau hai lượt đọc khớp trong 4 đến 12 giây. Xóa kết quả khi bị hạ, gián đoạn hoặc đổi mục tiêu. Dòng nhiệm vụ không chứng minh đã lấy rune.
 
 Hướng dẫn Skydive khi sổ tay có mục về rune ưu tiên Secrets in the Dark, tìm trụ ở nhánh chưa đi, kiểm tra lại mục tiêu sau hồi sinh và tránh bấm lại cổng trại khi còn bình. Bộ đọc này chỉ dùng cho báo cáo. AutoGame vẫn yêu cầu đúng kích thước 960 × 568 để tự điều khiển.
+
+### Quan sát khi game phản hồi chậm
+
+Ngày 19/12, System Events có lúc trả khung mặc định dù CoreGraphics vẫn xác nhận được cửa sổ PoE 2. Khi Skydive chơi, kiểm tra bằng Trợ năng của macOS với thời gian chờ 50 ms cho mỗi truy vấn chỉ thành công 4 trong 15 lần thử. Một đợt thử tiếp theo ở 250 ms thành công 15 trong 15 lần. Kết quả đo trên máy này có thể thay đổi theo tải của game.
+
+Bộ quan sát dùng Trợ năng trực tiếp với thời gian chờ 250 ms cho từng truy vấn ứng dụng hoặc cửa sổ. Trước và sau khi chụp, đối chiếu tiến trình với CoreGraphics và kiểm tra lại tiêu đề, vị trí, kích thước cùng mã cửa sổ. Khi không đủ thông tin, bỏ mẫu. Bộ phát lệnh vẫn dùng thời gian chờ 50 ms và vẫn từ chối điều khiển khi Skydive đang chạy. Không cộng bù giờ hoặc tự suy ra kinh nghiệm cho khoảng thiếu mẫu.

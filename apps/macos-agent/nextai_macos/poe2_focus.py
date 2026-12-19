@@ -103,7 +103,7 @@ class _AX:
         flag = self._attribute(stack, app, b"AXFrontmost", self.cf.CFBooleanGetTypeID())
         return bool(self.cf.CFBooleanGetValue(flag))
 
-    def _game(self, stack: ExitStack, names: Sequence[str]) -> Optional[int]:
+    def _game(self, stack: ExitStack, names: Sequence[str], timeout: float = .05) -> Optional[int]:
         """CLI fallback for a missing AXFocusedApplication. Chỉ truy vấn AX của tiến trình game đã xác minh."""
         count = self.proc.proc_listallpids(None, 0)
         if not 0 < count < 100000:
@@ -121,13 +121,13 @@ class _AX:
             if not short or not any(name.startswith(short) for name in names) or self._process(pid) not in names:
                 continue
             app = self._own(stack, self.ax.AXUIElementCreateApplication(pid))
-            if self.ax.AXUIElementSetMessagingTimeout(app, .05) != 0:
+            if self.ax.AXUIElementSetMessagingTimeout(app, timeout) != 0:
                 raise ValueError("cannot limit AX query")
             if self._front(stack, app):
                 matches.append(app)
         return matches[0] if len(matches) == 1 else None
 
-    def focused(self, process_names: Sequence[str]) -> dict[str, object]:
+    def focused(self, process_names: Sequence[str], *, timeout: float = .05) -> dict[str, object]:
         """Inspect only the permitted application. Không đọc tiêu đề của ứng dụng khác."""
         with ExitStack() as stack:
             system = self._own(stack, self.ax.AXUIElementCreateSystemWide())
@@ -135,7 +135,7 @@ class _AX:
             try:
                 app = self._attribute(stack, system, b"AXFocusedApplication", element)
             except _MissingFocus:
-                candidate = self._game(stack, process_names)
+                candidate = self._game(stack, process_names, timeout)
                 if candidate is None:
                     return {"rect": (0, 0, 0, 0)}
                 app = candidate
@@ -143,10 +143,10 @@ class _AX:
             process = self._process(pid)
             if process not in process_names:
                 return {"rect": (0, 0, 0, 0)}
-            if self.ax.AXUIElementSetMessagingTimeout(app, .05) != 0:
+            if self.ax.AXUIElementSetMessagingTimeout(app, timeout) != 0:
                 raise ValueError("cannot limit AX query")
             win = self._attribute(stack, app, b"AXFocusedWindow", element)
-            if self._pid(win) != pid or self.ax.AXUIElementSetMessagingTimeout(win, .05) != 0:
+            if self._pid(win) != pid or self.ax.AXUIElementSetMessagingTimeout(win, timeout) != 0:
                 raise ValueError("window owner mismatch")
             name = self._attribute(stack, win, b"AXTitle", self.cf.CFStringGetTypeID())
             title = c.create_string_buffer(2048)
@@ -169,6 +169,18 @@ def _native() -> Optional[_AX]:
         except (AttributeError, OSError):
             pass
     return None
+
+
+def observed_game() -> dict[str, object]:
+    """Inspect PoE 2 while Sky owns input. Chỉ quan sát, không dùng để cấp quyền điều khiển."""
+    native = _native()
+    try:
+        # A slow game can exceed the input deadline. Chỉ tăng thời gian chờ khi quan sát.
+        if native is not None and native.ax.AXIsProcessTrusted():
+            return native.focused(["path of exile 2"], timeout=.25)
+    except (OSError, ValueError, c.ArgumentError):
+        pass
+    return {"focus_error": True, "rect": (0, 0, 0, 0)}
 
 
 def foreground(process_names: Sequence[str]) -> Optional[dict[str, Any]]:

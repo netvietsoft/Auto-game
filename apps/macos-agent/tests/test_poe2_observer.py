@@ -117,6 +117,49 @@ class ObserverTests(unittest.TestCase):
         self.api.grab.assert_not_called()
         self.watcher.vision.analyze.assert_not_called()
 
+    def test_native_observer_reads_both_sides_without_requesting_input(self):
+        """Require fresh trusted AX readings around capture. Xác minh hai lần và không giành quyền."""
+        with patch("nextai_macos.poe2_focus._native") as load, patch("subprocess.run") as system:
+            native = load.return_value
+            native.ax.AXIsProcessTrusted.return_value = True
+            native.focused.return_value = _OK[1]
+            watcher = obs.Observer()
+            watcher.vision = Mock()
+            watcher.vision.analyze.return_value = _hud()
+            self.clock.return_value = 0.
+            self.assertTrue(watcher.sample(_RECT))
+            self.assertEqual(native.focused.call_count, 2)
+            native.focused.assert_called_with(["path of exile 2"], timeout=.25)
+            self.assertEqual(native.ax.AXIsProcessTrusted.call_count, 2)
+            self.assertFalse(watcher.guard.activate_target_window())
+            system.assert_not_called()
+
+    def test_native_observer_rejects_missing_or_changed_owner(self):
+        """No fallback to the desktop or a stale PID. Không dùng cửa sổ hoặc tiến trình cũ."""
+        with patch("nextai_macos.poe2_focus._native") as load, patch("subprocess.run") as system:
+            watcher = obs.Observer()
+            watcher.vision = Mock()
+            self.clock.return_value = 0.
+            native = Mock()
+            load.return_value = None
+            self.assertFalse(watcher.sample(_RECT))
+            load.return_value = native
+            native.ax.AXIsProcessTrusted.return_value = False
+            self.assertFalse(watcher.sample(_RECT))
+            native.focused.assert_not_called()
+            native.ax.AXIsProcessTrusted.return_value = True
+            missing = {k: v for k, v in _OK[1].items() if k != "pid"}
+            changed = dict(_OK[1], pid=11)
+            native.focused.side_effect = [ValueError("timeout"), missing, dict(missing, pid=10.0),
+                                          changed, _OK[1], changed]
+            for _ in range(4):
+                self.assertFalse(watcher.sample(_RECT))
+            self.api.grab.assert_not_called()
+            self.assertFalse(watcher.sample(_RECT))
+            self.api.grab.assert_called_once_with(99, _RECT)
+            watcher.vision.analyze.assert_not_called()
+            system.assert_not_called()
+
     def test_no_learning_across_window_replacement(self):
         """Recheck both sides of the capture. Kiểm tra cả trước và sau khi chụp."""
         self.api.front.side_effect = [(10, 99), (10, 98), (10, 98)]

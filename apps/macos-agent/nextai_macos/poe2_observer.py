@@ -17,6 +17,7 @@ from PIL import Image
 
 from .core_loader import GameState, StagePlaybookStore, Tier1VisionPerception, load_macos_profile
 from .macos_input import MacOSFocusGuard
+from .poe2_focus import observed_game
 from .poe2_memory import passive_death
 from .poe2_ocr import HudReader
 from .poe2_sync import ExperienceSync
@@ -149,7 +150,7 @@ class Observer:
         """Accumulate numeric evidence only. Chỉ lưu các tín hiệu đã lọc."""
         profile = load_macos_profile(_PROFILE)
         self.guard = MacOSFocusGuard(process_names=[_GAME], title_keywords=profile.window_title_keywords,
-                                     exclusive_game=False, require_both=True)
+                                     exclusive_game=False, require_both=True, window_inspector=observed_game)
         self.vision = Tier1VisionPerception(profile)
         self._window: Optional[_Window] = None
         self._identity: Optional[tuple[int, int]] = None
@@ -195,7 +196,9 @@ class Observer:
         if self._window is None:
             self._window = _api()
         identity = self._window.front(rect)
-        if identity and info.get("pid", identity[0]) == identity[0]:
+        # Both APIs must identify the same process. Hai API phải cùng xác nhận mã tiến trình.
+        pid = info.get("pid")
+        if identity and type(pid) is int and pid > 0 and pid == identity[0]:
             return identity
         return None
 
