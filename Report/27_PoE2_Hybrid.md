@@ -74,3 +74,9 @@ Bộ quan sát dùng Trợ năng trực tiếp với thời gian chờ 250 ms ch
 Trong khoảng 09:24 đến 09:42, bộ quan sát đọc được năm lần mục tiêu hạ The Rust King, mỗi lần có hai lượt đọc khớp nhau. Sau mỗi lần, nhật ký ghi một lần bị hạ trong vòng hai phút. Không thể quy cả năm lần cho boss chỉ từ thời điểm xuất hiện nhiệm vụ. Ở trận cuối trong khoảng này, thanh máu boss còn khoảng bốn phần năm khi bình máu đã cạn. Nhân vật bị hạ sau đó.
 
 Khi sổ tay có bài về The Rust King, hướng dẫn Skydive nay nhắc chuyển sang dọn nhóm nhỏ ở nhánh khác nếu thua liên tiếp và chỉ thử lại khi đã đầy bình. Sau hồi sinh, đọc lại yêu cầu tại trụ. Chưa xác minh chiến thuật này bằng một trận thắng.
+
+### Bàn giao khi có tín hiệu tiếp quản chuột
+
+Ngày 19/12 lúc 13:06, phiên AutoGame dừng với HUMAN_CONTROL và thiếu lý do dừng trong báo cáo. Không xác định được người hoặc ứng dụng đã làm con trỏ di chuyển. Bản vá ghi lý do operator_mouse_takeover nếu bộ kiểm tra nhận tín hiệu chuột trong vòng lặp hoặc trong lúc rê tới mục tiêu. Trình điều phối lưu tín hiệu này và kết thúc phiên để chờ chỉ dẫn tiếp theo. Tín hiệu chưa chứng minh người dùng đã chủ động di chuột.
+
+Trong phiên này, sau khi Skydive tạm dừng do thông báo hạn mức, game được thu về 960 × 568 để AutoGame tiếp quản. Trong Mud Burrow, AutoGame từng đứng ở hốc đá và không tìm được hướng đi. Sau khi xác minh bằng hình ảnh, đi từng bước Q hướng xuống phải theo nền đá, qua checkpoint và về cửa Clearfell. Sau khi sang Clearfell, nhật ký xác nhận đúng vùng mới, AutoGame trở lại giao tranh. Khi nhận diện hành lang là nước, mở lại đường bằng một bước Q tới nền trống đã quan sát.

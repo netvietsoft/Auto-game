@@ -335,6 +335,9 @@ class Rotation:
             if report.get("safety_pause") == "emergency_stop":
                 self.halt("operator_f9")
                 return False
+            if report.get("safety_pause") == "operator_mouse_takeover":
+                self.halt("operator_mouse_takeover")
+                return False
             raise Review("auto_review")
         if report.get("safety_pause") == LOST:
             verify_scene(self.sky, wait_for_hud=True)

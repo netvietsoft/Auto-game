@@ -300,6 +300,18 @@ class HybridTests(unittest.TestCase):
                                ("system_sigint", "SIGINT"), ("system_sigterm", "SIGTERM")):
             self.assertIn(marker, render(dict(turns=[], stop_reason=reason)))
 
+    @patch("nextai_macos.poe2_hybrid.Journal")
+    @patch("nextai_macos.poe2_hybrid.MacOSGameAgentRunner")
+    def test_mouse_takeover_halts_rotation(self, runner, journal):
+        """Keep the first takeover reason in the report. Lưu lý do nhường quyền và kết thúc điều phối."""
+        runner.return_value.run_live.return_value = {"safety_pause": "operator_mouse_takeover"}
+        rotation = Rotation(self.sky, datetime.now(), 900, 120)
+        with patch.object(self.sky, "restore"), patch.object(rotation, "publish"):
+            self.assertFalse(rotation.auto())
+        self.assertEqual(rotation.stop_reason, "operator_mouse_takeover")
+        self.assertTrue(rotation.stop.is_set())
+        self.assertIn("tiếp quản chuột", render(dict(turns=[], stop_reason=rotation.stop_reason)))
+
     def test_dashboard_shows_independent_evidence(self):
         """Separate sent inputs from passive samples. Tách lệnh đã phát và quan sát thụ động."""
         rows = [auto_row({"inputs": 7}), sky_row(dict(active_seconds=21, samples=3, states={}, deaths=0, sync="current"))]

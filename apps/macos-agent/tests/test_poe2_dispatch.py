@@ -130,7 +130,9 @@ class DispatchTests(unittest.TestCase):
     def test_takeover_during_aim_prevents_click(self):
         """Manual movement cancels the remaining path. Hủy cả đường rê khi người chơi can thiệp."""
         self.sleep.side_effect = lambda _: setattr(self, "cursor", (0, 0))
-        self.assertTrue(self.dispatch(self.well).safety_hold)
+        action = self.dispatch(self.well)
+        self.assertTrue(action.safety_hold)
+        self.assertEqual(action.reason, "operator_mouse_takeover")
         self.assertEqual(self.backend.post_mouse_move.call_count, 1)
         self.backend.post_mouse_button.assert_not_called()
         self.campaign.confirmed.assert_not_called()

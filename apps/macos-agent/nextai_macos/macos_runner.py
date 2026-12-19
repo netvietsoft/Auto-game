@@ -177,7 +177,10 @@ class MacOSGameAgentRunner:
             return False
         if (self._dispatch_issue or events["human_moved_mouse"] or events["toggle_triggered"]
                 or self.control_mode != ControlMode.AI_CONTROLLING or self.brain.safety_gate.is_paused_review):
-            self._dispatch_issue = self._dispatch_issue or "control_interrupted"
+            if not self._dispatch_issue:
+                # Record the observed takeover signal. Ghi rõ tín hiệu nhường quyền đã quan sát.
+                self._dispatch_issue = ("operator_mouse_takeover" if events["human_moved_mouse"]
+                                        else "control_interrupted")
             self.controller.release_all()
             self.takeover.reset_ai_cursor()
             self.control_mode = ControlMode.HUMAN_CONTROL
@@ -548,6 +551,8 @@ class MacOSGameAgentRunner:
                     self.controller.release_all()
                     self.takeover.reset_ai_cursor()
                     self.control_mode = ControlMode.HUMAN_CONTROL
+                    if campaign:
+                        safety_pause = "operator_mouse_takeover"
 
                 focused, win_info = self.focus_guard.is_target_foreground()
                 last_fg_title = str(win_info.get("title") or "")
