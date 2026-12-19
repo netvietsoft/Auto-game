@@ -1,11 +1,11 @@
 {
   "profile_id": "poe2_click_to_move",
-  "sessions": 105,
+  "sessions": 106,
   "totals": {
-    "frames": 35538,
+    "frames": 35875,
     "combat": 9930,
     "low_hp": 1367,
-    "stuck": 2160,
+    "stuck": 2492,
     "deaths": 110,
     "possible_respawns": 6
   },
@@ -46,18 +46,18 @@
       ],
       "summary": "Chuyển động thấp khi dò đường.",
       "recommended_action": "Dừng lặp hướng cũ, đối chiếu vật cản và nhánh chưa khám phá trên bản đồ.",
-      "evidence_frames": 2160,
+      "evidence_frames": 2492,
       "source": "episode_reflection",
       "verified": true,
-      "created_at": "2026-12-19T05:20:28Z"
+      "created_at": "2026-12-19T05:21:46Z"
     }
   ],
   "candidates": [],
   "last_session": {
-    "frames": 339,
+    "frames": 337,
     "combat": 0,
     "low_hp": 0,
-    "stuck": 334,
+    "stuck": 332,
     "deaths": 0,
     "possible_respawns": 0
   }
