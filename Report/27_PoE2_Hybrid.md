@@ -97,3 +97,12 @@ Bản tổng hợp từ báo cáo hybrid của phiên 07:05 đến 09:18. Bộ q
 - Theo dõi mục tiêu rune trên bảng nhiệm vụ và trụ đã ghé. Dòng nhiệm vụ chỉ xác nhận mục tiêu, chưa chứng minh đã nhặt rune.
 - Khi Skydive trả trạng thái chưa rõ, dừng chuyển quyền và xác minh cửa sổ game. Phiên kết thúc với `sky_unknown`. Khi đổi cửa sổ, kiểm tra kích thước đã hiệu chỉnh trước khi cho AutoGame tiếp quản. Phiên trước cũng từng dừng với `resize_failed`.
 - Chưa có số vàng, ngọc hay đồ vào túi được xác nhận trong báo cáo này. Cần đối chiếu túi và nhật ký trước khi ghi thành tích.
+
+### Bài học phiên 21/12, 10:57
+
+Phiên dự kiến 3 giờ dừng lúc 12:25 với `sky_no_progress`. Bộ quan sát ghi 3.433 giây và 907 khung giao tranh. Nhật ký ghi 8 lần tử vong, trong đó 7 tại The Red Vale và 1 chưa xác định vùng. HUD ghi 6 lần, có thể trùng nhật ký. Có 25 lượt tải The Red Vale và 18 lượt tải Clearfell Encampment. Chỉ xác nhận một vùng ngoài trại, chưa xác nhận vùng mới hay hoàn thành nhiệm vụ.
+
+- Ưu tiên tránh lặp chu trình The Red Vale và trại. Sau nhiều lần trở về trại, kiểm tra bình và mục tiêu nhiệm vụ, rồi thử nhánh chưa ghé. Hiệu quả đổi nhánh còn cần kiểm chứng.
+- Ghi riêng vùng đã ghé, lượt tải và mục tiêu đã hoàn thành. Khi chưa thấy xác nhận trên giao diện, giữ mục tiêu rune ở trạng thái chưa hoàn thành.
+- Nếu Skydive không còn mẫu tiến triển, kiểm tra trạng thái bảng và quyền điều khiển trước khi bàn giao. Phiên này có lượt cuối không ghi được mẫu. AutoGame chưa tiếp quản vì cửa sổ chưa đạt kích thước hiệu chỉnh.
+- Chưa xác nhận vàng, ngọc hay đồ vào túi. Không dùng số khung giao tranh làm số quái đã hạ.
