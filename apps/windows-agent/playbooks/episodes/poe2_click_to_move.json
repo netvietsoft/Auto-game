@@ -1,12 +1,12 @@
 {
   "profile_id": "poe2_click_to_move",
-  "sessions": 137,
+  "sessions": 138,
   "totals": {
-    "frames": 57468,
-    "combat": 15382,
-    "low_hp": 1647,
+    "frames": 57959,
+    "combat": 15551,
+    "low_hp": 1687,
     "stuck": 2788,
-    "deaths": 120,
+    "deaths": 121,
     "possible_respawns": 6
   },
   "verified_rules": [],
@@ -26,19 +26,6 @@
       "created_at": "2026-12-19T10:00:36Z"
     },
     {
-      "lesson_id": "poe2_episode_deaths",
-      "kind": "error_to_avoid",
-      "stage_tags": [
-        "dead"
-      ],
-      "summary": "Đã gặp màn hình tử vong.",
-      "recommended_action": "Chỉ hồi sinh khi thấy nút checkpoint. Đợi tải xong rồi kiểm tra lại máu.",
-      "evidence_frames": 120,
-      "source": "episode_reflection",
-      "verified": true,
-      "created_at": "2026-12-21T02:18:28Z"
-    },
-    {
       "lesson_id": "poe2_episode_low_hp",
       "kind": "error_to_avoid",
       "stage_tags": [
@@ -46,19 +33,32 @@
       ],
       "summary": "Máu xuống thấp khi giao tranh.",
       "recommended_action": "Kiểm tra bình máu phím 1 và né bằng Space khi gặp đòn mạnh.",
-      "evidence_frames": 1647,
+      "evidence_frames": 1687,
       "source": "episode_reflection",
       "verified": true,
-      "created_at": "2026-12-21T02:54:04Z"
+      "created_at": "2026-12-21T03:07:58Z"
+    },
+    {
+      "lesson_id": "poe2_episode_deaths",
+      "kind": "error_to_avoid",
+      "stage_tags": [
+        "dead"
+      ],
+      "summary": "Đã gặp màn hình tử vong.",
+      "recommended_action": "Chỉ hồi sinh khi thấy nút checkpoint. Đợi tải xong rồi kiểm tra lại máu.",
+      "evidence_frames": 121,
+      "source": "episode_reflection",
+      "verified": true,
+      "created_at": "2026-12-21T03:07:58Z"
     }
   ],
   "candidates": [],
   "last_session": {
-    "frames": 516,
-    "combat": 119,
-    "low_hp": 23,
+    "frames": 491,
+    "combat": 169,
+    "low_hp": 40,
     "stuck": 0,
-    "deaths": 0,
+    "deaths": 1,
     "possible_respawns": 0
   }
 }
