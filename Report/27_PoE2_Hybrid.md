@@ -88,3 +88,12 @@ Từ 14:13, AutoGame được giữ dừng theo yêu cầu điều khiển trự
 Đã cộng điểm Melee Damage và Brutal, mua Humming Oak Greathammer giá 177 vàng và trang bị, mua Rusted Greathelm giá 30 vàng và trang bị. Chưa xác nhận hiệu quả dài hạn. Trước khi thay vũ khí, cần chừa chỗ trống trong túi để cất món đang dùng. Bảng Game Paused không bảo đảm máu ngừng giảm trong phiên online. Khi quay lại giao tranh, kiểm tra máu và bình trước khi di chuyển tiếp. Không suy ra chiến thắng từ việc thanh máu mục tiêu biến mất.
 
 Lượt cuối đến 15:05 tiếp tục đi giữa The Grelwood và The Red Vale. Ở The Grelwood, mục tiêu Pack Werewolf hiện thanh máu khi trỏ vào nhóm. Sau Earthquake và giữ Mace Strike, nhóm biến mất và xuất hiện nhãn Straw Sandals. Tại The Red Vale, một lượt khác hạ nhóm Maw Demon tại chỗ. Nhiều đường cụt ở vách đá khiến việc đi vòng mất thời gian. Chưa xác nhận Rune of Power, số vàng nhặt được hay chiến thắng boss. AutoGame giữ dừng trong giai đoạn điều khiển trực tiếp.
+
+### Bài học phiên 21/12
+
+Bản tổng hợp từ báo cáo hybrid của phiên 07:05 đến 09:18. Bộ quan sát ghi 5.693 giây, 1.426 khung giao tranh và 9 lần tử vong theo HUD. Nhật ký ghi 14 lần tử vong tại The Red Vale, 42 lần tải The Red Vale và 26 lần tải Clearfell Encampment. Hai nguồn đếm tử vong có thể chồng nhau, không cộng lại. Lượt tải không phải số bản đồ mới.
+
+- The Red Vale gây nhiều lần tử vong. Sau hồi sinh, kiểm tra máu và bình tại trại, đọc lại nhiệm vụ rồi chọn nhánh chưa đi. Thử ưu tiên nhóm nhỏ trước khi quay lại khu nguy hiểm. Cần kiểm chứng hiệu quả qua lượt tiếp theo.
+- Theo dõi mục tiêu rune trên bảng nhiệm vụ và trụ đã ghé. Dòng nhiệm vụ chỉ xác nhận mục tiêu, chưa chứng minh đã nhặt rune.
+- Khi Skydive trả trạng thái chưa rõ, dừng chuyển quyền và xác minh cửa sổ game. Phiên kết thúc với `sky_unknown`. Khi đổi cửa sổ, kiểm tra kích thước đã hiệu chỉnh trước khi cho AutoGame tiếp quản. Phiên trước cũng từng dừng với `resize_failed`.
+- Chưa có số vàng, ngọc hay đồ vào túi được xác nhận trong báo cáo này. Cần đối chiếu túi và nhật ký trước khi ghi thành tích.
