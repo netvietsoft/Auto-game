@@ -86,3 +86,10 @@ Cập nhật lần cuối: 2026-09-14 17:25 | Quản lý: Thư ký (Agent 0 - Or
 - [x] Bổ sung ghi nhớ đường, đọc nhiệm vụ và cổng, học theo trận, chọn đồ, nâng kỹ năng, khôi phục và đồng bộ kinh nghiệm đã lọc.
 - [x] Thử tự động, phát lại ngoại tuyến và kiểm tra nhánh Git bằng kho tạm.
 - [ ] Phiên chơi thật tiếp theo cần đối chiếu cảnh vào lại server, cấp kỹ năng sau nâng nếu được phép, và thời gian thực sự điều khiển được game.
+
+## TASK-064 · 22/12/2026 · Vá Tương thích Windows/POSIX & Kiểm chứng Toàn tuyến (285 Tests GREEN)
+
+- [x] Vá lỗi `WinError 32` (đóng `NamedTemporaryFile` trước `os.replace`/`unlink`) và chuẩn hóa ghi JSON xuống dòng `LF` (`newline="\n"`) trên `knowledge_distiller.py`, `poe2_fights.py`, `poe2_progress.py`, `poe2_route.py`, `poe2_tactics.py`.
+- [x] Bổ sung fallback khóa file `msvcrt.locking` khi không có `fcntl` trong `poe2_hybrid.py` để chạy đầy đủ `test_poe2_hybrid.py` trên Windows (giữ nguyên 100% `fcntl.flock` trên macOS).
+- [x] Chuẩn hóa fixture UTF-8 `LF` + `core.autocrlf=false` và bỏ qua an toàn ca `symlink` khi thiếu quyền `WinError 1314` trong `test_poe2_sync.py`.
+- [x] Xác thực đồng bộ 4 tầng: **42/42 Windows PASS**, **214 macOS (`213 PASS, 1 skipped, 0 FAIL/ERROR`)**, **29/29 Backend PASS**, **P4 Closed-Loop Offline Eval 100%**.

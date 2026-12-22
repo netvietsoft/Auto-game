@@ -140,3 +140,7 @@ Trạng thái phát hành: **v2.5.0 Cyber Neon Edition (100% Production Ready & 
 ## TASK-060 · PoE 2 trên Mac · 18/12/2026
 
 Hồ sơ poe2_click_to_move dùng Campaign trong nextai_macos/poe2_session.py. Nạp bài học chung, số liệu HUD và kết quả theo boss trước phiên. Bản đồ nhỏ giữ cục bộ theo bố cục. Đồng bộ giới hạn ở hai tệp JSON đã lọc trong playbooks/episodes sau phiên chơi thật. Tùy chọn trang bị, tiêu ngọc và mở lại ứng dụng được mô tả trong Report/24_PoE2_Mac.md. Bằng chứng hiện tại là phát lại và mô phỏng trên cửa sổ 960 × 568, cần xác nhận riêng khi chạy thật.
+
+## TASK-064 · Đồng bộ Tương thích Windows/POSIX & Kiểm chứng Toàn tuyến · 22/12/2026
+
+Sau khi kéo 164 commit đồng bộ kinh nghiệm PoE 2 từ Mac (`c5d7bc3..e49902c`), đã vá triệt để 3 nhóm lỗi tương thích Windows (đóng `NamedTemporaryFile` trước `unlink`/`replace` kèm `newline="\n"` chuẩn LF trên 5 module lưu trữ nguyên tử; fallback `msvcrt` cho `fcntl` trong `poe2_hybrid.py`; chuẩn hóa UTF-8 LF & guard `WinError 1314` symlink trong `test_poe2_sync.py`). Xác thực toàn bộ 4 tầng trên Windows: **42/42 Windows + 214 macOS (`213 PASS, 1 skipped, 0 FAIL`) + 29/29 Backend + P4 Closed-Loop Eval 100% GREEN**.

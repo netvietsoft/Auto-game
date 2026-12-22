@@ -181,13 +181,14 @@ def publish_local(directory: Path, data: Dict[str, Any], live: bool = False) -> 
     directory.mkdir(exist_ok=True, parents=True)
     for name, body in (("summary.json", json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False)),
                        ("index.html", render(data, live))):
-        with tempfile.NamedTemporaryFile(dir=directory, mode="w", encoding="utf-8", delete=False) as tmp:
-            try:
+        tmp = tempfile.NamedTemporaryFile(dir=directory, mode="w", encoding="utf-8", newline="\n", delete=False)
+        tmp_path = Path(tmp.name)
+        try:
+            with tmp:
                 tmp.write(body)
-                tmp.close()
-                os.replace(tmp.name, directory / name)
-            finally:
-                Path(tmp.name).unlink(missing_ok=True)
+            os.replace(tmp_path, directory / name)
+        finally:
+            tmp_path.unlink(missing_ok=True)
 
 
 def audit(start: datetime, end: datetime, log: Optional[Path] = None) -> Dict[str, Any]:

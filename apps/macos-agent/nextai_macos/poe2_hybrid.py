@@ -1,7 +1,10 @@
 """Local PoE 2 driver rotation on Mac. Điều phối từng lượt Skydive và AutoGame trên Mac."""
 from __future__ import annotations
 
-import fcntl
+try:
+    import fcntl
+except ImportError:  # Windows host running offline tests / Chạy test trên Windows không có fcntl
+    fcntl = None  # type: ignore[assignment]
 import json
 import math
 import os
@@ -422,7 +425,11 @@ def launch(minutes: float = 720, turn_minutes: float = 25, *, helper: Optional[P
         raise ValueError("duration")
     HYBRID.mkdir(parents=True, exist_ok=True, mode=0o700)
     with (HYBRID / "control.lock").open("a") as lock, tempfile.TemporaryDirectory() as cache:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if fcntl is not None:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        else:
+            import msvcrt
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
         if helper is None:
             helper = Path(cache) / "bridge"
             subprocess.run(["/usr/bin/swiftc", "-module-cache-path", cache, str(Path(__file__).with_name("poe2_sky.swift")),

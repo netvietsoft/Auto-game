@@ -41,6 +41,7 @@ class ExperienceSyncTests(unittest.TestCase):
         sandbox.start()
         self.addCleanup(sandbox.stop)
         self.git("init", "-b", BRANCH)
+        self.git("config", "core.autocrlf", "false")
         self.git("config", "user.name", "AutoGame")
         self.git("config", "user.email", "autogame@localhost")
         self.git("remote", "add", "origin", UPSTREAM + ".git")
@@ -48,7 +49,7 @@ class ExperienceSyncTests(unittest.TestCase):
         self.fights = self.work / FIGHTS
         self.store = StagePlaybookStore(self.hud.parent.parent)
         self.record()
-        self.fights.write_text(json.dumps({"fights": {}, "version": 1}, indent=2) + "\n")
+        self.fights.write_text(json.dumps({"fights": {}, "version": 1}, indent=2) + "\n", encoding="utf-8", newline="\n")
         self.git("add", "--", HUD, FIGHTS)
         self.git("commit", "-m", "Fixture")
         self.base = self.git("rev-parse", "HEAD")
@@ -94,7 +95,7 @@ class ExperienceSyncTests(unittest.TestCase):
         metrics = dict.fromkeys(METRICS, 0)
         metrics.update(wins=1, r_wins=1)
         data = {"version": 1, "fights": {"brambleghast": metrics}}
-        self.fights.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
+        self.fights.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
         result = self.sync.publish()
         self.assertEqual(result["status"], "published", result)
         self.assertEqual(result["head"], self.git("rev-parse", self.ref, remote=True))
@@ -140,17 +141,17 @@ class ExperienceSyncTests(unittest.TestCase):
     def test_edits_to_lesson_text_or_unknown_fields_never_publish(self):
         """Reject additional or disguised text. Chặn chuỗi tự do và khóa trùng."""
         self.record()
-        original = self.hud.read_text()
+        original = self.hud.read_text(encoding="utf-8")
         row = json.loads(original)
         row["errors_to_avoid"][0]["summary"] = "user chat"
         for raw in (json.dumps(row, ensure_ascii=False, indent=2) + "\n",
                     original.replace("{", '{\n  "chat": "sensitive",', 1),
                     original.replace("{", '{\n  "sessions": "private",', 1)):
-            self.hud.write_text(raw)
+            self.hud.write_text(raw, encoding="utf-8", newline="\n")
             self.assertEqual(self.sync.publish()["reason"], "invalid_data")
-        self.hud.write_text(original)
+        self.hud.write_text(original, encoding="utf-8", newline="\n")
         self.fights.write_text(json.dumps({"version": 1, "fights": {}, "name": "hidden"}, indent=2,
-                                         sort_keys=True) + "\n")
+                                         sort_keys=True) + "\n", encoding="utf-8", newline="\n")
         self.assertEqual(self.sync.publish()["reason"], "invalid_data")
         self.assertFalse(self.network)
         self.assertEqual(self.git("rev-parse", "HEAD"), self.base)
@@ -170,10 +171,10 @@ class ExperienceSyncTests(unittest.TestCase):
 
     def test_history_with_reverted_private_hud_text_is_rejected(self):
         """A clean final snapshot cannot authorize earlier raw logs. Chặn lịch sử từng chứa dữ liệu riêng."""
-        original = self.hud.read_text()
-        self.hud.write_text('{"chat":"private"}')
+        original = self.hud.read_text(encoding="utf-8")
+        self.hud.write_text('{"chat":"private"}', encoding="utf-8", newline="\n")
         self.git("commit", "--only", "-m", SUBJECT, "--", HUD)
-        self.hud.write_text(original)
+        self.hud.write_text(original, encoding="utf-8", newline="\n")
         self.assertEqual(self.sync.publish()["reason"], "other_history")
         self.assertNotIn("push", self.network)
         self.assertEqual(self.git("rev-parse", self.ref, remote=True), self.base)
@@ -193,7 +194,12 @@ class ExperienceSyncTests(unittest.TestCase):
         """Do not read a redirected file. Không theo đường dẫn tới ngoài nơi lưu dữ liệu."""
         other = self.work.parent / "unrelated.json"
         self.hud.rename(other)
-        self.hud.symlink_to(other)
+        try:
+            self.hud.symlink_to(other)
+        except OSError as exc:
+            if os.name == "nt" and getattr(exc, "winerror", None) == 1314:
+                self.skipTest("Symlinks require Developer Mode or Admin privilege on Windows")
+            raise
         self.assertEqual(self.sync.publish()["reason"], "unexpected_file")
         self.assertFalse(self.network)
         self.assertEqual(self.git("rev-parse", "HEAD"), self.base)

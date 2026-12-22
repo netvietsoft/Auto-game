@@ -132,14 +132,16 @@ class StagePlaybookStore:
         self.playbooks_dir.mkdir(parents=True, exist_ok=True)
         fp = self._playbook_path(profile_id)
         # Readers see either complete version. Không để lần ghi lỗi làm hỏng sổ tay.
-        with tempfile.NamedTemporaryFile(dir=fp.parent, delete=False, mode="w", encoding="utf-8") as tmp:
-            try:
+        # Close temp handle before unlink/replace & force LF for Windows/macOS canonical byte parity.
+        tmp = tempfile.NamedTemporaryFile(dir=fp.parent, delete=False, mode="w", encoding="utf-8", newline="\n")
+        tmp_path = Path(tmp.name)
+        try:
+            with tmp:
                 json.dump(data, tmp, indent=2, ensure_ascii=False, allow_nan=False)
                 tmp.write("\n")
-                tmp.close()
-                os.replace(tmp.name, fp)
-            finally:
-                Path(tmp.name).unlink(missing_ok=True)
+            os.replace(tmp_path, fp)
+        finally:
+            tmp_path.unlink(missing_ok=True)
         return fp
 
     def propose_lesson(

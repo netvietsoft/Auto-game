@@ -187,15 +187,15 @@ class FightMemory:
             return
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            with tempfile.NamedTemporaryFile(mode="w", dir=self.path.parent, encoding="utf-8", delete=False) as stream:
-                tmp = Path(stream.name)
-                try:
+            stream = tempfile.NamedTemporaryFile(mode="w", dir=self.path.parent, encoding="utf-8", newline="\n", delete=False)
+            tmp = Path(stream.name)
+            try:
+                with stream:
                     json.dump(data, stream, indent=2, sort_keys=True)
                     stream.write("\n")
-                    stream.close()
-                    os.replace(tmp, self.path)
-                finally:
-                    tmp.unlink(missing_ok=True)
+                os.replace(tmp, self.path)
+            finally:
+                tmp.unlink(missing_ok=True)
             self._dirty = False
             self.error = None
         except OSError as exc:

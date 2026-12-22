@@ -2,6 +2,16 @@
 ======================================================================
 *Tự động cập nhật mỗi khi hoàn thành task hoặc chu kỳ vận hành*
 
+### 🕒 [2026-12-22 11:36] - VÁ TƯƠNG THÍCH WINDOWS/POSIX SAU KHI KÉO 164 COMMIT TỪ MAC & KIỂM CHỨNG TOÀN TUYẾN 285 TEST (TASK-064)
+- **Bối cảnh**: Sau khi kéo fast-forward `c5d7bc3..e49902c` (`164` commit, `71` file từ phiên vận hành Mac `TASK-050..063`), phát hiện 7 ca lỗi/fail trên máy Windows do khác biệt khóa tệp POSIX (`WinError 32`, `CRLF` vs `LF`, thiếu `fcntl`, thiếu quyền `symlink`).
+- **Sửa lỗi gọn & giữ nguyên 100% hành vi macOS**:
+  1. Đóng hẳn `NamedTemporaryFile` trước `os.replace()`/`unlink()` và chuẩn hóa `encoding="utf-8", newline="\n"` (LF chuẩn byte cho `poe2_sync._checked`) trên 5 module ghi nguyên tử: `knowledge_distiller.py`, `poe2_fights.py`, `poe2_progress.py`, `poe2_route.py`, `poe2_tactics.py`.
+  2. `poe2_hybrid.py`: bảo vệ `import fcntl` kèm fallback `msvcrt.locking` trên Windows (giữ nguyên `fcntl.flock` trên macOS).
+  3. `test_poe2_sync.py`: đặt `core.autocrlf=false` + `encoding="utf-8", newline="\n"` cho kho tạm và `skipTest` khi `WinError 1314` trên Windows không bật Developer Mode.
+- **Bằng chứng kiểm thử toàn tuyến (0 FAIL, 0 ERROR)**:
+  - Windows Agent Suite: **42/42 PASS**; macOS Agent Suite (gồm `test_poe2_hybrid.py` & `test_poe2_sync.py`): **214 chạy (`213 PASS, 1 skipped`)**; Backend Integration Suite: **29/29 PASS**; P4 Closed-Loop Offline Eval: **100% gate selection & goal arrival, 0% unsafe leak, 0 oscillations**.
+- **Trạng thái**: `DONE` — Đã commit và push sạch lên `https://github.com/netvietsoft/Auto-game` (`feat/ai-game-agent-hybrid`).
+
 ### 🕒 [2026-12-15 17:48] - BỘ LẬP ĐƯỜNG A* TRỰC TIẾP TRÊN ẢNH MINIMAP THẬT & NHẬN DIỆN BẢNG SKILLS/INVENTORY (TASK-057 — 42/42 PASS)
 - **Mục tiêu**: Xử lý tận gốc hiện tượng mù đường / chạy vòng trong góc cụt bằng cách đọc trực tiếp viền đường trên ảnh minimap góc thật → loang BFS vùng đi được → giải A* thật dẫn đường qua từng khúc cua/cầu hẹp, đồng thời đóng sạch bảng `SKILLS / INVENTORY`.
 - **Hạng mục đã triển khai (`navigation_engine.py`, `perception.py`, `test_agent_suite.py`)**:

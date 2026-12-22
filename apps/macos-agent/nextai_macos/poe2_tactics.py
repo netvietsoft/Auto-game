@@ -79,14 +79,14 @@ class TacticMemory:
             if self.path.is_symlink() or not _valid(payload, self.names):
                 raise ValueError("invalid combat data")
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            with tempfile.NamedTemporaryFile("w", dir=self.path.parent, encoding="utf-8", delete=False) as out:
-                tmp = Path(out.name)
-                try:
+            out = tempfile.NamedTemporaryFile("w", dir=self.path.parent, encoding="utf-8", newline="\n", delete=False)
+            tmp = Path(out.name)
+            try:
+                with out:
                     json.dump(payload, out, separators=(",", ":"))
-                    out.close()
-                    os.replace(tmp, self.path)
-                finally:
-                    tmp.unlink(missing_ok=True)
+                os.replace(tmp, self.path)
+            finally:
+                tmp.unlink(missing_ok=True)
             self._dirty = False
             self.error = None
         except (OSError, ValueError) as exc:

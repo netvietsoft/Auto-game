@@ -319,13 +319,14 @@ class RouteMemory:
         """Publish only complete snapshots. Thay tệp nguyên tử bằng số liệu đã lọc."""
         if self.persist and self.charts:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            with tempfile.NamedTemporaryFile(mode="w", dir=self.path.parent, delete=False) as f:
-                try:
+            f = tempfile.NamedTemporaryFile(mode="w", dir=self.path.parent, encoding="utf-8", newline="\n", delete=False)
+            tmp_path = Path(f.name)
+            try:
+                with f:
                     json.dump(dict(version=1, charts=[c.public() for c in self.charts]), f, separators=(",", ":"))
-                    f.close()
-                    os.replace(f.name, self.path)
-                finally:
-                    Path(f.name).unlink(missing_ok=True)
+                os.replace(tmp_path, self.path)
+            finally:
+                tmp_path.unlink(missing_ok=True)
 
     def summary(self) -> Dict[str, Any]:
         """No OCR or images in reports. Không đưa ảnh và chữ thô vào báo cáo."""
